@@ -78,9 +78,9 @@
                 </div>
               </div>
 
-              <!-- 密码类型 -->
+              <!-- 密码类型（显式选择密码，或名称包含 password/pwd/secret/token/密码 时自动开启掩码） -->
               <el-input
-                v-else-if="p.type === 'password'"
+                v-else-if="isPasswordField(p)"
                 v-model="paramValues[p.name]"
                 type="password"
                 show-password
@@ -562,6 +562,14 @@ function categoryType(cat: string): 'primary' | 'success' | 'warning' | 'danger'
     inspection: 'primary', ops: 'warning', custom: 'info',
   }
   return map[cat] || 'info'
+}
+
+function isPasswordField(p: any): boolean {
+  if (p.type === 'password') return true
+  const lowerName = (p.name || '').toLowerCase()
+  const lowerLabel = (p.label || '').toLowerCase()
+  return lowerName.includes('password') || lowerName.includes('pwd') || lowerName.includes('secret') || lowerName.includes('token') ||
+         lowerLabel.includes('密码') || lowerLabel.includes('密钥') || lowerLabel.includes('口令') || lowerLabel.includes('token')
 }
 
 onMounted(loadScript)

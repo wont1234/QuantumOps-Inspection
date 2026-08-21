@@ -52,3 +52,8 @@ web/public/uploads/*
 
 # SQLite database
 data/*.db
+
+# Script store runtime data
+data/script-store/runs/
+data/script-store/inputs/
+data/script-store/cache/

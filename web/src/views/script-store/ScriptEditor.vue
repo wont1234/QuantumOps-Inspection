@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="editor-container">
     <!-- 头部操作栏 -->
     <div class="page-header">
@@ -92,8 +92,15 @@
 
             <div v-for="(p, idx) in params" :key="idx" class="param-item">
               <div class="param-row">
-                <el-input v-model="p.name" placeholder="变量名 (如 host)" size="small" style="width: 110px" />
-                <el-input v-model="p.label" placeholder="显示标签" size="small" style="width: 110px" />
+                <el-input v-model="p.name" placeholder="变量名 (如 host)" size="small" style="width: 100px" />
+                <el-input v-model="p.label" placeholder="显示标签" size="small" style="width: 100px" />
+                <el-select v-model="p.type" placeholder="类型" size="small" style="width: 100px">
+                  <el-option label="文本" value="string" />
+                  <el-option label="密码" value="password" />
+                  <el-option label="📁 表格/文件" value="file" />
+                  <el-option label="数字" value="number" />
+                  <el-option label="开关" value="boolean" />
+                </el-select>
                 <el-button
                   type="danger"
                   link
@@ -103,8 +110,9 @@
                 />
               </div>
               <div class="param-row" style="margin-top: 6px">
-                <el-input v-model="p.default" placeholder="默认值" size="small" style="flex: 1" />
-                <el-checkbox v-model="p.required" size="small">必填</el-checkbox>
+                <el-input v-if="p.type !== 'file'" v-model="p.default" placeholder="默认值" size="small" style="flex: 1" />
+                <span v-else class="file-hint-text">执行时支持用户上传 Excel / CSV / 配置文件</span>
+                <el-checkbox v-model="p.required" size="small" style="margin-left: 8px">必填</el-checkbox>
               </div>
             </div>
           </el-card>
@@ -146,6 +154,7 @@ const form = reactive({
 interface ParamItem {
   name: string
   label: string
+  type: string
   default: string
   required: boolean
 }
@@ -153,7 +162,7 @@ interface ParamItem {
 const params = ref<ParamItem[]>([])
 
 function addParam() {
-  params.value.push({ name: '', label: '', default: '', required: false })
+  params.value.push({ name: '', label: '', type: 'string', default: '', required: false })
 }
 
 function removeParam(idx: number) {

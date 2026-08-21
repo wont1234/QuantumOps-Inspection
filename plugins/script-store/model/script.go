@@ -47,6 +47,8 @@ func (PythonScript) TableName() string {
 type ScriptParameter struct {
 	Name     string `json:"name"`     // 参数名（变量名）
 	Label    string `json:"label"`    // 显示标签
+	Type     string `json:"type"`     // 参数类型: string / password / number / boolean / file / select
 	Default  string `json:"default"`  // 默认值
 	Required bool   `json:"required"` // 是否必填
 }
+

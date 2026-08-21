@@ -353,7 +353,7 @@ func (h *Handler) RunScriptOnce(c *gin.Context) {
 	}
 
 	userID := getCurrentUserID(c)
-	output, exitCode, duration, runErr := executeScript(&script, paramValues)
+	output, exitCode, duration, artifacts, workDir, runErr := executeScript(&script, paramValues)
 
 	status := "success"
 	errMsg := ""
@@ -373,16 +373,25 @@ func (h *Handler) RunScriptOnce(c *gin.Context) {
 		Output:     output,
 		ExitCode:   exitCode,
 		Duration:   duration,
+		Artifacts:  artifacts,
+		WorkDir:    workDir,
 		CreatedBy:  userID,
 	}
 	h.db.Create(&log)
 
+	if artifacts != "" && artifacts != "[]" {
+		artifacts = formatArtifactsWithURL(artifacts, log.ID)
+		h.db.Model(&log).Update("artifacts", artifacts)
+	}
+
 	response.Success(c, gin.H{
-		"status":   status,
-		"output":   output,
-		"exitCode": exitCode,
-		"duration": duration,
-		"error":    errMsg,
+		"logId":     log.ID,
+		"status":    status,
+		"output":    output,
+		"exitCode":  exitCode,
+		"duration":  duration,
+		"artifacts": artifacts,
+		"error":     errMsg,
 	})
 }
 
@@ -470,30 +479,157 @@ func (h *Handler) ListAllRunLogs(c *gin.Context) {
 
 // ==================== 核心执行引擎 ====================
 
-// runScript 通过 WebSocket 流式执行脚本
-func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, paramValues map[string]string, userID uint) {
-	startTime := time.Now()
+const (
+	storageBaseDir   = "data/script-store"
+	storageInputsDir = "data/script-store/inputs"
+	storageRunsDir   = "data/script-store/runs"
+	storageCacheDir  = "data/script-store/cache"
+)
 
-	// 注入参数到脚本内容
-	content := injectParams(script.Content, paramValues)
+func initStorageDirs() {
+	_ = os.MkdirAll(storageInputsDir, 0755)
+	_ = os.MkdirAll(storageRunsDir, 0755)
+	_ = os.MkdirAll(storageCacheDir, 0755)
+}
 
-	// 创建临时文件
-	tmpFile, err := os.CreateTemp(os.TempDir(), fmt.Sprintf("opshub_script_%d_*.py", script.ID))
+// ArtifactInfo 产物信息
+type ArtifactInfo struct {
+	Filename string `json:"filename"`
+	Size     int64  `json:"size"`
+	Ext      string `json:"ext"`
+	URL      string `json:"url"`
+}
+
+// UploadInputFile 上传输入文件/表格
+// @Summary 上传输入数据文件
+// @Tags 脚本库
+// @Router /script-store/upload-input [post]
+func (h *Handler) UploadInputFile(c *gin.Context) {
+	initStorageDirs()
+
+	file, err := c.FormFile("file")
 	if err != nil {
-		sendWSMsg(conn, "error", "创建临时文件失败: "+err.Error())
+		response.ErrorCode(c, http.StatusBadRequest, "请选择要上传的文件: "+err.Error())
 		return
 	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
 
-	if _, err := tmpFile.WriteString(content); err != nil {
-		tmpFile.Close()
+	scriptID := c.DefaultPostForm("script_id", "common")
+	targetDir := filepath.Join(storageInputsDir, fmt.Sprintf("script_%s", scriptID))
+	_ = os.MkdirAll(targetDir, 0755)
+
+	// 文件名防重
+	safeFilename := fmt.Sprintf("%d_%s", time.Now().Unix(), filepath.Base(file.Filename))
+	savePath := filepath.Join(targetDir, safeFilename)
+
+	if err := c.SaveUploadedFile(file, savePath); err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "保存文件失败: "+err.Error())
+		return
+	}
+
+	absPath, _ := filepath.Abs(savePath)
+
+	response.Success(c, gin.H{
+		"filename":     file.Filename,
+		"savedPath":    savePath,
+		"absPath":      absPath,
+		"size":         file.Size,
+		"ext":          strings.ToLower(filepath.Ext(file.Filename)),
+	})
+}
+
+// DownloadArtifact 下载执行生成的产物文件
+// @Summary 下载执行产物文件
+// @Tags 脚本库
+// @Router /script-store/logs/:logId/artifacts/:filename [get]
+func (h *Handler) DownloadArtifact(c *gin.Context) {
+	logID, err := strconv.Atoi(c.Param("logId"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的日志ID")
+		return
+	}
+	filename := c.Param("filename")
+
+	var log model.ScriptRunLog
+	if err := h.db.Where("id = ?", logID).First(&log).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "记录不存在")
+		return
+	}
+
+	workDir := log.WorkDir
+	if workDir == "" {
+		workDir = filepath.Join(storageRunsDir, fmt.Sprintf("run_%d", log.ID))
+	}
+
+	targetPath := filepath.Join(workDir, filepath.Clean(filename))
+	if _, err := os.Stat(targetPath); os.IsNotExist(err) {
+		response.ErrorCode(c, http.StatusNotFound, "产物文件不存在或已被清理")
+		return
+	}
+
+	c.FileAttachment(targetPath, filename)
+}
+
+// PreviewArtifact 在线预览产物文件内容（支持 CSV, JSON, Text）
+// @Summary 在线预览产物数据
+// @Tags 脚本库
+// @Router /script-store/logs/:logId/artifacts/:filename/preview [get]
+func (h *Handler) PreviewArtifact(c *gin.Context) {
+	logID, err := strconv.Atoi(c.Param("logId"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的日志ID")
+		return
+	}
+	filename := c.Param("filename")
+
+	var log model.ScriptRunLog
+	if err := h.db.Where("id = ?", logID).First(&log).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "记录不存在")
+		return
+	}
+
+	workDir := log.WorkDir
+	if workDir == "" {
+		workDir = filepath.Join(storageRunsDir, fmt.Sprintf("run_%d", log.ID))
+	}
+
+	targetPath := filepath.Join(workDir, filepath.Clean(filename))
+	fileBytes, err := os.ReadFile(targetPath)
+	if err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "读取产物文件失败: "+err.Error())
+		return
+	}
+
+	ext := strings.ToLower(filepath.Ext(filename))
+	response.Success(c, gin.H{
+		"filename": filename,
+		"ext":      ext,
+		"content":  string(fileBytes),
+		"size":     len(fileBytes),
+	})
+}
+
+// runScript 通过 WebSocket 流式执行脚本（支持工作区隔离、双向 Stdin 输入与产物收集）
+func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, paramValues map[string]string, userID uint) {
+	startTime := time.Now()
+	initStorageDirs()
+
+	// 1. 创建独立执行工作区目录
+	runDirName := fmt.Sprintf("run_%d_%d", script.ID, time.Now().UnixMilli())
+	workDir := filepath.Join(storageRunsDir, runDirName)
+	if err := os.MkdirAll(workDir, 0755); err != nil {
+		sendWSMsg(conn, "error", "创建执行工作目录失败: "+err.Error())
+		return
+	}
+
+	// 2. 注入参数并写入脚本文件
+	content := injectParams(script.Content, paramValues)
+	scriptPath := filepath.Join(workDir, "main.py")
+	if err := os.WriteFile(scriptPath, []byte(content), 0644); err != nil {
 		sendWSMsg(conn, "error", "写入脚本失败: "+err.Error())
 		return
 	}
-	tmpFile.Close()
 
-	// 设置执行超时
+	// 3. 设置执行超时
 	timeout := time.Duration(script.Timeout) * time.Second
 	if timeout <= 0 {
 		timeout = 60 * time.Second
@@ -501,11 +637,12 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	// 构造命令
-	cmd := exec.CommandContext(ctx, getPythonCmd(), tmpPath)
-	cmd.Dir = filepath.Dir(tmpPath)
+	// 4. 构造命令
+	cmd := exec.CommandContext(ctx, getPythonCmd(), "main.py")
+	cmd.Dir = workDir
+	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
 
-	// 获取 stdout / stderr 管道
+	// 5. 获取 stdout / stderr / stdin 管道
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		sendWSMsg(conn, "error", "创建输出管道失败: "+err.Error())
@@ -516,14 +653,40 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 		sendWSMsg(conn, "error", "创建错误管道失败: "+err.Error())
 		return
 	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		sendWSMsg(conn, "error", "创建输入管道失败: "+err.Error())
+		return
+	}
 
-	// 发送开始信号
-	sendWSMsg(conn, "start", fmt.Sprintf("🚀 开始执行脚本: %s\n", script.Name))
+	absWorkDir, _ := filepath.Abs(workDir)
+	sendWSMsg(conn, "start", fmt.Sprintf("🚀 开始执行脚本: %s (工作区: %s)\n", script.Name, absWorkDir))
 
 	if err := cmd.Start(); err != nil {
 		sendWSMsg(conn, "error", "启动脚本失败: "+err.Error())
 		return
 	}
+
+	// 6. 双向 Stdin 交互监听：接收来自 WebSocket 的输入并写入 Python 进程
+	stdinDone := make(chan struct{})
+	go func() {
+		defer close(stdinDone)
+		for {
+			_, message, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			var clientMsg struct {
+				Type string `json:"type"`
+				Data string `json:"data"`
+			}
+			if err := json.Unmarshal(message, &clientMsg); err == nil {
+				if clientMsg.Type == "stdin" {
+					_, _ = stdin.Write([]byte(clientMsg.Data))
+				}
+			}
+		}
+	}()
 
 	// 收集全部输出（用于存库）
 	var fullOutput strings.Builder
@@ -572,7 +735,10 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 		sendWSMsg(conn, "done", fmt.Sprintf("✅ 执行成功，耗时 %dms\n", duration))
 	}
 
-	// 存执行记录
+	// 7. 扫描工作区生成的新文件（产物）
+	artifacts := scanArtifacts(workDir, "main.py")
+
+	// 8. 存执行记录
 	log := model.ScriptRunLog{
 		ScriptID:   script.ID,
 		ScriptName: script.Name,
@@ -580,31 +746,40 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 		Output:     fullOutput.String(),
 		ExitCode:   exitCode,
 		Duration:   duration,
+		Artifacts:  artifacts,
+		WorkDir:    workDir,
 		CreatedBy:  userID,
 	}
 	h.db.Create(&log)
 
+	// 9. 更新产物 URL 并推送到前端
+	if artifacts != "" && artifacts != "[]" {
+		artifactsWithURL := formatArtifactsWithURL(artifacts, log.ID)
+		log.Artifacts = artifactsWithURL
+		h.db.Model(&log).Update("artifacts", artifactsWithURL)
+		sendWSMsg(conn, "artifacts", artifactsWithURL)
+	}
+
 	// 发送结束帧
-	sendWSEnd(conn, exitCode, duration, status)
+	sendWSEnd(conn, exitCode, duration, status, log.ID)
 }
 
 // executeScript 同步执行脚本（用于 HTTP 接口）
-func executeScript(script *model.PythonScript, paramValues map[string]string) (output string, exitCode int, duration int64, runErr error) {
+func executeScript(script *model.PythonScript, paramValues map[string]string) (output string, exitCode int, duration int64, artifacts string, runDir string, runErr error) {
 	startTime := time.Now()
+	initStorageDirs()
+
+	runDirName := fmt.Sprintf("run_%d_%d", script.ID, time.Now().UnixMilli())
+	workDir := filepath.Join(storageRunsDir, runDirName)
+	if err := os.MkdirAll(workDir, 0755); err != nil {
+		return "", -1, 0, "", "", err
+	}
+
 	content := injectParams(script.Content, paramValues)
-
-	tmpFile, err := os.CreateTemp(os.TempDir(), fmt.Sprintf("opshub_script_%d_*.py", script.ID))
-	if err != nil {
-		return "", -1, 0, err
+	scriptPath := filepath.Join(workDir, "main.py")
+	if err := os.WriteFile(scriptPath, []byte(content), 0644); err != nil {
+		return "", -1, 0, "", "", err
 	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-
-	if _, err := tmpFile.WriteString(content); err != nil {
-		tmpFile.Close()
-		return "", -1, 0, err
-	}
-	tmpFile.Close()
 
 	timeout := time.Duration(script.Timeout) * time.Second
 	if timeout <= 0 {
@@ -613,21 +788,67 @@ func executeScript(script *model.PythonScript, paramValues map[string]string) (o
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, getPythonCmd(), tmpPath)
+	cmd := exec.CommandContext(ctx, getPythonCmd(), "main.py")
+	cmd.Dir = workDir
+	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
+
 	out, err := cmd.CombinedOutput()
 	duration = time.Since(startTime).Milliseconds()
 
+	artifacts = scanArtifacts(workDir, "main.py")
+
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
-			return string(out), -2, duration, fmt.Errorf("执行超时")
+			return string(out), -2, duration, artifacts, workDir, fmt.Errorf("执行超时")
 		}
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			return string(out), exitErr.ExitCode(), duration, err
+			return string(out), exitErr.ExitCode(), duration, artifacts, workDir, err
 		}
-		return string(out), -1, duration, err
+		return string(out), -1, duration, artifacts, workDir, err
 	}
 
-	return string(out), 0, duration, nil
+	return string(out), 0, duration, artifacts, workDir, nil
+}
+
+// scanArtifacts 扫描工作区生成的新文件（排除 main.py）
+func scanArtifacts(dir, excludeMain string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "[]"
+	}
+	var list []ArtifactInfo
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Name() == excludeMain {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		list = append(list, ArtifactInfo{
+			Filename: entry.Name(),
+			Size:     info.Size(),
+			Ext:      strings.ToLower(filepath.Ext(entry.Name())),
+			URL:      "",
+		})
+	}
+	if len(list) == 0 {
+		return "[]"
+	}
+	b, _ := json.Marshal(list)
+	return string(b)
+}
+
+func formatArtifactsWithURL(artifactsJSON string, logID uint) string {
+	var list []ArtifactInfo
+	if err := json.Unmarshal([]byte(artifactsJSON), &list); err != nil {
+		return artifactsJSON
+	}
+	for i := range list {
+		list[i].URL = fmt.Sprintf("/api/v1/plugins/script-store/logs/%d/artifacts/%s", logID, list[i].Filename)
+	}
+	b, _ := json.Marshal(list)
+	return string(b)
 }
 
 // injectParams 将参数注入到脚本头部（以变量赋值的形式）
@@ -650,7 +871,7 @@ func injectParams(content string, params map[string]string) string {
 // ==================== WebSocket 消息 ====================
 
 type wsMsg struct {
-	Type    string `json:"type"`   // start / stdout / stderr / error / done / end
+	Type    string `json:"type"`   // start / stdout / stderr / error / done / end / artifacts
 	Content string `json:"content"`
 }
 
@@ -659,6 +880,7 @@ type wsEndMsg struct {
 	ExitCode int    `json:"exitCode"`
 	Duration int64  `json:"duration"`
 	Status   string `json:"status"`
+	LogID    uint   `json:"logId"`
 }
 
 func sendWSMsg(conn *websocket.Conn, msgType, content string) {
@@ -666,12 +888,13 @@ func sendWSMsg(conn *websocket.Conn, msgType, content string) {
 	_ = conn.WriteMessage(websocket.TextMessage, msg)
 }
 
-func sendWSEnd(conn *websocket.Conn, exitCode int, duration int64, status string) {
+func sendWSEnd(conn *websocket.Conn, exitCode int, duration int64, status string, logID uint) {
 	msg, _ := json.Marshal(wsEndMsg{
 		Type:     "end",
 		ExitCode: exitCode,
 		Duration: duration,
 		Status:   status,
+		LogID:    logID,
 	})
 	_ = conn.WriteMessage(websocket.TextMessage, msg)
 }

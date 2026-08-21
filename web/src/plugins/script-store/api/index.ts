@@ -116,3 +116,30 @@ export function getRunLogDetail(logId: number | string) {
     method: 'get',
   })
 }
+
+// 上传输入数据表格/文件 (Excel/CSV/JSON/YAML)
+export function uploadInputFile(formData: FormData) {
+  return request({
+    url: '/api/v1/plugins/script-store/upload-input',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  })
+}
+
+// 在线预览产物文件内容
+export function previewArtifact(logId: number | string, filename: string) {
+  return request({
+    url: `/api/v1/plugins/script-store/logs/${logId}/artifacts/${encodeURIComponent(filename)}/preview`,
+    method: 'get',
+  })
+}
+
+// 获取产物文件直接下载 URL
+export function getArtifactDownloadUrl(logId: number | string, filename: string) {
+  const token = localStorage.getItem('token') || ''
+  return `/api/v1/plugins/script-store/logs/${logId}/artifacts/${encodeURIComponent(filename)}?token=${token}`
+}
+

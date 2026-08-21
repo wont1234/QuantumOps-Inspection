@@ -30,6 +30,8 @@ type ScriptRunLog struct {
 	Output    string     `json:"output" gorm:"type:longtext"`
 	ExitCode  int        `json:"exitCode" gorm:"default:-1"`
 	Duration  int64      `json:"duration"` // 执行耗时 ms
+	Artifacts string     `json:"artifacts" gorm:"type:text"` // JSON 产物文件列表
+	WorkDir   string     `json:"workDir" gorm:"size:500"`    // 实际执行工作区路径
 	CreatedBy uint       `json:"createdBy"`
 	CreatedAt time.Time  `json:"createdAt"`
 }

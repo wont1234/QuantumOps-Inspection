@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="runner-container">
     <!-- 头部 -->
     <div class="page-header">
@@ -6,7 +6,7 @@
         <el-button :icon="Back" text @click="$router.push('/script-store/scripts')">返回列表</el-button>
         <div>
           <h2 class="page-title">{{ script?.name || '执行脚本' }}</h2>
-          <p class="page-subtitle">{{ script?.description || '在线执行并实时查看输出' }}</p>
+          <p class="page-subtitle">{{ script?.description || '在线执行并实时查看输出与产物' }}</p>
         </div>
       </div>
       <div class="header-actions">
@@ -31,12 +31,12 @@
     </div>
 
     <el-row :gutter="20">
-      <!-- 左侧：参数输入表单 -->
+      <!-- 左侧：参数与输入文件配置 -->
       <el-col :span="8">
         <el-card shadow="never">
           <template #header>
             <div class="card-header-flex">
-              <span class="card-section-title">执行参数</span>
+              <span class="card-section-title">执行输入与参数</span>
               <el-tag size="small" :type="categoryType(script?.category || '')">
                 {{ categoryLabel(script?.category || '') }}
               </el-tag>
@@ -56,7 +56,55 @@
               :label="p.label || p.name"
               :required="p.required"
             >
+              <!-- 文件/表格上传 -->
+              <div v-if="p.type === 'file'" class="file-upload-block">
+                <el-upload
+                  action="#"
+                  :auto-upload="false"
+                  :show-file-list="false"
+                  :on-change="(file) => handleFileUpload(p.name, file)"
+                >
+                  <el-button :icon="UploadFilled" size="small" :loading="uploadingParam[p.name]">
+                    {{ paramValues[p.name] ? '重新上传' : '选择 Excel / CSV / 配置文件' }}
+                  </el-button>
+                </el-upload>
+                <div v-if="uploadedFileNames[p.name]" class="uploaded-badge">
+                  <el-tag size="small" type="success" closable @close="clearUploadedFile(p.name)">
+                    📁 {{ uploadedFileNames[p.name] }}
+                  </el-tag>
+                </div>
+                <div v-else class="file-placeholder-text">
+                  支持 .xlsx, .xls, .csv, .json, .yaml 等格式
+                </div>
+              </div>
+
+              <!-- 密码类型 -->
               <el-input
+                v-else-if="p.type === 'password'"
+                v-model="paramValues[p.name]"
+                type="password"
+                show-password
+                :placeholder="p.default ? `默认: ${p.default}` : `请输入 ${p.label || p.name}`"
+              />
+
+              <!-- 数字类型 -->
+              <el-input-number
+                v-else-if="p.type === 'number'"
+                v-model="paramValues[p.name]"
+                style="width: 100%"
+              />
+
+              <!-- 开关类型 -->
+              <el-switch
+                v-else-if="p.type === 'boolean'"
+                v-model="paramValues[p.name]"
+                active-text="开启"
+                inactive-text="关闭"
+              />
+
+              <!-- 默认文本 -->
+              <el-input
+                v-else
                 v-model="paramValues[p.name]"
                 :placeholder="p.default ? `默认: ${p.default}` : `请输入 ${p.label || p.name}`"
               />
@@ -82,7 +130,7 @@
           </div>
         </el-card>
 
-        <!-- 最近执行记录 -->
+        <!-- 最近执行状态 -->
         <el-card shadow="never" style="margin-top: 16px">
           <template #header>
             <div class="card-header-flex">
@@ -102,9 +150,45 @@
           </div>
           <div v-else class="duration-box text-muted">尚未执行或正在执行中</div>
         </el-card>
+
+        <!-- 📦 执行生成产物列表 -->
+        <el-card v-if="artifacts.length > 0" shadow="never" style="margin-top: 16px" class="artifacts-card">
+          <template #header>
+            <div class="card-header-flex">
+              <span class="card-section-title">📦 执行产物文件 ({{ artifacts.length }})</span>
+            </div>
+          </template>
+          <div class="artifact-list">
+            <div v-for="(art, idx) in artifacts" :key="idx" class="artifact-item">
+              <div class="artifact-meta">
+                <span class="artifact-name" :title="art.filename">{{ art.filename }}</span>
+                <span class="artifact-size">{{ formatSize(art.size) }}</span>
+              </div>
+              <div class="artifact-actions">
+                <el-button
+                  v-if="['.xlsx', '.xls', '.csv', '.json', '.txt', '.log'].includes(art.ext)"
+                  type="success"
+                  link
+                  size="small"
+                  @click="openPreview(art)"
+                >
+                  预览表格
+                </el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="downloadArtifactFile(art)"
+                >
+                  下载
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </el-card>
       </el-col>
 
-      <!-- 右侧：实时输出终端 -->
+      <!-- 右侧：实时输出终端与交互输入 -->
       <el-col :span="16">
         <el-card shadow="never" class="terminal-card">
           <template #header>
@@ -113,7 +197,7 @@
                 <span class="dot red"></span>
                 <span class="dot yellow"></span>
                 <span class="dot green"></span>
-                <span style="margin-left: 8px; font-size: 13px; font-weight: 500;">实时控制台输出</span>
+                <span style="margin-left: 8px; font-size: 13px; font-weight: 500;">实时控制台与交互终端</span>
               </div>
               <div class="terminal-actions">
                 <el-button link size="small" @click="outputLines = []">清屏</el-button>
@@ -136,9 +220,60 @@
               :class="line.type"
             >{{ line.content }}</div>
           </div>
+
+          <!-- 键盘交互输入栏（支持针对 input() / getpass() 实时响应） -->
+          <div class="terminal-input-bar">
+            <el-input
+              v-model="stdinText"
+              :disabled="!running"
+              placeholder="在此输入响应内容 (如密码、IP、选项等)，按回车直接发送给 Python 进程..."
+              @keyup.enter="sendStdin"
+            >
+              <template #prepend>
+                <span style="font-family: monospace; font-weight: bold;">STDIN &gt;</span>
+              </template>
+              <template #append>
+                <el-button :disabled="!running" type="primary" @click="sendStdin">发送</el-button>
+              </template>
+            </el-input>
+          </div>
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 在线表格/数据预览弹窗 -->
+    <el-dialog
+      v-model="previewVisible"
+      :title="`📊 产物预览: ${previewItem?.filename || ''}`"
+      width="75%"
+      destroy-on-close
+    >
+      <div v-loading="previewLoading" class="preview-container">
+        <!-- 表格视图 (CSV / 解析后的数据) -->
+        <div v-if="tableData.length > 0">
+          <div class="preview-table-header">
+            <span>共 {{ tableData.length }} 行数据</span>
+            <el-button size="small" type="primary" @click="downloadArtifactFile(previewItem)">下载原始文件</el-button>
+          </div>
+          <el-table :data="tableData" border stripe height="460px" style="width: 100%">
+            <el-table-column
+              v-for="col in tableColumns"
+              :key="col"
+              :prop="col"
+              :label="col"
+              show-overflow-tooltip
+            />
+          </el-table>
+        </div>
+
+        <!-- 文本视图 (JSON / TXT / LOG) -->
+        <div v-else-if="textContent" class="text-preview-box">
+          <pre>{{ textContent }}</pre>
+        </div>
+
+        <el-empty v-else description="暂无预览数据" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -146,8 +281,13 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Back, Edit, VideoPlay, CircleClose, Timer } from '@element-plus/icons-vue'
-import { getScript } from '@/plugins/script-store/api'
+import { Back, Edit, VideoPlay, CircleClose, Timer, UploadFilled } from '@element-plus/icons-vue'
+import {
+  getScript,
+  uploadInputFile,
+  previewArtifact,
+  getArtifactDownloadUrl,
+} from '@/plugins/script-store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -156,7 +296,9 @@ const scriptId = computed(() => route.params.id as string)
 
 const script = ref<any>(null)
 const params = ref<any[]>([])
-const paramValues = reactive<Record<string, string>>({})
+const paramValues = reactive<Record<string, any>>({})
+const uploadingParam = reactive<Record<string, boolean>>({})
+const uploadedFileNames = reactive<Record<string, string>>({})
 
 const running = ref(false)
 const connecting = ref(false)
@@ -164,6 +306,18 @@ const outputLines = ref<{ type: string; content: string }[]>([])
 const terminalRef = ref<HTMLElement>()
 const lastStatus = ref('')
 const lastDuration = ref(0)
+const lastLogId = ref<number | null>(null)
+const artifacts = ref<any[]>([])
+
+const stdinText = ref('')
+
+// 预览弹窗状态
+const previewVisible = ref(false)
+const previewLoading = ref(false)
+const previewItem = ref<any>(null)
+const tableColumns = ref<string[]>([])
+const tableData = ref<any[]>([])
+const textContent = ref('')
 
 let ws: WebSocket | null = null
 
@@ -176,9 +330,10 @@ async function loadScript() {
       if (script.value.parameters) {
         try {
           params.value = JSON.parse(script.value.parameters)
-          // 填入默认值
           params.value.forEach((p: any) => {
-            if (p.default) paramValues[p.name] = p.default
+            if (p.default !== undefined && p.default !== '') {
+              paramValues[p.name] = p.default
+            }
           })
         } catch {}
       }
@@ -188,22 +343,50 @@ async function loadScript() {
   }
 }
 
+// 处理输入文件上传
+async function handleFileUpload(paramName: string, uploadFile: any) {
+  if (!uploadFile?.raw) return
+  uploadingParam[paramName] = true
+  const formData = new FormData()
+  formData.append('file', uploadFile.raw)
+  formData.append('script_id', scriptId.value)
+
+  try {
+    const res: any = await uploadInputFile(formData)
+    if (res) {
+      paramValues[paramName] = res.absPath || res.savedPath
+      uploadedFileNames[paramName] = res.filename || uploadFile.name
+      ElMessage.success(`文件 ${uploadFile.name} 上传就绪`)
+    }
+  } catch (err: any) {
+    ElMessage.error('上传文件失败: ' + (err.message || '网络错误'))
+  } finally {
+    uploadingParam[paramName] = false
+  }
+}
+
+function clearUploadedFile(paramName: string) {
+  paramValues[paramName] = ''
+  delete uploadedFileNames[paramName]
+}
+
 // 开始执行
 function startRun() {
   // 校验必填参数
   for (const p of params.value) {
-    if (p.required && !paramValues[p.name]) {
+    if (p.required && (paramValues[p.name] === undefined || paramValues[p.name] === '')) {
       ElMessage.warning(`请填写参数：${p.label || p.name}`)
       return
     }
   }
 
   outputLines.value = []
+  artifacts.value = []
   lastStatus.value = ''
   lastDuration.value = 0
+  lastLogId.value = null
   connecting.value = true
 
-  // 构造 WebSocket URL（使用当前 host，带上 token）
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const token = localStorage.getItem('token') || ''
   const wsURL = `${proto}//${window.location.host}/api/v1/plugins/script-store/scripts/${scriptId.value}/run/ws?token=${token}`
@@ -224,6 +407,7 @@ function startRun() {
         running.value = false
         lastStatus.value = msg.status
         lastDuration.value = msg.duration
+        if (msg.logId) lastLogId.value = msg.logId
         ws?.close()
         ws = null
       } else if (msg.type === 'start') {
@@ -236,6 +420,10 @@ function startRun() {
         addLine('error', msg.content)
       } else if (msg.type === 'done') {
         addLine('done', msg.content)
+      } else if (msg.type === 'artifacts') {
+        try {
+          artifacts.value = typeof msg.content === 'string' ? JSON.parse(msg.content) : msg.content
+        } catch {}
       }
     } catch {
       addLine('stdout', event.data)
@@ -257,11 +445,22 @@ function startRun() {
   }
 }
 
-// 停止脚本
+// 终止脚本
 function stopScript() {
   ws?.close()
   running.value = false
   addLine('error', '⚠️ 用户手动终止执行\n')
+}
+
+// 发送 Stdin 到后端 Python 进程
+function sendStdin() {
+  if (!ws || !running.value) return
+  if (!stdinText.value) return
+
+  const text = stdinText.value
+  ws.send(JSON.stringify({ type: 'stdin', data: text + '\n' }))
+  addLine('stdin', `⌨️ [输入] ${text}\n`)
+  stdinText.value = ''
 }
 
 function addLine(type: string, content: string) {
@@ -276,6 +475,81 @@ function addLine(type: string, content: string) {
 function copyOutput() {
   const text = outputLines.value.map(l => l.content).join('')
   navigator.clipboard.writeText(text).then(() => ElMessage.success('已复制到剪贴板'))
+}
+
+// 下载产物
+function downloadArtifactFile(art: any) {
+  if (!lastLogId.value && !art.url) {
+    ElMessage.warning('产物下载链接未就绪')
+    return
+  }
+  const url = art.url || getArtifactDownloadUrl(lastLogId.value!, art.filename)
+  window.open(url, '_blank')
+}
+
+// 预览产物
+async function openPreview(art: any) {
+  previewItem.value = art
+  previewVisible.value = true
+  previewLoading.value = true
+  tableColumns.value = []
+  tableData.value = []
+  textContent.value = ''
+
+  try {
+    if (lastLogId.value) {
+      const res: any = await previewArtifact(lastLogId.value, art.filename)
+      if (res && res.content) {
+        const ext = art.ext.toLowerCase()
+        if (ext === '.csv') {
+          parseCSV(res.content)
+        } else if (ext === '.json') {
+          try {
+            const parsed = JSON.parse(res.content)
+            if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
+              tableColumns.value = Object.keys(parsed[0])
+              tableData.value = parsed
+            } else {
+              textContent.value = JSON.stringify(parsed, null, 2)
+            }
+          } catch {
+            textContent.value = res.content
+          }
+        } else {
+          textContent.value = res.content
+        }
+      }
+    }
+  } catch (err: any) {
+    ElMessage.error('加载预览失败: ' + (err.message || '文件读取错误'))
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+function parseCSV(csvText: string) {
+  const lines = csvText.trim().split('\n').map(l => l.trim()).filter(Boolean)
+  if (lines.length === 0) return
+  const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, ''))
+  tableColumns.value = headers
+  const rows = []
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''))
+    const rowObj: Record<string, string> = {}
+    headers.forEach((h, idx) => {
+      rowObj[h] = cols[idx] || ''
+    })
+    rows.push(rowObj)
+  }
+  tableData.value = rows
+}
+
+function formatSize(bytes: number) {
+  if (!bytes) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i]
 }
 
 function categoryLabel(cat: string) {
@@ -342,6 +616,22 @@ onMounted(loadScript)
   color: var(--el-text-color-primary);
 }
 
+.file-upload-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.uploaded-badge {
+  margin-top: 4px;
+}
+
+.file-placeholder-text {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
 .script-info-box {
   background: var(--el-fill-color-light);
   border-radius: 6px;
@@ -380,6 +670,50 @@ onMounted(loadScript)
   color: var(--el-text-color-placeholder);
 }
 
+.artifacts-card {
+  border: 1px solid var(--el-color-primary-light-8);
+}
+
+.artifact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.artifact-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
+}
+
+.artifact-meta {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: 60%;
+}
+
+.artifact-name {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artifact-size {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.artifact-actions {
+  display: flex;
+  gap: 6px;
+}
+
 .terminal-card :deep(.el-card__body) {
   padding: 0;
 }
@@ -407,9 +741,8 @@ onMounted(loadScript)
   font-size: 13px;
   line-height: 1.6;
   padding: 16px;
-  height: 520px;
+  height: 480px;
   overflow-y: auto;
-  border-radius: 0 0 8px 8px;
 }
 
 .terminal-placeholder {
@@ -432,4 +765,34 @@ onMounted(loadScript)
 .terminal-line.error { color: #f38ba8; }
 .terminal-line.done { color: #94e2d5; font-weight: bold; }
 .terminal-line.connecting { color: #f9e2af; }
+.terminal-line.stdin { color: #f5c2e7; font-weight: bold; }
+
+.terminal-input-bar {
+  padding: 10px 14px;
+  background: #11111b;
+  border-top: 1px solid #313244;
+}
+
+.preview-container {
+  min-height: 200px;
+}
+
+.preview-table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.text-preview-box {
+  background: #181825;
+  color: #cdd6f4;
+  padding: 16px;
+  border-radius: 6px;
+  max-height: 500px;
+  overflow-y: auto;
+  font-family: monospace;
+}
 </style>

@@ -1,0 +1,77 @@
+diff --git a/plugins/monitor/server/probe_handler.go b/plugins/monitor/server/probe_handler.go
+index 0bed908..de4e155 100644
+--- a/plugins/monitor/server/probe_handler.go
++++ b/plugins/monitor/server/probe_handler.go
+@@ -21,6 +21,7 @@ import (
+ 
+ 	"github.com/gin-gonic/gin"
+ 	"github.com/ydcloud-dy/opshub/plugins/monitor/model"
++	"golang.org/x/text/encoding/simplifiedchinese"
+ )
+ 
+ type probeRequest struct {
+@@ -705,12 +706,23 @@ func probeICMP(ctx context.Context, endpoint string, timeoutSeconds, count, inte
+ 		result.Error = "请输入 ICMP 目标"
+ 		return result
+ 	}
+-	pingCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSeconds)*time.Second)
++	// 总超时 = 单包超时 * 次数 + 间隔 * (次数-1) + 2秒缓冲
++	// 避免 context 提前取消导致 ping 被 kill
++	totalTimeout := time.Duration(timeoutSeconds*count)*time.Second +
++		time.Duration(intervalMS*(count-1))*time.Millisecond +
++		2*time.Second
++	pingCtx, cancel := context.WithTimeout(ctx, totalTimeout)
+ 	defer cancel()
+ 	args := buildPingArgs(host, timeoutSeconds, count, intervalMS)
+ 	cmd := exec.CommandContext(pingCtx, "ping", args...)
+ 	output, err := cmd.CombinedOutput()
+ 	result.DurationMS = time.Since(start).Milliseconds()
++	// Windows 控制台默认 GBK 编码，ping 输出中文需转为 UTF-8
++	if runtime.GOOS == "windows" {
++		if decoded, derr := simplifiedchinese.GBK.NewDecoder().Bytes(output); derr == nil {
++			output = decoded
++		}
++	}
+ 	if err != nil {
+ 		text := strings.TrimSpace(string(output))
+ 		if text == "" {
+@@ -724,15 +736,36 @@ func probeICMP(ctx context.Context, endpoint string, timeoutSeconds, count, inte
+ 	return result
+ }
+ 
++// buildPingArgs 根据操作系统构建 ping 命令参数
++// Linux: -c count -i interval -W seconds
++// macOS: -c count -i interval -W milliseconds
++// Windows: -n count -w milliseconds（Windows ping 无间隔参数，固定 1 秒）
+ func buildPingArgs(host string, timeoutSeconds, count, intervalMS int) []string {
+ 	if count <= 0 {
+ 		count = 1
+ 	}
+-	interval := fmt.Sprintf("%.3f", float64(intervalMS)/1000)
+-	if runtime.GOOS == "darwin" {
++	switch runtime.GOOS {
++	case "windows":
++		// Windows ping 参数：
++		//   -n count: 发送回显请求的数量
++		//   -w timeout: 等待每个回显应答的超时（毫秒）
++		//   Windows ping 不支持设置包间隔（固定 1 秒），intervalMS 在 Windows 上被忽略
++		return []string{"-n", strconv.Itoa(count), "-w", strconv.Itoa(timeoutSeconds * 1000), host}
++	case "darwin":
++		// macOS ping 参数：
++		//   -c count: 发送包数
++		//   -i interval: 包间隔（秒，支持小数）
++		//   -W timeout: 等待每个回显应答的超时（毫秒）
++		interval := fmt.Sprintf("%.3f", float64(intervalMS)/1000)
+ 		return []string{"-c", strconv.Itoa(count), "-i", interval, "-W", strconv.Itoa(timeoutSeconds * 1000), host}
++	default:
++		// Linux ping 参数：
++		//   -c count: 发送包数
++		//   -i interval: 包间隔（秒，支持小数）
++		//   -W timeout: 等待每个回显应答的超时（秒）
++		interval := fmt.Sprintf("%.3f", float64(intervalMS)/1000)
++		return []string{"-c", strconv.Itoa(count), "-i", interval, "-W", strconv.Itoa(timeoutSeconds), host}
+ 	}
+-	return []string{"-c", strconv.Itoa(count), "-i", interval, "-W", strconv.Itoa(timeoutSeconds), host}
+ }
+ 
+ func normalizeHostPort(endpoint, defaultPort string) (string, error) {

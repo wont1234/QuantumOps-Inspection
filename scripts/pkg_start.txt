@@ -1,0 +1,7 @@
+﻿# OpsHub Offline Packaging Script - Linux ARM64
+param(
+    [string] = 
+opshub-arm64-package,
+    [string] = 
+1.0.0
+)

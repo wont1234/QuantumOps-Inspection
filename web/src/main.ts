@@ -19,6 +19,7 @@ import '@/plugins/nginx'
 import '@/plugins/task'
 import '@/plugins/test'
 import '@/plugins/ssl-cert'
+import '@/plugins/script-store'
 
 const app = createApp(App)
 const pinia = createPinia()

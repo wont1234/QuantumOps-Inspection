@@ -1,0 +1,118 @@
+import request from '@/utils/request'
+
+// 获取脚本列表
+export function getScripts(params: {
+  page?: number
+  pageSize?: number
+  keyword?: string
+  category?: string
+  status?: string
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/scripts',
+    method: 'get',
+    params,
+  })
+}
+
+// 获取脚本详情
+export function getScript(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}`,
+    method: 'get',
+  })
+}
+
+// 创建脚本
+export function createScript(data: any) {
+  return request({
+    url: '/api/v1/plugins/script-store/scripts',
+    method: 'post',
+    data,
+  })
+}
+
+// 更新脚本
+export function updateScript(id: number | string, data: any) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}`,
+    method: 'put',
+    data,
+  })
+}
+
+// 删除脚本
+export function deleteScript(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}`,
+    method: 'delete',
+  })
+}
+
+// 发布脚本
+export function publishScript(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}/publish`,
+    method: 'post',
+  })
+}
+
+// 撤销发布
+export function unpublishScript(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}/unpublish`,
+    method: 'post',
+  })
+}
+
+// 上传 Python 脚本文件
+export function uploadScriptFile(formData: FormData) {
+  return request({
+    url: '/api/v1/plugins/script-store/scripts/upload',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  })
+}
+
+// 同步快速执行
+export function runScriptOnce(id: number | string, params: Record<string, string>) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}/run`,
+    method: 'post',
+    data: params,
+  })
+}
+
+// 全局执行历史
+export function getAllRunLogs(params: {
+  page?: number
+  pageSize?: number
+  keyword?: string
+  status?: string
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/logs',
+    method: 'get',
+    params,
+  })
+}
+
+// 单个脚本的执行历史
+export function getScriptRunLogs(id: number | string, params: { page?: number; pageSize?: number }) {
+  return request({
+    url: `/api/v1/plugins/script-store/scripts/${id}/logs`,
+    method: 'get',
+    params,
+  })
+}
+
+// 单条执行记录详情
+export function getRunLogDetail(logId: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/logs/${logId}`,
+    method: 'get',
+  })
+}

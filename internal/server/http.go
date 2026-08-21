@@ -50,6 +50,7 @@ import (
 	logcenterserver "github.com/ydcloud-dy/opshub/plugins/logcenter/server"
 	monitorplugin "github.com/ydcloud-dy/opshub/plugins/monitor"
 	nginxplugin "github.com/ydcloud-dy/opshub/plugins/nginx"
+	scriptstoreplugin "github.com/ydcloud-dy/opshub/plugins/script-store"
 	sslcertplugin "github.com/ydcloud-dy/opshub/plugins/ssl-cert"
 	taskplugin "github.com/ydcloud-dy/opshub/plugins/task"
 	"go.uber.org/zap"
@@ -117,6 +118,11 @@ func NewHTTPServer(conf *conf.Config, svc *service.Service, db *gorm.DB) *HTTPSe
 	// 注册 ssl-cert 插件
 	if err := pluginMgr.Register(sslcertplugin.New()); err != nil {
 		appLogger.Error("注册ssl-cert插件失败", zap.Error(err))
+	}
+
+	// 注册 script-store 插件
+	if err := pluginMgr.Register(scriptstoreplugin.New()); err != nil {
+		appLogger.Error("注册script-store插件失败", zap.Error(err))
 	}
 
 	// 注册路由
@@ -243,6 +249,9 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 
 		// MFA 路由
 		mfaHTTPServer.RegisterRoutes(v1)
+
+		// 脚本库路由 (支持直接通过 /api/v1/script-store 访问)
+		scriptstoreplugin.New().RegisterRoutes(v1, s.db)
 	}
 
 	// 插件路由

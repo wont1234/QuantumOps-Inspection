@@ -851,17 +851,94 @@ func formatArtifactsWithURL(artifactsJSON string, logID uint) string {
 	return string(b)
 }
 
-// injectParams 将参数注入到脚本头部（以变量赋值的形式）
+var pythonKeywords = map[string]bool{
+	"False": true, "None": true, "True": true, "and": true, "as": true, "assert": true,
+	"async": true, "await": true, "break": true, "class": true, "continue": true, "def": true,
+	"del": true, "elif": true, "else": true, "except": true, "finally": true, "for": true,
+	"from": true, "global": true, "if": true, "import": true, "in": true, "is": true,
+	"lambda": true, "nonlocal": true, "not": true, "or": true, "pass": true, "raise": true,
+	"return": true, "try": true, "while": true, "with": true, "yield": true,
+}
+
+// sanitizePythonVarName 将任意用户输入的参数名（包含空格、连字符、中文等）转为合法的 Python 变量名
+func sanitizePythonVarName(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+
+	var sb strings.Builder
+	for i, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '_' {
+			sb.WriteRune(r)
+		} else if r >= '0' && r <= '9' {
+			if i == 0 {
+				sb.WriteString("param_")
+			}
+			sb.WriteRune(r)
+		} else {
+			sb.WriteRune('_')
+		}
+	}
+	clean := sb.String()
+	clean = strings.Trim(clean, "_")
+	if clean == "" {
+		clean = "param"
+	}
+	if clean[0] >= '0' && clean[0] <= '9' {
+		clean = "param_" + clean
+	}
+	if pythonKeywords[clean] {
+		clean = "param_" + clean
+	}
+
+	variants := []string{
+		clean,
+		strings.ToUpper(clean),
+		strings.ToLower(clean),
+	}
+
+	// 去重
+	seen := make(map[string]bool)
+	var result []string
+	for _, v := range variants {
+		if !seen[v] && v != "" {
+			seen[v] = true
+			result = append(result, v)
+		}
+	}
+	return result
+}
+
+// injectParams 将参数注入到脚本头部（以安全变量赋值与结构化字典的形式）
 func injectParams(content string, params map[string]string) string {
 	if len(params) == 0 {
 		return content
 	}
+
+	jsonBytes, err := json.Marshal(params)
+	if err != nil {
+		jsonBytes = []byte("{}")
+	}
+
 	var sb strings.Builder
 	sb.WriteString("# --- 参数注入（由平台自动生成）---\n")
+	sb.WriteString("import os as _opshub_os, json as _opshub_json\n\n")
+	sb.WriteString(fmt.Sprintf("PARAMS = _opshub_json.loads(%q)\n", string(jsonBytes)))
+	sb.WriteString(`for _k, _v in PARAMS.items():
+    _opshub_os.environ[_k] = str(_v)
+    _clean_k = "".join([c if (c.isalnum() or c == '_') else "_" for c in _k]).upper()
+    if _clean_k:
+        _opshub_os.environ[_clean_k] = str(_v)
+`)
+	sb.WriteString("\n")
+
 	for k, v := range params {
-		// 简单字符串注入，单引号转义
-		escaped := strings.ReplaceAll(v, "'", "\\'")
-		sb.WriteString(fmt.Sprintf("%s = '%s'\n", k, escaped))
+		varNames := sanitizePythonVarName(k)
+		escapedVal := fmt.Sprintf("%q", v) // 安全的双引号转义，兼容所有特殊字符与换行
+		for _, varName := range varNames {
+			sb.WriteString(fmt.Sprintf("%s = %s\n", varName, escapedVal))
+		}
 	}
 	sb.WriteString("# --- 参数注入结束 ---\n\n")
 	sb.WriteString(content)

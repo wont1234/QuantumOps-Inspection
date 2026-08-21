@@ -92,9 +92,15 @@
 
             <div v-for="(p, idx) in params" :key="idx" class="param-item">
               <div class="param-row">
-                <el-input v-model="p.name" placeholder="变量名 (如 host)" size="small" style="width: 100px" />
+                <el-input
+                  v-model="p.name"
+                  placeholder="变量名 (如 master_ip)"
+                  size="small"
+                  style="width: 105px"
+                  @blur="p.name = p.name.trim().replace(/[\s-]+/g, '_')"
+                />
                 <el-input v-model="p.label" placeholder="显示标签" size="small" style="width: 100px" />
-                <el-select v-model="p.type" placeholder="类型" size="small" style="width: 100px">
+                <el-select v-model="p.type" placeholder="类型" size="small" style="width: 95px">
                   <el-option label="文本" value="string" />
                   <el-option label="密码" value="password" />
                   <el-option label="📁 表格/文件" value="file" />
@@ -179,6 +185,13 @@ async function saveScript() {
     ElMessage.warning('请填写脚本内容')
     return null
   }
+
+  // 规范化参数名称（防止变量名包含非法字符或空格）
+  params.value.forEach(p => {
+    if (p.name) {
+      p.name = p.name.trim().replace(/[\s-]+/g, '_')
+    }
+  })
 
   // 序列化参数
   const paramsJSON = params.value.length > 0 ? JSON.stringify(params.value) : ''

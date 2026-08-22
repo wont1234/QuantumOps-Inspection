@@ -20,6 +20,7 @@
 package server
 
 import (
+	"archive/zip"
 	"bufio"
 	"context"
 	"encoding/base64"
@@ -599,6 +600,54 @@ func (h *Handler) DownloadArtifact(c *gin.Context) {
 	c.FileAttachment(filePath, filepath.Base(filePath))
 }
 
+// DownloadAllArtifactsZip 一键打包下载本次执行的所有产物文件 (ZIP)
+// @Summary 一键打包下载全部产物
+// @Tags 脚本库
+// @Router /script-store/logs/:logId/artifacts-zip [get]
+func (h *Handler) DownloadAllArtifactsZip(c *gin.Context) {
+	logID, _ := strconv.Atoi(c.Param("logId"))
+	var log model.ScriptRunLog
+	found := false
+	if err := h.db.Where("id = ?", logID).First(&log).Error; err == nil {
+		found = true
+	} else if err := h.db.Where("script_id = ?", logID).Order("created_at DESC").First(&log).Error; err == nil {
+		found = true
+	}
+	if !found || log.WorkDir == "" {
+		response.ErrorCode(c, http.StatusNotFound, "未找到相关的执行工作区")
+		return
+	}
+
+	zipFilename := fmt.Sprintf("artifacts_run_%d_%s.zip", log.ID, time.Now().Format("20060102150405"))
+	c.Header("Content-Type", "application/zip")
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", zipFilename))
+
+	zw := zip.NewWriter(c.Writer)
+	defer zw.Close()
+
+	_ = filepath.WalkDir(log.WorkDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(log.WorkDir, path)
+		if err != nil || rel == "main.py" {
+			return nil
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+
+		w, err := zw.Create(rel)
+		if err != nil {
+			return nil
+		}
+		_, _ = io.Copy(w, f)
+		return nil
+	})
+}
+
 // parseExcelFile 使用系统 Python 快速解析 Excel 结构为多 Sheet 的 JSON 数据
 func parseExcelFile(filePath string) string {
 	pyScript := `import sys, json
@@ -886,28 +935,31 @@ func executeScript(script *model.PythonScript, paramValues map[string]string) (o
 	return string(out), 0, duration, artifacts, workDir, nil
 }
 
-// scanArtifacts 扫描工作区生成的新文件（排除 main.py）
+// scanArtifacts 递归扫描工作区生成的所有新文件（排除 main.py）
 func scanArtifacts(dir, excludeMain string) string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return "[]"
-	}
 	var list []ArtifactInfo
-	for _, entry := range entries {
-		if entry.IsDir() || entry.Name() == excludeMain {
-			continue
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
 		}
-		info, err := entry.Info()
+		rel, err := filepath.Rel(dir, path)
+		if err != nil || rel == excludeMain {
+			return nil
+		}
+		info, err := d.Info()
 		if err != nil {
-			continue
+			return nil
 		}
+		// 统一使用正斜杠路径
+		normalizedName := filepath.ToSlash(rel)
 		list = append(list, ArtifactInfo{
-			Filename: entry.Name(),
+			Filename: normalizedName,
 			Size:     info.Size(),
-			Ext:      strings.ToLower(filepath.Ext(entry.Name())),
+			Ext:      strings.ToLower(filepath.Ext(rel)),
 			URL:      "",
 		})
-	}
+		return nil
+	})
 	if len(list) == 0 {
 		return "[]"
 	}

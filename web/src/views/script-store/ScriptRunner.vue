@@ -155,23 +155,36 @@
         <el-card v-if="artifacts.length > 0" shadow="never" style="margin-top: 16px" class="artifacts-card">
           <template #header>
             <div class="card-header-flex">
-              <span class="card-section-title">📦 执行产物文件 ({{ artifacts.length }})</span>
+              <span class="card-section-title">📦 执行产物 ({{ artifacts.length }})</span>
+              <el-button
+                v-if="artifacts.length > 1"
+                size="small"
+                type="primary"
+                plain
+                @click="downloadAllZip"
+              >
+                📦 打包全部 (ZIP)
+              </el-button>
             </div>
           </template>
           <div class="artifact-list">
             <div v-for="(art, idx) in artifacts" :key="idx" class="artifact-item">
               <div class="artifact-meta">
-                <span class="artifact-name" :title="art.filename">{{ art.filename }}</span>
+                <div class="artifact-name-row">
+                  <span class="file-icon">{{ getFileIcon(art.ext) }}</span>
+                  <span class="artifact-name" :title="art.filename">{{ art.filename }}</span>
+                </div>
                 <span class="artifact-size">{{ formatSize(art.size) }}</span>
               </div>
               <div class="artifact-actions">
                 <el-button
+                  v-if="canPreview(art.ext)"
                   type="success"
                   link
                   size="small"
                   @click="openPreview(art)"
                 >
-                  📊 预览
+                  预览
                 </el-button>
                 <el-button
                   type="primary"
@@ -179,7 +192,7 @@
                   size="small"
                   @click="downloadArtifactFile(art)"
                 >
-                  📥 下载
+                  下载
                 </el-button>
               </div>
             </div>
@@ -332,6 +345,7 @@ import {
   uploadInputFile,
   previewArtifact,
   getArtifactDownloadUrl,
+  getAllArtifactsZipUrl,
 } from '@/plugins/script-store/api'
 
 const route = useRoute()
@@ -661,6 +675,28 @@ function isPasswordField(p: any): boolean {
          lowerLabel.includes('密码') || lowerLabel.includes('密钥') || lowerLabel.includes('口令') || lowerLabel.includes('token')
 }
 
+function getFileIcon(ext: string) {
+  ext = (ext || '').toLowerCase()
+  if (ext === '.xlsx' || ext === '.xls') return '📊'
+  if (ext === '.csv' || ext === '.tsv') return '📄'
+  if (ext === '.json' || ext === '.jsonl') return '📋'
+  if (['.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) return '🖼️'
+  if (['.zip', '.tar', '.gz', '.rar', '.7z'].includes(ext)) return '📦'
+  if (['.yaml', '.yml', '.xml', '.ini', '.conf'].includes(ext)) return '⚙️'
+  if (['.py', '.sh', '.bash', '.ps1'].includes(ext)) return '🐍'
+  return '📝'
+}
+
+function canPreview(ext: string) {
+  ext = (ext || '').toLowerCase()
+  return ['.xlsx', '.xls', '.csv', '.tsv', '.json', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.yaml', '.yml', '.xml', '.ini', '.py', '.sh', '.md'].includes(ext)
+}
+
+function downloadAllZip() {
+  const logId = lastLogId.value || scriptId.value
+  window.open(getAllArtifactsZipUrl(logId), '_blank')
+}
+
 onMounted(loadScript)
 </script>
 
@@ -791,6 +827,18 @@ onMounted(loadScript)
   flex-direction: column;
   overflow: hidden;
   max-width: 60%;
+}
+
+.artifact-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.file-icon {
+  font-size: 14px;
+  flex-shrink: 0;
 }
 
 .artifact-name {

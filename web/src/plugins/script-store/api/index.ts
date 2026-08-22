@@ -143,3 +143,9 @@ export function getArtifactDownloadUrl(logId: number | string, filename: string)
   return `/api/v1/plugins/script-store/logs/${logId}/artifacts/${encodeURIComponent(filename)}?token=${token}`
 }
 
+// 获取一键打包下载全部产物 (ZIP) URL
+export function getAllArtifactsZipUrl(logId: number | string) {
+  const token = localStorage.getItem('token') || ''
+  return `/api/v1/plugins/script-store/logs/${logId}/artifacts-zip?token=${token}`
+}
+

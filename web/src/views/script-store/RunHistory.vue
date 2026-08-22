@@ -131,18 +131,34 @@
 
       <!-- 产物列表 -->
       <div v-if="currentArtifacts.length > 0" class="dialog-artifacts-box">
-        <div class="dialog-artifacts-title">📦 本次执行生成的产物文件：</div>
+        <div class="dialog-artifacts-title-row">
+          <span class="dialog-artifacts-title">📦 本次执行生成的产物文件 ({{ currentArtifacts.length }})：</span>
+          <el-button
+            v-if="currentArtifacts.length > 1"
+            size="small"
+            type="primary"
+            plain
+            @click="downloadAllZip"
+          >
+            📦 打包下载全部 (ZIP)
+          </el-button>
+        </div>
         <div class="dialog-artifacts-list">
           <div v-for="(art, idx) in currentArtifacts" :key="idx" class="dialog-artifact-item">
-            <span class="dialog-artifact-name">📄 {{ art.filename }} ({{ formatSize(art.size) }})</span>
+            <div class="artifact-title-wrapper">
+              <span class="file-icon">{{ getFileIcon(art.ext) }}</span>
+              <span class="dialog-artifact-name">{{ art.filename }}</span>
+              <span class="dialog-artifact-size">({{ formatSize(art.size) }})</span>
+            </div>
             <div class="dialog-artifact-btns">
               <el-button
+                v-if="canPreview(art.ext)"
                 size="small"
                 type="success"
                 link
                 @click="openPreview(art)"
               >
-                📊 预览表格
+                预览
               </el-button>
               <el-button
                 size="small"
@@ -150,7 +166,7 @@
                 link
                 @click="downloadArtifact(art)"
               >
-                📥 下载
+                下载
               </el-button>
             </div>
           </div>
@@ -253,6 +269,7 @@ import {
   getRunLogDetail,
   previewArtifact,
   getArtifactDownloadUrl,
+  getAllArtifactsZipUrl,
 } from '@/plugins/script-store/api'
 
 const loading = ref(false)
@@ -464,6 +481,28 @@ function formatSize(bytes: number) {
   return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i]
 }
 
+function getFileIcon(ext: string) {
+  ext = (ext || '').toLowerCase()
+  if (ext === '.xlsx' || ext === '.xls') return '📊'
+  if (ext === '.csv' || ext === '.tsv') return '📄'
+  if (ext === '.json' || ext === '.jsonl') return '📋'
+  if (['.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) return '🖼️'
+  if (['.zip', '.tar', '.gz', '.rar', '.7z'].includes(ext)) return '📦'
+  if (['.yaml', '.yml', '.xml', '.ini', '.conf'].includes(ext)) return '⚙️'
+  if (['.py', '.sh', '.bash', '.ps1'].includes(ext)) return '🐍'
+  return '📝'
+}
+
+function canPreview(ext: string) {
+  ext = (ext || '').toLowerCase()
+  return ['.xlsx', '.xls', '.csv', '.tsv', '.json', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.yaml', '.yml', '.xml', '.ini', '.py', '.sh', '.md'].includes(ext)
+}
+
+function downloadAllZip() {
+  if (!currentLog.value?.id) return
+  window.open(getAllArtifactsZipUrl(currentLog.value.id), '_blank')
+}
+
 onMounted(fetchLogs)
 </script>
 
@@ -549,11 +588,17 @@ onMounted(fetchLogs)
   margin-bottom: 16px;
 }
 
+.dialog-artifacts-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
 .dialog-artifacts-title {
   font-size: 13px;
   font-weight: 600;
   color: var(--el-color-success);
-  margin-bottom: 8px;
 }
 
 .dialog-artifacts-list {
@@ -567,6 +612,22 @@ onMounted(fetchLogs)
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
+  padding: 4px 0;
+}
+
+.artifact-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dialog-artifact-name {
+  font-weight: 500;
+}
+
+.dialog-artifact-size {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .dialog-artifact-btns {

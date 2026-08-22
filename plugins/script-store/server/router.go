@@ -55,6 +55,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		// 产物文件下载与预览
 		g.GET("/logs/:logId/artifacts/:filename", h.DownloadArtifact)
 		g.GET("/logs/:logId/artifacts/:filename/preview", h.PreviewArtifact)
+		g.GET("/logs/:logId/artifacts-zip", h.DownloadAllArtifactsZip)
 
 		// 执行历史（按脚本）
 		g.GET("/scripts/:id/logs", h.ListRunLogs)

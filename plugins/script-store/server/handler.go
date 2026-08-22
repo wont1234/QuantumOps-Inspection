@@ -910,7 +910,7 @@ func sanitizePythonVarName(raw string) []string {
 	return result
 }
 
-// injectParams 将参数注入到脚本头部（以安全变量赋值与结构化字典的形式）
+// injectParams 将参数注入到脚本头部（以安全变量赋值、结构化字典及 input/getpass 智能自动供给的形式）
 func injectParams(content string, params map[string]string) string {
 	if len(params) == 0 {
 		return content
@@ -923,13 +923,66 @@ func injectParams(content string, params map[string]string) string {
 
 	var sb strings.Builder
 	sb.WriteString("# --- 参数注入（由平台自动生成）---\n")
-	sb.WriteString("import os as _opshub_os, json as _opshub_json\n\n")
+	sb.WriteString("import builtins as _opshub_builtins, getpass as _opshub_getpass, os as _opshub_os, json as _opshub_json\n\n")
 	sb.WriteString(fmt.Sprintf("PARAMS = _opshub_json.loads(%q)\n", string(jsonBytes)))
 	sb.WriteString(`for _k, _v in PARAMS.items():
     _opshub_os.environ[_k] = str(_v)
     _clean_k = "".join([c if (c.isalnum() or c == '_') else "_" for c in _k]).upper()
     if _clean_k:
         _opshub_os.environ[_clean_k] = str(_v)
+
+# 自动桥接 input() 与 getpass.getpass()，实现表单参数自动无感供给
+_opshub_orig_input = _opshub_builtins.input
+_opshub_orig_getpass = _opshub_getpass.getpass
+
+_opshub_param_queue = list(PARAMS.values())
+_opshub_param_map = {str(k).lower(): str(v) for k, v in PARAMS.items()}
+
+def _opshub_find_param_val(prompt):
+    p_lower = str(prompt).lower()
+    if any(w in p_lower for w in ["ip", "host", "master", "主机", "节点", "addr", "server"]):
+        for k, v in _opshub_param_map.items():
+            if any(w in k for w in ["ip", "host", "master", "addr", "node", "server"]):
+                return v
+    if any(w in p_lower for w in ["user", "name", "用户", "账号", "登录", "root", "admin", "login"]):
+        for k, v in _opshub_param_map.items():
+            if any(w in k for w in ["user", "name", "root", "admin", "account", "login"]):
+                return v
+    if any(w in p_lower for w in ["pass", "pwd", "密", "token", "key", "口令", "auth"]):
+        for k, v in _opshub_param_map.items():
+            if any(w in k for w in ["pass", "pwd", "secret", "token", "key", "auth"]):
+                return v
+    for k, v in _opshub_param_map.items():
+        if k in p_lower:
+            return v
+    if _opshub_param_queue:
+        return _opshub_param_queue.pop(0)
+    return None
+
+def _opshub_smart_input(prompt=""):
+    print(prompt, end="", flush=True)
+    val = _opshub_find_param_val(prompt)
+    if val is not None and str(val).strip():
+        print(val)
+        return str(val)
+    try:
+        return _opshub_orig_input()
+    except EOFError:
+        return ""
+
+def _opshub_smart_getpass(prompt="Password: ", stream=None):
+    print(prompt, end="", flush=True)
+    val = _opshub_find_param_val(prompt)
+    if val is not None and str(val).strip():
+        print("********")
+        return str(val)
+    try:
+        return _opshub_orig_getpass("", stream)
+    except EOFError:
+        return ""
+
+_opshub_builtins.input = _opshub_smart_input
+_opshub_getpass.getpass = _opshub_smart_getpass
 `)
 	sb.WriteString("\n")
 

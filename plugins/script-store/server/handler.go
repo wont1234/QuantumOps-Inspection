@@ -599,6 +599,43 @@ func (h *Handler) DownloadArtifact(c *gin.Context) {
 	c.FileAttachment(filePath, filepath.Base(filePath))
 }
 
+// parseExcelFile 使用系统 Python 快速解析 Excel 结构为多 Sheet 的 JSON 数据
+func parseExcelFile(filePath string) string {
+	pyScript := `import sys, json
+path = sys.argv[1]
+result = []
+try:
+    import openpyxl
+    wb = openpyxl.load_workbook(path, data_only=True)
+    for name in wb.sheetnames:
+        ws = wb[name]
+        raw_rows = list(ws.iter_rows(values_only=True))
+        if not raw_rows:
+            continue
+        first_row = raw_rows[0]
+        cols = [str(c) if c is not None and str(c).strip() != "" else f"列{i+1}" for i, c in enumerate(first_row)]
+        rows = []
+        for r in raw_rows[1:]:
+            if any(c is not None and str(c).strip() != "" for c in r):
+                row_obj = {}
+                for i, col in enumerate(cols):
+                    val = r[i] if i < len(r) and r[i] is not None else ""
+                    row_obj[col] = str(val)
+                rows.append(row_obj)
+        result.append({"name": name, "cols": cols, "rows": rows})
+except Exception as e:
+    pass
+print(json.dumps(result, ensure_ascii=False))
+`
+	cmd := exec.Command(getPythonCmd(), "-c", pyScript, filePath)
+	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
+	out, err := cmd.Output()
+	if err != nil {
+		return "[]"
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // PreviewArtifact 在线预览产物文件内容（支持 Excel、CSV、JSON、图片、文本全格式）
 // @Summary 在线预览产物数据
 // @Tags 脚本库
@@ -629,11 +666,18 @@ func (h *Handler) PreviewArtifact(c *gin.Context) {
 		"isBinary": isBinary,
 	}
 
-	if isBinary {
-		// 二进制文件使用 Base64 返回，前端 SheetJS / 图像组件直接无损解析
+	if ext == ".xlsx" || ext == ".xls" {
+		sheetsJSON := parseExcelFile(filePath)
+		if sheetsJSON != "" && sheetsJSON != "[]" {
+			var sheets []map[string]interface{}
+			if json.Unmarshal([]byte(sheetsJSON), &sheets) == nil {
+				respData["sheets"] = sheets
+			}
+		}
+		respData["base64"] = base64.StdEncoding.EncodeToString(fileBytes)
+	} else if isBinary {
 		respData["base64"] = base64.StdEncoding.EncodeToString(fileBytes)
 	} else {
-		// 文本文件直接返回 UTF-8 字符串
 		respData["content"] = string(fileBytes)
 	}
 

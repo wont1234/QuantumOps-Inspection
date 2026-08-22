@@ -327,7 +327,6 @@ import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Back, Edit, VideoPlay, CircleClose, Timer, UploadFilled } from '@element-plus/icons-vue'
-import * as XLSX from 'xlsx'
 import {
   getScript,
   uploadInputFile,
@@ -569,13 +568,10 @@ async function openPreview(art: any) {
     if (res) {
       const ext = (art.ext || res.ext || '').toLowerCase()
 
-      // 1. Excel 文件解析 (.xlsx / .xls)
-      if (ext === '.xlsx' || ext === '.xls') {
-        if (res.base64) {
-          parseExcelBase64(res.base64)
-        } else if (res.content) {
-          parseExcelBase64(btoa(res.content))
-        }
+      // 1. Excel 文件解析 (后端已自动解析所有工作表)
+      if (res.sheets && res.sheets.length > 0) {
+        excelSheets.value = res.sheets
+        activeSheetName.value = res.sheets[0].name
       }
       // 2. 图片预览 (.png, .jpg, .jpeg, .svg, .gif)
       else if (['.png', '.jpg', '.jpeg', '.gif', '.svg'].includes(ext)) {
@@ -613,49 +609,6 @@ async function openPreview(art: any) {
     ElMessage.error('加载预览失败: ' + (err.message || '文件读取错误'))
   } finally {
     previewLoading.value = false
-  }
-}
-
-// 解析 Excel Base64
-function parseExcelBase64(base64Data: string) {
-  try {
-    const workbook = XLSX.read(base64Data, { type: 'base64' })
-    const sheets: ExcelSheet[] = []
-
-    for (const sheetName of workbook.SheetNames) {
-      const ws = workbook.Sheets[sheetName]
-      const rows: any[] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
-
-      if (rows && rows.length > 0) {
-        // 第一行作为列头
-        const headers = (rows[0] as any[]).map((h, i) => (h !== undefined && h !== '' ? String(h) : `列${i + 1}`))
-        const dataRows: Record<string, any>[] = []
-
-        for (let r = 1; r < rows.length; r++) {
-          const rowArr = rows[r] as any[]
-          if (!rowArr || rowArr.length === 0) continue
-          const rowObj: Record<string, any> = {}
-          headers.forEach((h, cIdx) => {
-            rowObj[h] = rowArr[cIdx] !== undefined ? rowArr[cIdx] : ''
-          })
-          dataRows.push(rowObj)
-        }
-
-        sheets.push({
-          name: sheetName,
-          cols: headers,
-          rows: dataRows,
-        })
-      }
-    }
-
-    excelSheets.value = sheets
-    if (sheets.length > 0) {
-      activeSheetName.value = sheets[0].name
-    }
-  } catch (e: any) {
-    console.error('SheetJS parse error:', e)
-    ElMessage.warning('Excel 数据解析异常: ' + e.message)
   }
 }
 

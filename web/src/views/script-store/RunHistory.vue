@@ -6,87 +6,154 @@
           <el-icon><Notebook /></el-icon>
         </div>
         <div>
-          <h2 class="page-title">执行历史</h2>
-          <p class="page-subtitle">查看 Python 脚本的历史执行记录、控制台输出与生成产物</p>
+          <h2 class="page-title">执行历史与存储管控</h2>
+          <p class="page-subtitle">查看 Python 脚本的历史执行记录、控制台输出、产物生命周期与存储空间清理</p>
         </div>
       </div>
-      <el-button :icon="Refresh" @click="fetchLogs">刷新</el-button>
+      <div class="header-actions">
+        <el-button :icon="Brush" type="warning" plain @click="openCleanDialog">
+          🧹 存储清理
+        </el-button>
+        <el-button :icon="Refresh" @click="fetchData">刷新</el-button>
+      </div>
     </div>
 
-    <!-- 筛选工具栏 -->
+    <!-- 💾 存储占用与生命周期概览看板 -->
+    <div class="storage-summary-banner">
+      <div class="summary-left">
+        <div class="storage-metric">
+          <span class="metric-label">💾 产物物理占用</span>
+          <span class="metric-val">{{ formatSize(storageStats.totalStorageSize || 0) }}</span>
+        </div>
+        <div class="storage-metric-divider"></div>
+        <div class="storage-metric-sub">
+          <span>运行工作区: <strong>{{ formatSize(storageStats.runsSize || 0) }}</strong></span>
+          <span>输入数据模板: <strong>{{ formatSize(storageStats.inputsSize || 0) }}</strong></span>
+        </div>
+        <div class="storage-metric-divider"></div>
+        <div class="storage-metric-sub">
+          <span>已自动归档: <strong>{{ storageStats.cleanedLogsCount || 0 }} 条</strong></span>
+          <span>📌 锁定保护: <strong>{{ storageStats.pinnedLogsCount || 0 }} 份</strong></span>
+          <span>自动轮转保留期: <strong>{{ storageStats.defaultTTL || 30 }} 天</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选工具栏与批量操作 -->
     <div class="filter-bar">
-      <el-input
-        v-model="searchKeyword"
-        placeholder="搜索脚本名称..."
-        clearable
-        :prefix-icon="Search"
-        style="width: 240px"
-        @keyup.enter="fetchLogs"
-        @clear="fetchLogs"
-      />
-      <el-select
-        v-model="filterStatus"
-        placeholder="执行状态"
-        clearable
-        style="width: 140px"
-        @change="fetchLogs"
-      >
-        <el-option label="成功" value="success" />
-        <el-option label="失败" value="failed" />
-        <el-option label="超时" value="timeout" />
-        <el-option label="执行中" value="running" />
-      </el-select>
-      <el-button type="primary" :icon="Search" @click="fetchLogs">查询</el-button>
+      <div class="filter-left">
+        <el-input
+          v-model="searchKeyword"
+          placeholder="搜索脚本名称..."
+          clearable
+          :prefix-icon="Search"
+          style="width: 220px"
+          @keyup.enter="fetchLogs"
+          @clear="fetchLogs"
+        />
+        <el-select
+          v-model="filterStatus"
+          placeholder="执行状态"
+          clearable
+          style="width: 130px"
+          @change="fetchLogs"
+        >
+          <el-option label="成功" value="success" />
+          <el-option label="失败" value="failed" />
+          <el-option label="超时" value="timeout" />
+          <el-option label="执行中" value="running" />
+        </el-select>
+        <el-button type="primary" :icon="Search" @click="fetchLogs">查询</el-button>
+      </div>
+
+      <div class="filter-right">
+        <el-button
+          v-if="selectedLogIds.length > 0"
+          type="danger"
+          :icon="Delete"
+          @click="handleBatchDelete"
+        >
+          批量删除 ({{ selectedLogIds.length }})
+        </el-button>
+      </div>
     </div>
 
     <!-- 历史记录表格 -->
     <el-card shadow="never">
-      <el-table v-loading="loading" :data="logs" style="width: 100%">
+      <el-table
+        v-loading="loading"
+        :data="logs"
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="45" />
         <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="scriptName" label="脚本名称" min-width="160">
+        <el-table-column prop="scriptName" label="脚本名称" min-width="170">
           <template #default="{ row }">
-            <span class="script-link" @click="$router.push(`/script-store/scripts/${row.scriptId}/run`)">
-              {{ row.scriptName }}
-            </span>
+            <div class="script-name-row">
+              <span class="script-link" @click="$router.push(`/script-store/scripts/${row.scriptId}/run`)">
+                {{ row.scriptName }}
+              </span>
+              <el-tag v-if="row.isPinned" size="small" type="warning" effect="dark" class="pin-badge">
+                📌 锁定
+              </el-tag>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="执行状态" width="110">
+        <el-table-column prop="status" label="执行状态" width="105">
           <template #default="{ row }">
             <el-tag :type="statusType(row.status)" size="small">
               {{ statusLabel(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="执行产物" width="130">
+        <el-table-column label="执行产物 / 生命周期" width="160">
           <template #default="{ row }">
-            <el-tag v-if="parseArtifacts(row.artifacts).length > 0" size="small" type="success">
-              📦 {{ parseArtifacts(row.artifacts).length }} 个文件
-            </el-tag>
-            <span v-else class="text-muted" style="font-size: 12px">无</span>
+            <div v-if="row.artifactsStatus === 'cleaned'">
+              <el-tag size="small" type="info" effect="plain">
+                📦 已归档释放
+              </el-tag>
+            </div>
+            <div v-else-if="parseArtifacts(row.artifacts).length > 0" class="artifact-cell">
+              <el-tag size="small" type="success">
+                📦 {{ parseArtifacts(row.artifacts).length }} 个文件
+              </el-tag>
+            </div>
+            <span v-else class="text-muted" style="font-size: 12px">无产物</span>
           </template>
         </el-table-column>
-        <el-table-column prop="exitCode" label="退出码" width="90">
+        <el-table-column prop="exitCode" label="退出码" width="85">
           <template #default="{ row }">
             <el-tag size="small" :type="row.exitCode === 0 ? 'success' : 'danger'" effect="plain">
               {{ row.exitCode }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="duration" label="耗时" width="110">
+        <el-table-column prop="duration" label="耗时" width="100">
           <template #default="{ row }">
             {{ row.duration }} ms
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="执行时间" width="180">
+        <el-table-column prop="createdAt" label="执行时间" width="170">
           <template #default="{ row }">
             {{ formatTime(row.createdAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="viewOutput(row)">
-              详情 / 产物
+              详情
             </el-button>
+            <el-tooltip :content="row.isPinned ? '点击取消锁定保护' : '锁定保护：豁免一切自动清理策略'" placement="top">
+              <el-button
+                link
+                :type="row.isPinned ? 'warning' : 'info'"
+                size="small"
+                @click="handleTogglePin(row)"
+              >
+                {{ row.isPinned ? '🔓 解锁' : '📌 锁定' }}
+              </el-button>
+            </el-tooltip>
             <el-button
               link
               type="primary"
@@ -95,6 +162,13 @@
             >
               重跑
             </el-button>
+            <el-popconfirm title="确定删除此条记录及其实体产物文件？" @confirm="handleSingleDelete(row)">
+              <template #reference>
+                <el-button link type="danger" size="small">
+                  删除
+                </el-button>
+              </template>
+            </el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -113,6 +187,62 @@
       </div>
     </el-card>
 
+    <!-- 🧹 存储生命周期清理弹窗 -->
+    <el-dialog
+      v-model="cleanDialogVisible"
+      title="🧹 产物存储与生命周期清理"
+      width="540px"
+      destroy-on-close
+    >
+      <div class="clean-dialog-body">
+        <el-alert
+          type="info"
+          show-icon
+          :closable="false"
+          title="清理说明"
+          description="清理操作将安全删除超期运行的物理工作区文件以释放磁盘空间，数据库中的执行统计、耗时、状态等轻量审计日志将继续保留。"
+          style="margin-bottom: 16px"
+        />
+
+        <div class="clean-presets-group">
+          <div class="preset-title">⚡ 快捷清理策略：</div>
+          <div class="preset-buttons">
+            <el-button :loading="cleaning" type="warning" plain @click="executeClean({ days: 7, cleanInputs: true })">
+              清理 7 天前未锁定产物
+            </el-button>
+            <el-button :loading="cleaning" type="warning" plain @click="executeClean({ days: 30, cleanInputs: true })">
+              清理 30 天前未锁定产物
+            </el-button>
+            <el-button :loading="cleaning" type="danger" plain @click="executeClean({ days: 1, onlyFailed: true, cleanInputs: false })">
+              清空所有失败/超时产生的残留文件
+            </el-button>
+          </div>
+        </div>
+
+        <el-divider>或自定义清理规则</el-divider>
+
+        <el-form label-position="left" label-width="140px">
+          <el-form-item label="保留天数">
+            <el-input-number v-model="customCleanForm.days" :min="1" :max="365" style="width: 180px" />
+            <span style="margin-left: 8px; color: var(--el-text-color-secondary)">天前产物</span>
+          </el-form-item>
+          <el-form-item label="仅清理失败记录">
+            <el-switch v-model="customCleanForm.onlyFailed" />
+          </el-form-item>
+          <el-form-item label="同步清理输入模板">
+            <el-switch v-model="customCleanForm.cleanInputs" />
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <template #footer>
+        <el-button @click="cleanDialogVisible = false">取消</el-button>
+        <el-button type="danger" :loading="cleaning" @click="executeClean(customCleanForm)">
+          立即执行清理
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 输出日志详情与产物弹窗 -->
     <el-dialog
       v-model="dialogVisible"
@@ -127,6 +257,9 @@
         <div class="log-meta-tag">耗时：{{ currentLog?.duration || 0 }} ms</div>
         <div class="log-meta-tag">退出码：{{ currentLog?.exitCode }}</div>
         <div class="log-meta-tag">时间：{{ formatTime(currentLog?.createdAt) }}</div>
+        <div v-if="currentLog?.isPinned" class="log-meta-tag">
+          <el-tag size="small" type="warning" effect="dark">📌 已锁定保护</el-tag>
+        </div>
       </div>
 
       <!-- 产物列表 -->
@@ -134,7 +267,7 @@
         <div class="dialog-artifacts-title-row">
           <span class="dialog-artifacts-title">📦 本次执行生成的产物文件 ({{ currentArtifacts.length }})：</span>
           <el-button
-            v-if="currentArtifacts.length > 1"
+            v-if="currentArtifacts.length > 1 && currentLog?.artifactsStatus !== 'cleaned'"
             size="small"
             type="primary"
             plain
@@ -151,23 +284,28 @@
               <span class="dialog-artifact-size">({{ formatSize(art.size) }})</span>
             </div>
             <div class="dialog-artifact-btns">
-              <el-button
-                v-if="canPreview(art.ext)"
-                size="small"
-                type="success"
-                link
-                @click="openPreview(art)"
-              >
-                预览
-              </el-button>
-              <el-button
-                size="small"
-                type="primary"
-                link
-                @click="downloadArtifact(art)"
-              >
-                下载
-              </el-button>
+              <template v-if="currentLog?.artifactsStatus === 'cleaned'">
+                <el-tag size="small" type="info">已归档释放</el-tag>
+              </template>
+              <template v-else>
+                <el-button
+                  v-if="canPreview(art.ext)"
+                  size="small"
+                  type="success"
+                  link
+                  @click="openPreview(art)"
+                >
+                  预览
+                </el-button>
+                <el-button
+                  size="small"
+                  type="primary"
+                  link
+                  @click="downloadArtifact(art)"
+                >
+                  下载
+                </el-button>
+              </template>
             </div>
           </div>
         </div>
@@ -261,24 +399,49 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Notebook, Search, Refresh } from '@element-plus/icons-vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Notebook, Search, Refresh, Delete, Brush } from '@element-plus/icons-vue'
 import {
   getAllRunLogs,
   getRunLogDetail,
   previewArtifact,
   getArtifactDownloadUrl,
   getAllArtifactsZipUrl,
+  getStorageStats,
+  cleanStorage,
+  batchDeleteRunLogs,
+  togglePinRunLog,
 } from '@/plugins/script-store/api'
 
 const loading = ref(false)
+const cleaning = ref(false)
 const logs = ref<any[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(15)
 const searchKeyword = ref('')
 const filterStatus = ref('')
+
+const selectedLogIds = ref<number[]>([])
+
+const storageStats = reactive<any>({
+  totalStorageSize: 0,
+  runsSize: 0,
+  inputsSize: 0,
+  totalLogsCount: 0,
+  cleanedLogsCount: 0,
+  pinnedLogsCount: 0,
+  failedLogsCount: 0,
+  defaultTTL: 30,
+})
+
+const cleanDialogVisible = ref(false)
+const customCleanForm = reactive({
+  days: 30,
+  onlyFailed: false,
+  cleanInputs: true,
+})
 
 const dialogVisible = ref(false)
 const currentLog = ref<any>(null)
@@ -325,6 +488,19 @@ function parseArtifacts(artStr: string) {
   }
 }
 
+async function fetchData() {
+  await Promise.all([fetchLogs(), fetchStorageStats()])
+}
+
+async function fetchStorageStats() {
+  try {
+    const res: any = await getStorageStats()
+    if (res) {
+      Object.assign(storageStats, res)
+    }
+  } catch {}
+}
+
 async function fetchLogs() {
   loading.value = true
   try {
@@ -340,6 +516,66 @@ async function fetchLogs() {
     ElMessage.error('加载执行历史失败')
   } finally {
     loading.value = false
+  }
+}
+
+function handleSelectionChange(rows: any[]) {
+  selectedLogIds.value = rows.map(r => r.id)
+}
+
+// 批量删除
+async function handleBatchDelete() {
+  if (selectedLogIds.value.length === 0) return
+  try {
+    await ElMessageBox.confirm(
+      `确定彻底删除选中的 ${selectedLogIds.value.length} 条执行记录及其实体产物文件？此操作无法恢复。`,
+      '批量删除确认',
+      { type: 'warning' }
+    )
+    const res: any = await batchDeleteRunLogs(selectedLogIds.value)
+    ElMessage.success(res?.message || '删除成功')
+    selectedLogIds.value = []
+    fetchData()
+  } catch {}
+}
+
+// 单条删除
+async function handleSingleDelete(row: any) {
+  try {
+    const res: any = await batchDeleteRunLogs([row.id])
+    ElMessage.success(res?.message || '删除成功')
+    fetchData()
+  } catch {}
+}
+
+// 切换锁定
+async function handleTogglePin(row: any) {
+  try {
+    const res: any = await togglePinRunLog(row.id)
+    row.isPinned = res?.isPinned
+    ElMessage.success(res?.message || '更新成功')
+    fetchStorageStats()
+  } catch {
+    ElMessage.error('切换锁定状态失败')
+  }
+}
+
+function openCleanDialog() {
+  cleanDialogVisible.value = true
+}
+
+// 执行存储清理
+async function executeClean(params: any) {
+  cleaning.value = true
+  try {
+    const res: any = await cleanStorage(params)
+    ElMessage.success(res?.message || '清理完成')
+    cleanDialogVisible.value = false
+    fetchData()
+  } catch (err: any) {
+    ElMessage.error('清理失败: ' + (err.message || '网络错误'))
+  } finally {
+    cleaning.value = false
   }
 }
 
@@ -365,6 +601,11 @@ function downloadArtifact(art: any) {
   if (!logId) return
   const url = art.url || getArtifactDownloadUrl(logId, art.filename)
   window.open(url, '_blank')
+}
+
+function downloadAllZip() {
+  if (!currentLog.value?.id) return
+  window.open(getAllArtifactsZipUrl(currentLog.value.id), '_blank')
 }
 
 async function openPreview(art: any) {
@@ -498,12 +739,7 @@ function canPreview(ext: string) {
   return ['.xlsx', '.xls', '.csv', '.tsv', '.json', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.yaml', '.yml', '.xml', '.ini', '.py', '.sh', '.md'].includes(ext)
 }
 
-function downloadAllZip() {
-  if (!currentLog.value?.id) return
-  window.open(getAllArtifactsZipUrl(currentLog.value.id), '_blank')
-}
-
-onMounted(fetchLogs)
+onMounted(fetchData)
 </script>
 
 <style scoped>
@@ -515,7 +751,7 @@ onMounted(fetchLogs)
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .page-title-group {
@@ -549,10 +785,79 @@ onMounted(fetchLogs)
   color: var(--el-text-color-secondary);
 }
 
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.storage-summary-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+}
+
+.summary-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.storage-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metric-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.metric-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--el-color-primary);
+}
+
+.storage-metric-divider {
+  width: 1px;
+  height: 32px;
+  background: var(--el-border-color-light);
+}
+
+.storage-metric-sub {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+
+.storage-metric-sub strong {
+  color: var(--el-text-color-primary);
+}
+
 .filter-bar {
   display: flex;
-  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 16px;
+}
+
+.filter-left {
+  display: flex;
+  gap: 12px;
+}
+
+.script-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .script-link {
@@ -564,10 +869,36 @@ onMounted(fetchLogs)
   text-decoration: underline;
 }
 
+.pin-badge {
+  padding: 0 4px;
+  font-size: 11px;
+}
+
 .pagination-wrapper {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+
+.clean-dialog-body {
+  padding: 4px 0;
+}
+
+.clean-presets-group {
+  margin-bottom: 16px;
+}
+
+.preset-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin-bottom: 10px;
+}
+
+.preset-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .log-detail-header {
@@ -578,6 +909,7 @@ onMounted(fetchLogs)
   border-radius: 6px;
   margin-bottom: 16px;
   font-size: 13px;
+  align-items: center;
 }
 
 .dialog-artifacts-box {

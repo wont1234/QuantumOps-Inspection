@@ -31,6 +31,8 @@ type ScriptRunLog struct {
 	ExitCode  int        `json:"exitCode" gorm:"default:-1"`
 	Duration  int64      `json:"duration"` // 执行耗时 ms
 	Artifacts string     `json:"artifacts" gorm:"type:text"` // JSON 产物文件列表
+	ArtifactsStatus string `json:"artifactsStatus" gorm:"size:20;default:'ready';index"` // ready / cleaned
+	IsPinned  bool       `json:"isPinned" gorm:"default:false;index"` // 关键报表锁定保护（豁免自动清理）
 	WorkDir   string     `json:"workDir" gorm:"size:500"`    // 实际执行工作区路径
 	CreatedBy uint       `json:"createdBy"`
 	CreatedAt time.Time  `json:"createdAt"`

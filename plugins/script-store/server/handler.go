@@ -47,8 +47,10 @@ type Handler struct {
 	db *gorm.DB
 }
 
-// NewHandler 创建处理器
+// NewHandler 创建处理器并启动存储自动生命周期管理
 func NewHandler(db *gorm.DB) *Handler {
+	initStorageDirs()
+	go startAutoCleanupRoutine(db)
 	return &Handler{db: db}
 }
 
@@ -492,6 +494,221 @@ func initStorageDirs() {
 	_ = os.MkdirAll(storageInputsDir, 0755)
 	_ = os.MkdirAll(storageRunsDir, 0755)
 	_ = os.MkdirAll(storageCacheDir, 0755)
+}
+
+// getDirSize 计算目录所占用的物理字节大小
+func getDirSize(dirPath string) int64 {
+	var totalSize int64
+	_ = filepath.WalkDir(dirPath, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			totalSize += info.Size()
+		}
+		return nil
+	})
+	return totalSize
+}
+
+func formatBytesHelper(bytes int64) string {
+	if bytes < 1024 {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	k := float64(1024)
+	if float64(bytes) < k*1024 {
+		return fmt.Sprintf("%.2f KB", float64(bytes)/k)
+	}
+	if float64(bytes) < k*k*1024 {
+		return fmt.Sprintf("%.2f MB", float64(bytes)/(k*k))
+	}
+	return fmt.Sprintf("%.2f GB", float64(bytes)/(k*k*k))
+}
+
+// performStorageCleanup 执行存储清理核心逻辑（按保留天数/失败状态/未锁定标记）
+func performStorageCleanup(db *gorm.DB, days int, onlyFailed bool, scriptID uint, cleanInputs bool) (cleanedCount int64, freedBytes int64) {
+	initStorageDirs()
+	if days <= 0 {
+		days = 30
+	}
+	cutoffTime := time.Now().AddDate(0, 0, -days)
+
+	query := db.Model(&model.ScriptRunLog{}).Where("is_pinned = ? AND created_at < ?", false, cutoffTime)
+	if onlyFailed {
+		query = query.Where("status IN ?", []string{"failed", "timeout"})
+	}
+	if scriptID > 0 {
+		query = query.Where("script_id = ?", scriptID)
+	}
+
+	var logsToClean []model.ScriptRunLog
+	if err := query.Find(&logsToClean).Error; err == nil {
+		for _, log := range logsToClean {
+			if log.WorkDir != "" {
+				dirSize := getDirSize(log.WorkDir)
+				if err := os.RemoveAll(log.WorkDir); err == nil {
+					freedBytes += dirSize
+					cleanedCount++
+					_ = db.Model(&model.ScriptRunLog{}).Where("id = ?", log.ID).Update("artifacts_status", "cleaned")
+				}
+			}
+		}
+	}
+
+	// 清理 inputs 目录中超过保留期的上传临时文件
+	if cleanInputs {
+		_ = filepath.WalkDir(storageInputsDir, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			if info, err := d.Info(); err == nil {
+				if info.ModTime().Before(cutoffTime) {
+					freedBytes += info.Size()
+					_ = os.Remove(path)
+				}
+			}
+			return nil
+		})
+	}
+
+	return cleanedCount, freedBytes
+}
+
+// startAutoCleanupRoutine 后台自动定时轮转清理协程
+func startAutoCleanupRoutine(db *gorm.DB) {
+	time.Sleep(30 * time.Second)
+	// 首次启动静默清理一次 30 天前未锁定的产物
+	performStorageCleanup(db, 30, false, 0, true)
+
+	ticker := time.NewTicker(6 * time.Hour)
+	for range ticker.C {
+		performStorageCleanup(db, 30, false, 0, true)
+	}
+}
+
+// GetStorageStats 获取产物存储占用与生命周期统计
+// @Summary 获取产物存储占用与生命周期统计
+// @Tags 脚本库
+// @Router /script-store/storage/stats [get]
+func (h *Handler) GetStorageStats(c *gin.Context) {
+	initStorageDirs()
+
+	runsSize := getDirSize(storageRunsDir)
+	inputsSize := getDirSize(storageInputsDir)
+
+	var totalLogsCount int64
+	var cleanedLogsCount int64
+	var pinnedLogsCount int64
+	var failedLogsCount int64
+
+	h.db.Model(&model.ScriptRunLog{}).Count(&totalLogsCount)
+	h.db.Model(&model.ScriptRunLog{}).Where("artifacts_status = ?", "cleaned").Count(&cleanedLogsCount)
+	h.db.Model(&model.ScriptRunLog{}).Where("is_pinned = ?", true).Count(&pinnedLogsCount)
+	h.db.Model(&model.ScriptRunLog{}).Where("status IN ?", []string{"failed", "timeout"}).Count(&failedLogsCount)
+
+	response.Success(c, gin.H{
+		"runsSize":         runsSize,
+		"inputsSize":       inputsSize,
+		"totalStorageSize": runsSize + inputsSize,
+		"totalLogsCount":   totalLogsCount,
+		"cleanedLogsCount": cleanedLogsCount,
+		"pinnedLogsCount":  pinnedLogsCount,
+		"failedLogsCount":  failedLogsCount,
+		"defaultTTL":       30, // 默认 30 天自动轮转
+	})
+}
+
+// CleanStorageReq 手动清理请求
+type CleanStorageReq struct {
+	Days        int  `json:"days"`
+	OnlyFailed  bool `json:"onlyFailed"`
+	ScriptID    uint `json:"scriptId"`
+	CleanInputs bool `json:"cleanInputs"`
+}
+
+// CleanStorage 手动触发产物存储清理
+// @Summary 手动触发产物存储清理
+// @Tags 脚本库
+// @Router /script-store/storage/clean [post]
+func (h *Handler) CleanStorage(c *gin.Context) {
+	var req CleanStorageReq
+	_ = c.ShouldBindJSON(&req)
+	if req.Days <= 0 {
+		req.Days = 30
+	}
+
+	cleanedCount, freedBytes := performStorageCleanup(h.db, req.Days, req.OnlyFailed, req.ScriptID, req.CleanInputs)
+	response.Success(c, gin.H{
+		"cleanedCount": cleanedCount,
+		"freedBytes":   freedBytes,
+		"message":      fmt.Sprintf("成功清理 %d 条执行产物，释放空间 %s", cleanedCount, formatBytesHelper(freedBytes)),
+	})
+}
+
+// BatchDeleteLogsReq 批量删除请求
+type BatchDeleteLogsReq struct {
+	LogIDs []uint `json:"logIds"`
+}
+
+// BatchDeleteRunLogs 批量删除执行日志及其物理工作区
+// @Summary 批量删除执行日志及其物理产物
+// @Tags 脚本库
+// @Router /script-store/logs/batch-delete [post]
+func (h *Handler) BatchDeleteRunLogs(c *gin.Context) {
+	var req BatchDeleteLogsReq
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.LogIDs) == 0 {
+		response.ErrorCode(c, http.StatusBadRequest, "请选择要删除的记录")
+		return
+	}
+
+	var logs []model.ScriptRunLog
+	if err := h.db.Where("id IN ?", req.LogIDs).Find(&logs).Error; err == nil {
+		for _, log := range logs {
+			if log.WorkDir != "" {
+				_ = os.RemoveAll(log.WorkDir)
+			}
+		}
+	}
+
+	if err := h.db.Where("id IN ?", req.LogIDs).Delete(&model.ScriptRunLog{}).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "删除失败: "+err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{
+		"deletedCount": len(req.LogIDs),
+		"message":      fmt.Sprintf("成功删除 %d 条执行记录及其产物文件", len(req.LogIDs)),
+	})
+}
+
+// TogglePinRunLog 切换执行记录的锁定保护状态 (Pin/Unpin)
+// @Summary 切换执行记录锁定保护（豁免自动清理）
+// @Tags 脚本库
+// @Router /script-store/logs/:logId/pin [post]
+func (h *Handler) TogglePinRunLog(c *gin.Context) {
+	logID, _ := strconv.Atoi(c.Param("logId"))
+	var log model.ScriptRunLog
+	if err := h.db.Where("id = ?", logID).First(&log).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "记录不存在")
+		return
+	}
+
+	newPinned := !log.IsPinned
+	if err := h.db.Model(&log).Update("is_pinned", newPinned).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "更新锁定状态失败: "+err.Error())
+		return
+	}
+
+	statusMsg := "已取消锁定保护"
+	if newPinned {
+		statusMsg = "已锁定保护，该记录及产物将豁免一切自动清理策略"
+	}
+
+	response.Success(c, gin.H{
+		"id":       log.ID,
+		"isPinned": newPinned,
+		"message":  statusMsg,
+	})
 }
 
 // ArtifactInfo 产物信息

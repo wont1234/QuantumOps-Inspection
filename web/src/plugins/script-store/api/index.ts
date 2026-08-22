@@ -149,3 +149,42 @@ export function getAllArtifactsZipUrl(logId: number | string) {
   return `/api/v1/plugins/script-store/logs/${logId}/artifacts-zip?token=${token}`
 }
 
+// 批量删除执行历史记录及其物理产物
+export function batchDeleteRunLogs(logIds: number[]) {
+  return request({
+    url: '/api/v1/plugins/script-store/logs/batch-delete',
+    method: 'post',
+    data: { logIds },
+  })
+}
+
+// 切换执行记录的锁定保护状态 (Pin/Unpin)
+export function togglePinRunLog(logId: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/logs/${logId}/pin`,
+    method: 'post',
+  })
+}
+
+// 获取产物存储占用与生命周期统计
+export function getStorageStats() {
+  return request({
+    url: '/api/v1/plugins/script-store/storage/stats',
+    method: 'get',
+  })
+}
+
+// 手动触发产物存储清理
+export function cleanStorage(data: {
+  days?: number
+  onlyFailed?: boolean
+  scriptId?: number
+  cleanInputs?: boolean
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/storage/clean',
+    method: 'post',
+    data,
+  })
+}
+

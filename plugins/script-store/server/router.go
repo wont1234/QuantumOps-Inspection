@@ -61,8 +61,14 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		g.GET("/scripts/:id/logs", h.ListRunLogs)
 		g.GET("/logs/:logId", h.GetRunLog)
 
-		// 全局执行历史（历史页面聚合用）
+		// 全局执行历史与批量管理
 		g.GET("/logs", h.ListAllRunLogs)
+		g.POST("/logs/batch-delete", h.BatchDeleteRunLogs)
+		g.POST("/logs/:logId/pin", h.TogglePinRunLog)
+
+		// 产物存储统计与清理
+		g.GET("/storage/stats", h.GetStorageStats)
+		g.POST("/storage/clean", h.CleanStorage)
 	}
 }
 

@@ -259,6 +259,7 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 	pluginsGroup.Use(authMiddleware.AuthRequired())
 	pluginsGroup.Use(authMiddleware.ReadonlyUserRequired())
 	s.pluginMgr.RegisterAllRoutes(pluginsGroup)
+	scriptstoreplugin.New().RegisterRoutes(pluginsGroup, s.db)
 
 	// 插件管理接口
 	pluginInfoGroup := router.Group("/api/v1/plugins")

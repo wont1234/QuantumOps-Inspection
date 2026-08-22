@@ -640,7 +640,7 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 	// 4. 构造命令
 	cmd := exec.CommandContext(ctx, getPythonCmd(), "main.py")
 	cmd.Dir = workDir
-	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
+	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 
 	// 5. 获取 stdout / stderr / stdin 管道
 	stdout, err := cmd.StdoutPipe()
@@ -790,7 +790,7 @@ func executeScript(script *model.PythonScript, paramValues map[string]string) (o
 
 	cmd := exec.CommandContext(ctx, getPythonCmd(), "main.py")
 	cmd.Dir = workDir
-	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
+	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 
 	out, err := cmd.CombinedOutput()
 	duration = time.Since(startTime).Milliseconds()

@@ -58,21 +58,13 @@ func (p *Plugin) Author() string {
 	return "J"
 }
 
-// Enable 启用插件（自动建表）
+// Enable 启用插件（自动建表与表结构字段同步）
 func (p *Plugin) Enable(db *gorm.DB) error {
 	p.db = db
-	models := []interface{}{
+	return db.AutoMigrate(
 		&model.PythonScript{},
 		&model.ScriptRunLog{},
-	}
-	for _, m := range models {
-		if !db.Migrator().HasTable(m) {
-			if err := db.AutoMigrate(m); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	)
 }
 
 // Disable 禁用插件

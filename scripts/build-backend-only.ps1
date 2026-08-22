@@ -40,8 +40,8 @@ if ($buildStatus -eq 0) {
     Write-Host ""
     Write-Host "Steps to update server:" -ForegroundColor Cyan
     Write-Host "  1. Upload opshub to server: scp opshub user@server:/tmp/" -ForegroundColor Yellow
-    Write-Host "  2. Replace & make executable: chmod +x opshub ; sudo mv opshub /usr/local/bin/opshub" -ForegroundColor Yellow
-    Write-Host "  3. Restart service: sudo systemctl restart opshub" -ForegroundColor Yellow
+    Write-Host "  2. Replace backend: sudo systemctl stop opshub ; sudo cp -f /tmp/opshub /opt/opshub/bin/opshub ; sudo chmod +x /opt/opshub/bin/opshub" -ForegroundColor Yellow
+    Write-Host "  3. Restart service: sudo systemctl start opshub ; sudo systemctl status opshub" -ForegroundColor Yellow
 } else {
     Write-Host "Build failed! Please check error log." -ForegroundColor Red
 }

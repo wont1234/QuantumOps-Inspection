@@ -24,9 +24,10 @@ if ($buildStatus -eq 0) {
     Write-Host "  $ProjectRoot\web\dist" -ForegroundColor Green
     Write-Host ""
     Write-Host "Steps to update server:" -ForegroundColor Cyan
-    Write-Host "  1. Upload $ProjectRoot\web\dist\* to server web-dist directory" -ForegroundColor Yellow
-    Write-Host "     (e.g., /usr/local/share/opshub/web-dist or /opt/opshub/web-dist/)" -ForegroundColor Yellow
-    Write-Host "  2. Hard refresh browser page (Ctrl + F5). No backend restart needed!" -ForegroundColor Yellow
+    Write-Host "  1. Upload $ProjectRoot\web\dist\* to server (/tmp/dist)" -ForegroundColor Yellow
+    Write-Host "  2. Replace frontend: sudo cp -rf /tmp/dist/* /usr/share/nginx/html/ ; sudo cp -rf /tmp/dist/* /usr/local/nginx/html/ 2>/dev/null" -ForegroundColor Yellow
+    Write-Host "  3. Reload Nginx: sudo nginx -s reload" -ForegroundColor Yellow
+    Write-Host "  4. Hard refresh browser page (Ctrl + F5 or Incognito). No backend restart needed!" -ForegroundColor Yellow
 } else {
     Write-Host "Frontend build failed! Please check Vite error log." -ForegroundColor Red
 }

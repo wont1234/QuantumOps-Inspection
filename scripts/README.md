@@ -107,8 +107,9 @@ systemctl stop opshub
 chmod +x /tmp/release-pack/opshub
 \cp -f /tmp/release-pack/opshub /opt/opshub/bin/opshub
 
-# 3. 覆盖前端静态资源到 Nginx 目录
-\cp -rf /tmp/release-pack/web-dist/* /usr/share/nginx/html/
+# 3. 覆盖前端静态资源到 Nginx 目录（双目录保险）
+\cp -rf /tmp/release-pack/web-dist/* /usr/share/nginx/html/ 2>/dev/null
+\cp -rf /tmp/release-pack/web-dist/* /usr/local/nginx/html/ 2>/dev/null
 
 # 4. 启动后端并重载 Nginx
 systemctl start opshub

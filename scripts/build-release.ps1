@@ -65,9 +65,8 @@ Write-Host "  Output Directory: $OUTPUT_DIR (~30MB total)" -ForegroundColor Gree
 Write-Host "  - Backend binary: $OUTPUT_DIR/opshub ($sizeMB MB)" -ForegroundColor Cyan
 Write-Host "  - Frontend assets: $OUTPUT_DIR/web-dist/" -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Green
-Write-Host ""
 Write-Host "Steps to update server:" -ForegroundColor Cyan
-Write-Host "  1. Upload release-pack/ folder to Linux server" -ForegroundColor Yellow
-Write-Host "  2. Replace backend: chmod +x release-pack/opshub ; sudo mv release-pack/opshub /usr/local/bin/opshub" -ForegroundColor Yellow
-Write-Host "  3. Replace frontend: sudo cp -r release-pack/web-dist/* /usr/local/share/opshub/web-dist/" -ForegroundColor Yellow
-Write-Host "  4. Restart backend: sudo systemctl restart opshub" -ForegroundColor Yellow
+Write-Host "  1. Upload release-pack/ folder to Linux server (/tmp/release-pack)" -ForegroundColor Yellow
+Write-Host "  2. Replace backend: sudo systemctl stop opshub ; sudo cp -f release-pack/opshub /opt/opshub/bin/opshub ; sudo chmod +x /opt/opshub/bin/opshub" -ForegroundColor Yellow
+Write-Host "  3. Replace frontend: sudo cp -rf release-pack/web-dist/* /usr/share/nginx/html/ ; sudo cp -rf release-pack/web-dist/* /usr/local/nginx/html/ 2>/dev/null" -ForegroundColor Yellow
+Write-Host "  4. Restart service: sudo systemctl start opshub ; sudo nginx -s reload" -ForegroundColor Yellow

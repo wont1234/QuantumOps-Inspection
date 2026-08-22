@@ -78,7 +78,7 @@
                 </div>
               </div>
 
-              <!-- 密码类型（显式选择密码，或名称包含 password/pwd/secret/token/密码 时自动开启掩码） -->
+              <!-- 密码类型 -->
               <el-input
                 v-else-if="isPasswordField(p)"
                 v-model="paramValues[p.name]"
@@ -166,13 +166,12 @@
               </div>
               <div class="artifact-actions">
                 <el-button
-                  v-if="['.xlsx', '.xls', '.csv', '.json', '.txt', '.log'].includes(art.ext)"
                   type="success"
                   link
                   size="small"
                   @click="openPreview(art)"
                 >
-                  预览表格
+                  📊 预览
                 </el-button>
                 <el-button
                   type="primary"
@@ -180,7 +179,7 @@
                   size="small"
                   @click="downloadArtifactFile(art)"
                 >
-                  下载
+                  📥 下载
                 </el-button>
               </div>
             </div>
@@ -241,37 +240,83 @@
       </el-col>
     </el-row>
 
-    <!-- 在线表格/数据预览弹窗 -->
+    <!-- 📊 通用全格式在线产物预览弹窗 (Excel / CSV / JSON / 图片 / 文本) -->
     <el-dialog
       v-model="previewVisible"
       :title="`📊 产物预览: ${previewItem?.filename || ''}`"
-      width="75%"
+      width="80%"
+      top="5vh"
       destroy-on-close
     >
       <div v-loading="previewLoading" class="preview-container">
-        <!-- 表格视图 (CSV / 解析后的数据) -->
-        <div v-if="tableData.length > 0">
+        <!-- 1. Excel 多工作表预览 (xlsx / xls) -->
+        <div v-if="excelSheets.length > 0">
           <div class="preview-table-header">
-            <span>共 {{ tableData.length }} 行数据</span>
-            <el-button size="small" type="primary" @click="downloadArtifactFile(previewItem)">下载原始文件</el-button>
+            <div class="header-left">
+              <span>工作表：{{ activeSheetName }} (共 {{ currentSheetRows.length }} 行)</span>
+            </div>
+            <el-button size="small" type="primary" :icon="UploadFilled" @click="downloadArtifactFile(previewItem)">
+              下载原始 Excel
+            </el-button>
           </div>
-          <el-table :data="tableData" border stripe height="460px" style="width: 100%">
+
+          <el-tabs v-model="activeSheetName" type="card" @tab-change="onSheetTabChange">
+            <el-tab-pane
+              v-for="s in excelSheets"
+              :key="s.name"
+              :label="`${s.name} (${s.rows.length})`"
+              :name="s.name"
+            />
+          </el-tabs>
+
+          <el-table
+            :data="currentSheetRows"
+            border
+            stripe
+            height="460px"
+            style="width: 100%"
+            size="small"
+          >
             <el-table-column
-              v-for="col in tableColumns"
+              v-for="col in currentSheetCols"
               :key="col"
               :prop="col"
               :label="col"
+              min-width="120"
               show-overflow-tooltip
             />
           </el-table>
         </div>
 
-        <!-- 文本视图 (JSON / TXT / LOG) -->
+        <!-- 2. CSV / 单表格数据视图 -->
+        <div v-else-if="tableData.length > 0">
+          <div class="preview-table-header">
+            <span>共 {{ tableData.length }} 行数据</span>
+            <el-button size="small" type="primary" @click="downloadArtifactFile(previewItem)">下载原始文件</el-button>
+          </div>
+          <el-table :data="tableData" border stripe height="460px" style="width: 100%" size="small">
+            <el-table-column
+              v-for="col in tableColumns"
+              :key="col"
+              :prop="col"
+              :label="col"
+              min-width="120"
+              show-overflow-tooltip
+            />
+          </el-table>
+        </div>
+
+        <!-- 3. 图片视图 (png / jpg / svg) -->
+        <div v-else-if="imageSrc" class="image-preview-box">
+          <img :src="imageSrc" style="max-width: 100%; max-height: 520px; object-fit: contain;" />
+        </div>
+
+        <!-- 4. 纯文本 / JSON / 代码视图 -->
         <div v-else-if="textContent" class="text-preview-box">
           <pre>{{ textContent }}</pre>
         </div>
 
-        <el-empty v-else description="暂无预览数据" />
+        <el-empty v-else description="暂无预览数据或空文件" />
       </div>
     </el-dialog>
   </div>
@@ -282,6 +327,7 @@ import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Back, Edit, VideoPlay, CircleClose, Timer, UploadFilled } from '@element-plus/icons-vue'
+import * as XLSX from 'xlsx'
 import {
   getScript,
   uploadInputFile,
@@ -311,13 +357,34 @@ const artifacts = ref<any[]>([])
 
 const stdinText = ref('')
 
-// 预览弹窗状态
+// 通用多格式预览状态
 const previewVisible = ref(false)
 const previewLoading = ref(false)
 const previewItem = ref<any>(null)
+
+// Excel 多 Sheet 结构
+interface ExcelSheet {
+  name: string
+  cols: string[]
+  rows: Record<string, any>[]
+}
+const excelSheets = ref<ExcelSheet[]>([])
+const activeSheetName = ref('')
+
+const currentSheetCols = computed(() => {
+  const s = excelSheets.value.find(item => item.name === activeSheetName.value)
+  return s ? s.cols : []
+})
+const currentSheetRows = computed(() => {
+  const s = excelSheets.value.find(item => item.name === activeSheetName.value)
+  return s ? s.rows : []
+})
+
+// 单表格与文本
 const tableColumns = ref<string[]>([])
 const tableData = ref<any[]>([])
 const textContent = ref('')
+const imageSrc = ref('')
 
 let ws: WebSocket | null = null
 
@@ -479,45 +546,67 @@ function copyOutput() {
 
 // 下载产物
 function downloadArtifactFile(art: any) {
-  if (!lastLogId.value && !art.url) {
-    ElMessage.warning('产物下载链接未就绪')
-    return
-  }
-  const url = art.url || getArtifactDownloadUrl(lastLogId.value!, art.filename)
+  const logId = art?.logId || lastLogId.value || scriptId.value
+  const url = art?.url || getArtifactDownloadUrl(logId, art.filename)
   window.open(url, '_blank')
 }
 
-// 预览产物
+// 通用多格式在线预览
 async function openPreview(art: any) {
   previewItem.value = art
   previewVisible.value = true
   previewLoading.value = true
+  excelSheets.value = []
+  activeSheetName.value = ''
   tableColumns.value = []
   tableData.value = []
   textContent.value = ''
+  imageSrc.value = ''
 
   try {
-    if (lastLogId.value) {
-      const res: any = await previewArtifact(lastLogId.value, art.filename)
-      if (res && res.content) {
-        const ext = art.ext.toLowerCase()
-        if (ext === '.csv') {
-          parseCSV(res.content)
-        } else if (ext === '.json') {
-          try {
-            const parsed = JSON.parse(res.content)
-            if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
-              tableColumns.value = Object.keys(parsed[0])
-              tableData.value = parsed
-            } else {
-              textContent.value = JSON.stringify(parsed, null, 2)
-            }
-          } catch {
-            textContent.value = res.content
-          }
-        } else {
-          textContent.value = res.content
+    const targetLogId = art.logId || lastLogId.value || scriptId.value
+    const res: any = await previewArtifact(targetLogId, art.filename)
+    if (res) {
+      const ext = (art.ext || res.ext || '').toLowerCase()
+
+      // 1. Excel 文件解析 (.xlsx / .xls)
+      if (ext === '.xlsx' || ext === '.xls') {
+        if (res.base64) {
+          parseExcelBase64(res.base64)
+        } else if (res.content) {
+          parseExcelBase64(btoa(res.content))
         }
+      }
+      // 2. 图片预览 (.png, .jpg, .jpeg, .svg, .gif)
+      else if (['.png', '.jpg', '.jpeg', '.gif', '.svg'].includes(ext)) {
+        if (res.base64) {
+          const mime = ext === '.svg' ? 'image/svg+xml' : `image/${ext.replace('.', '')}`
+          imageSrc.value = `data:${mime};base64,${res.base64}`
+        }
+      }
+      // 3. CSV / TSV 格式
+      else if (ext === '.csv' || ext === '.tsv') {
+        const text = res.content || (res.base64 ? atob(res.base64) : '')
+        parseCSVText(text, ext === '.tsv' ? '\t' : ',')
+      }
+      // 4. JSON 格式
+      else if (ext === '.json') {
+        const text = res.content || (res.base64 ? atob(res.base64) : '')
+        try {
+          const parsed = JSON.parse(text)
+          if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
+            tableColumns.value = Object.keys(parsed[0])
+            tableData.value = parsed
+          } else {
+            textContent.value = JSON.stringify(parsed, null, 2)
+          }
+        } catch {
+          textContent.value = text
+        }
+      }
+      // 5. 纯文本 / 代码 / 日志
+      else {
+        textContent.value = res.content || (res.base64 ? atob(res.base64) : '')
       }
     }
   } catch (err: any) {
@@ -527,14 +616,61 @@ async function openPreview(art: any) {
   }
 }
 
-function parseCSV(csvText: string) {
+// 解析 Excel Base64
+function parseExcelBase64(base64Data: string) {
+  try {
+    const workbook = XLSX.read(base64Data, { type: 'base64' })
+    const sheets: ExcelSheet[] = []
+
+    for (const sheetName of workbook.SheetNames) {
+      const ws = workbook.Sheets[sheetName]
+      const rows: any[] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+
+      if (rows && rows.length > 0) {
+        // 第一行作为列头
+        const headers = (rows[0] as any[]).map((h, i) => (h !== undefined && h !== '' ? String(h) : `列${i + 1}`))
+        const dataRows: Record<string, any>[] = []
+
+        for (let r = 1; r < rows.length; r++) {
+          const rowArr = rows[r] as any[]
+          if (!rowArr || rowArr.length === 0) continue
+          const rowObj: Record<string, any> = {}
+          headers.forEach((h, cIdx) => {
+            rowObj[h] = rowArr[cIdx] !== undefined ? rowArr[cIdx] : ''
+          })
+          dataRows.push(rowObj)
+        }
+
+        sheets.push({
+          name: sheetName,
+          cols: headers,
+          rows: dataRows,
+        })
+      }
+    }
+
+    excelSheets.value = sheets
+    if (sheets.length > 0) {
+      activeSheetName.value = sheets[0].name
+    }
+  } catch (e: any) {
+    console.error('SheetJS parse error:', e)
+    ElMessage.warning('Excel 数据解析异常: ' + e.message)
+  }
+}
+
+function onSheetTabChange(tabName: any) {
+  activeSheetName.value = tabName
+}
+
+function parseCSVText(csvText: string, separator: string = ',') {
   const lines = csvText.trim().split('\n').map(l => l.trim()).filter(Boolean)
   if (lines.length === 0) return
-  const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, ''))
+  const headers = lines[0].split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
   tableColumns.value = headers
   const rows = []
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''))
+    const cols = lines[i].split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
     const rowObj: Record<string, string> = {}
     headers.forEach((h, idx) => {
       rowObj[h] = cols[idx] || ''
@@ -782,7 +918,7 @@ onMounted(loadScript)
 }
 
 .preview-container {
-  min-height: 200px;
+  min-height: 240px;
 }
 
 .preview-table-header {
@@ -792,6 +928,15 @@ onMounted(loadScript)
   margin-bottom: 12px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+
+.image-preview-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 6px;
 }
 
 .text-preview-box {

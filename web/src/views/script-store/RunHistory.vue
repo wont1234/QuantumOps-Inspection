@@ -137,13 +137,12 @@
             <span class="dialog-artifact-name">📄 {{ art.filename }} ({{ formatSize(art.size) }})</span>
             <div class="dialog-artifact-btns">
               <el-button
-                v-if="['.xlsx', '.xls', '.csv', '.json', '.txt', '.log'].includes(art.ext)"
                 size="small"
                 type="success"
                 link
                 @click="openPreview(art)"
               >
-                预览表格
+                📊 预览表格
               </el-button>
               <el-button
                 size="small"
@@ -151,7 +150,7 @@
                 link
                 @click="downloadArtifact(art)"
               >
-                下载
+                📥 下载
               </el-button>
             </div>
           </div>
@@ -167,32 +166,74 @@
       </template>
     </el-dialog>
 
-    <!-- 在线表格/数据预览弹窗 -->
+    <!-- 📊 通用全格式在线产物预览弹窗 -->
     <el-dialog
       v-model="previewVisible"
       :title="`📊 产物预览: ${previewItem?.filename || ''}`"
-      width="75%"
+      width="80%"
+      top="5vh"
       destroy-on-close
     >
       <div v-loading="previewLoading" class="preview-container">
-        <!-- 表格视图 -->
-        <div v-if="tableData.length > 0">
+        <!-- 1. Excel 多工作表预览 (xlsx / xls) -->
+        <div v-if="excelSheets.length > 0">
           <div class="preview-table-header">
-            <span>共 {{ tableData.length }} 行数据</span>
-            <el-button size="small" type="primary" @click="downloadArtifact(previewItem)">下载原始文件</el-button>
+            <span>工作表：{{ activeSheetName }} (共 {{ currentSheetRows.length }} 行)</span>
+            <el-button size="small" type="primary" @click="downloadArtifact(previewItem)">下载原始 Excel</el-button>
           </div>
-          <el-table :data="tableData" border stripe height="460px" style="width: 100%">
+
+          <el-tabs v-model="activeSheetName" type="card">
+            <el-tab-pane
+              v-for="s in excelSheets"
+              :key="s.name"
+              :label="`${s.name} (${s.rows.length})`"
+              :name="s.name"
+            />
+          </el-tabs>
+
+          <el-table
+            :data="currentSheetRows"
+            border
+            stripe
+            height="460px"
+            style="width: 100%"
+            size="small"
+          >
             <el-table-column
-              v-for="col in tableColumns"
+              v-for="col in currentSheetCols"
               :key="col"
               :prop="col"
               :label="col"
+              min-width="120"
               show-overflow-tooltip
             />
           </el-table>
         </div>
 
-        <!-- 文本视图 -->
+        <!-- 2. CSV / 单表格数据视图 -->
+        <div v-else-if="tableData.length > 0">
+          <div class="preview-table-header">
+            <span>共 {{ tableData.length }} 行数据</span>
+            <el-button size="small" type="primary" @click="downloadArtifact(previewItem)">下载原始文件</el-button>
+          </div>
+          <el-table :data="tableData" border stripe height="460px" style="width: 100%" size="small">
+            <el-table-column
+              v-for="col in tableColumns"
+              :key="col"
+              :prop="col"
+              :label="col"
+              min-width="120"
+              show-overflow-tooltip
+            />
+          </el-table>
+        </div>
+
+        <!-- 3. 图片视图 -->
+        <div v-else-if="imageSrc" class="image-preview-box">
+          <img :src="imageSrc" style="max-width: 100%; max-height: 520px; object-fit: contain;" />
+        </div>
+
+        <!-- 4. 纯文本 / JSON -->
         <div v-else-if="textContent" class="text-preview-box">
           <pre>{{ textContent }}</pre>
         </div>
@@ -207,6 +248,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Notebook, Search, Refresh } from '@element-plus/icons-vue'
+import * as XLSX from 'xlsx'
 import {
   getAllRunLogs,
   getRunLogDetail,
@@ -229,19 +271,39 @@ const currentLog = ref<any>(null)
 const previewVisible = ref(false)
 const previewLoading = ref(false)
 const previewItem = ref<any>(null)
+
+interface ExcelSheet {
+  name: string
+  cols: string[]
+  rows: Record<string, any>[]
+}
+const excelSheets = ref<ExcelSheet[]>([])
+const activeSheetName = ref('')
+
+const currentSheetCols = computed(() => {
+  const s = excelSheets.value.find(item => item.name === activeSheetName.value)
+  return s ? s.cols : []
+})
+const currentSheetRows = computed(() => {
+  const s = excelSheets.value.find(item => item.name === activeSheetName.value)
+  return s ? s.rows : []
+})
+
 const tableColumns = ref<string[]>([])
 const tableData = ref<any[]>([])
 const textContent = ref('')
+const imageSrc = ref('')
 
 const currentArtifacts = computed(() => {
-  return parseArtifacts(currentLog.value?.artifacts)
+  if (!currentLog.value?.artifacts) return []
+  return parseArtifacts(currentLog.value.artifacts)
 })
 
-function parseArtifacts(artifactsStr: any) {
-  if (!artifactsStr) return []
-  if (Array.isArray(artifactsStr)) return artifactsStr
+function parseArtifacts(artStr: string) {
+  if (!artStr) return []
   try {
-    return JSON.parse(artifactsStr)
+    const list = typeof artStr === 'string' ? JSON.parse(artStr) : artStr
+    return Array.isArray(list) ? list : []
   } catch {
     return []
   }
@@ -253,8 +315,8 @@ async function fetchLogs() {
     const res: any = await getAllRunLogs({
       page: page.value,
       pageSize: pageSize.value,
-      keyword: searchKeyword.value,
-      status: filterStatus.value,
+      keyword: searchKeyword.value || undefined,
+      status: filterStatus.value || undefined,
     })
     logs.value = res?.list || []
     total.value = res?.total || 0
@@ -283,8 +345,9 @@ function copyLog() {
 }
 
 function downloadArtifact(art: any) {
-  if (!currentLog.value?.id) return
-  const url = art.url || getArtifactDownloadUrl(currentLog.value.id, art.filename)
+  const logId = currentLog.value?.id || art.logId
+  if (!logId) return
+  const url = art.url || getArtifactDownloadUrl(logId, art.filename)
   window.open(url, '_blank')
 }
 
@@ -292,20 +355,45 @@ async function openPreview(art: any) {
   previewItem.value = art
   previewVisible.value = true
   previewLoading.value = true
+  excelSheets.value = []
+  activeSheetName.value = ''
   tableColumns.value = []
   tableData.value = []
   textContent.value = ''
+  imageSrc.value = ''
 
   try {
-    if (currentLog.value?.id) {
-      const res: any = await previewArtifact(currentLog.value.id, art.filename)
-      if (res && res.content) {
-        const ext = (art.ext || '').toLowerCase()
-        if (ext === '.csv') {
-          parseCSV(res.content)
-        } else if (ext === '.json') {
+    const logId = currentLog.value?.id || art.logId
+    if (logId) {
+      const res: any = await previewArtifact(logId, art.filename)
+      if (res) {
+        const ext = (art.ext || res.ext || '').toLowerCase()
+
+        // 1. Excel 多工作表解析
+        if (ext === '.xlsx' || ext === '.xls') {
+          if (res.base64) {
+            parseExcelBase64(res.base64)
+          } else if (res.content) {
+            parseExcelBase64(btoa(res.content))
+          }
+        }
+        // 2. 图片
+        else if (['.png', '.jpg', '.jpeg', '.gif', '.svg'].includes(ext)) {
+          if (res.base64) {
+            const mime = ext === '.svg' ? 'image/svg+xml' : `image/${ext.replace('.', '')}`
+            imageSrc.value = `data:${mime};base64,${res.base64}`
+          }
+        }
+        // 3. CSV
+        else if (ext === '.csv' || ext === '.tsv') {
+          const text = res.content || (res.base64 ? atob(res.base64) : '')
+          parseCSVText(text, ext === '.tsv' ? '\t' : ',')
+        }
+        // 4. JSON
+        else if (ext === '.json') {
+          const text = res.content || (res.base64 ? atob(res.base64) : '')
           try {
-            const parsed = JSON.parse(res.content)
+            const parsed = JSON.parse(text)
             if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
               tableColumns.value = Object.keys(parsed[0])
               tableData.value = parsed
@@ -313,10 +401,12 @@ async function openPreview(art: any) {
               textContent.value = JSON.stringify(parsed, null, 2)
             }
           } catch {
-            textContent.value = res.content
+            textContent.value = text
           }
-        } else {
-          textContent.value = res.content
+        }
+        // 5. 纯文本
+        else {
+          textContent.value = res.content || (res.base64 ? atob(res.base64) : '')
         }
       }
     }
@@ -327,14 +417,55 @@ async function openPreview(art: any) {
   }
 }
 
-function parseCSV(csvText: string) {
+function parseExcelBase64(base64Data: string) {
+  try {
+    const workbook = XLSX.read(base64Data, { type: 'base64' })
+    const sheets: ExcelSheet[] = []
+
+    for (const sheetName of workbook.SheetNames) {
+      const ws = workbook.Sheets[sheetName]
+      const rows: any[] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+
+      if (rows && rows.length > 0) {
+        const headers = (rows[0] as any[]).map((h, i) => (h !== undefined && h !== '' ? String(h) : `列${i + 1}`))
+        const dataRows: Record<string, any>[] = []
+
+        for (let r = 1; r < rows.length; r++) {
+          const rowArr = rows[r] as any[]
+          if (!rowArr || rowArr.length === 0) continue
+          const rowObj: Record<string, any> = {}
+          headers.forEach((h, cIdx) => {
+            rowObj[h] = rowArr[cIdx] !== undefined ? rowArr[cIdx] : ''
+          })
+          dataRows.push(rowObj)
+        }
+
+        sheets.push({
+          name: sheetName,
+          cols: headers,
+          rows: dataRows,
+        })
+      }
+    }
+
+    excelSheets.value = sheets
+    if (sheets.length > 0) {
+      activeSheetName.value = sheets[0].name
+    }
+  } catch (e: any) {
+    console.error('SheetJS parse error:', e)
+    ElMessage.warning('Excel 数据解析异常: ' + e.message)
+  }
+}
+
+function parseCSVText(csvText: string, separator: string = ',') {
   const lines = csvText.trim().split('\n').map(l => l.trim()).filter(Boolean)
   if (lines.length === 0) return
-  const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, ''))
+  const headers = lines[0].split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
   tableColumns.value = headers
   const rows = []
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''))
+    const cols = lines[i].split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
     const rowObj: Record<string, string> = {}
     headers.forEach((h, idx) => {
       rowObj[h] = cols[idx] || ''
@@ -344,31 +475,38 @@ function parseCSV(csvText: string) {
   tableData.value = rows
 }
 
+function statusType(status: string) {
+  const map: Record<string, 'success' | 'danger' | 'warning' | 'info'> = {
+    success: 'success',
+    failed: 'danger',
+    timeout: 'warning',
+    running: 'info',
+  }
+  return map[status] || 'info'
+}
+
+function statusLabel(status: string) {
+  const map: Record<string, string> = {
+    success: '成功',
+    failed: '失败',
+    timeout: '超时',
+    running: '执行中',
+  }
+  return map[status] || status
+}
+
+function formatTime(isoStr: string) {
+  if (!isoStr) return '-'
+  const d = new Date(isoStr)
+  return d.toLocaleString('zh-CN', { hour12: false })
+}
+
 function formatSize(bytes: number) {
   if (!bytes) return '0 B'
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i]
-}
-
-function statusType(s: string) {
-  const map: Record<string, 'success' | 'danger' | 'warning' | 'info'> = {
-    success: 'success', failed: 'danger', timeout: 'warning', running: 'info',
-  }
-  return map[s] || 'info'
-}
-
-function statusLabel(s: string) {
-  const map: Record<string, string> = {
-    success: '成功', failed: '失败', timeout: '超时', running: '执行中',
-  }
-  return map[s] || s
-}
-
-function formatTime(t: string) {
-  if (!t) return ''
-  return t.replace('T', ' ').substring(0, 19)
 }
 
 onMounted(fetchLogs)
@@ -381,27 +519,27 @@ onMounted(fetchLogs)
 
 .page-header {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 20px;
 }
 
 .page-title-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .page-title-icon {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
-  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .page-title {
@@ -420,7 +558,7 @@ onMounted(fetchLogs)
 .filter-bar {
   display: flex;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .script-link {
@@ -441,41 +579,39 @@ onMounted(fetchLogs)
 .log-detail-header {
   display: flex;
   gap: 20px;
-  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
+  margin-bottom: 16px;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
 }
 
 .dialog-artifacts-box {
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-color-success-light-9);
+  border: 1px solid var(--el-color-success-light-5);
   border-radius: 6px;
-  padding: 12px;
-  margin-bottom: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
 }
 
 .dialog-artifacts-title {
   font-size: 13px;
   font-weight: 600;
+  color: var(--el-color-success);
   margin-bottom: 8px;
-  color: var(--el-text-color-primary);
 }
 
 .dialog-artifacts-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .dialog-artifact-item {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
   font-size: 13px;
-}
-
-.dialog-artifact-name {
-  color: var(--el-text-color-regular);
 }
 
 .dialog-artifact-btns {
@@ -486,11 +622,11 @@ onMounted(fetchLogs)
 .log-terminal {
   background: #181825;
   color: #cdd6f4;
-  font-family: 'Fira Code', Consolas, monospace;
+  font-family: 'Fira Code', 'Cascadia Code', Consolas, Monaco, monospace;
   font-size: 13px;
   line-height: 1.6;
-  border-radius: 8px;
   padding: 16px;
+  border-radius: 6px;
   max-height: 400px;
   overflow-y: auto;
 }
@@ -502,7 +638,7 @@ onMounted(fetchLogs)
 }
 
 .preview-container {
-  min-height: 200px;
+  min-height: 240px;
 }
 
 .preview-table-header {
@@ -512,6 +648,15 @@ onMounted(fetchLogs)
   margin-bottom: 12px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+
+.image-preview-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 6px;
 }
 
 .text-preview-box {

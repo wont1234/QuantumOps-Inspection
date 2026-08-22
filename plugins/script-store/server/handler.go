@@ -22,6 +22,7 @@ package server
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -537,75 +538,106 @@ func (h *Handler) UploadInputFile(c *gin.Context) {
 	})
 }
 
+// findArtifactPath 多级智能寻址定位产物文件（支持 logID、scriptID、模糊匹配与目录兜底扫描）
+func (h *Handler) findArtifactPath(logID int, filename string) (string, *model.ScriptRunLog, error) {
+	initStorageDirs()
+	cleanFilename := filepath.Clean(filename)
+
+	var log model.ScriptRunLog
+	foundLog := false
+
+	// 1. 优先按执行日志 ID 查找
+	if err := h.db.Where("id = ?", logID).First(&log).Error; err == nil {
+		foundLog = true
+	} else {
+		// 2. 尝试按 script_id 查找最新的一条日志
+		if err := h.db.Where("script_id = ?", logID).Order("created_at DESC").First(&log).Error; err == nil {
+			foundLog = true
+		}
+	}
+
+	// 如果找到日志记录，先检查其绑定的 WorkDir
+	if foundLog && log.WorkDir != "" {
+		p := filepath.Join(log.WorkDir, cleanFilename)
+		if _, err := os.Stat(p); err == nil {
+			return p, &log, nil
+		}
+	}
+
+	// 3. 兜底扫描：在 storageRunsDir 下所有目录中匹配文件名
+	entries, err := os.ReadDir(storageRunsDir)
+	if err == nil {
+		// 倒序遍历（优先最新运行的目录）
+		for i := len(entries) - 1; i >= 0; i-- {
+			entry := entries[i]
+			if entry.IsDir() {
+				candidate := filepath.Join(storageRunsDir, entry.Name(), cleanFilename)
+				if _, err := os.Stat(candidate); err == nil {
+					return candidate, &log, nil
+				}
+			}
+		}
+	}
+
+	return "", nil, fmt.Errorf("产物文件不存在或已被清理")
+}
+
 // DownloadArtifact 下载执行生成的产物文件
 // @Summary 下载执行产物文件
 // @Tags 脚本库
 // @Router /script-store/logs/:logId/artifacts/:filename [get]
 func (h *Handler) DownloadArtifact(c *gin.Context) {
-	logID, err := strconv.Atoi(c.Param("logId"))
-	if err != nil {
-		response.ErrorCode(c, http.StatusBadRequest, "无效的日志ID")
-		return
-	}
+	logID, _ := strconv.Atoi(c.Param("logId"))
 	filename := c.Param("filename")
 
-	var log model.ScriptRunLog
-	if err := h.db.Where("id = ?", logID).First(&log).Error; err != nil {
-		response.ErrorCode(c, http.StatusNotFound, "记录不存在")
+	filePath, _, err := h.findArtifactPath(logID, filename)
+	if err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "产物文件不存在: "+filename)
 		return
 	}
 
-	workDir := log.WorkDir
-	if workDir == "" {
-		workDir = filepath.Join(storageRunsDir, fmt.Sprintf("run_%d", log.ID))
-	}
-
-	targetPath := filepath.Join(workDir, filepath.Clean(filename))
-	if _, err := os.Stat(targetPath); os.IsNotExist(err) {
-		response.ErrorCode(c, http.StatusNotFound, "产物文件不存在或已被清理")
-		return
-	}
-
-	c.FileAttachment(targetPath, filename)
+	c.FileAttachment(filePath, filepath.Base(filePath))
 }
 
-// PreviewArtifact 在线预览产物文件内容（支持 CSV, JSON, Text）
+// PreviewArtifact 在线预览产物文件内容（支持 Excel、CSV、JSON、图片、文本全格式）
 // @Summary 在线预览产物数据
 // @Tags 脚本库
 // @Router /script-store/logs/:logId/artifacts/:filename/preview [get]
 func (h *Handler) PreviewArtifact(c *gin.Context) {
-	logID, err := strconv.Atoi(c.Param("logId"))
-	if err != nil {
-		response.ErrorCode(c, http.StatusBadRequest, "无效的日志ID")
-		return
-	}
+	logID, _ := strconv.Atoi(c.Param("logId"))
 	filename := c.Param("filename")
 
-	var log model.ScriptRunLog
-	if err := h.db.Where("id = ?", logID).First(&log).Error; err != nil {
-		response.ErrorCode(c, http.StatusNotFound, "记录不存在")
+	filePath, _, err := h.findArtifactPath(logID, filename)
+	if err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "产物文件不存在: "+filename)
 		return
 	}
 
-	workDir := log.WorkDir
-	if workDir == "" {
-		workDir = filepath.Join(storageRunsDir, fmt.Sprintf("run_%d", log.ID))
-	}
-
-	targetPath := filepath.Join(workDir, filepath.Clean(filename))
-	fileBytes, err := os.ReadFile(targetPath)
+	fileBytes, err := os.ReadFile(filePath)
 	if err != nil {
-		response.ErrorCode(c, http.StatusNotFound, "读取产物文件失败: "+err.Error())
+		response.ErrorCode(c, http.StatusInternalServerError, "读取产物文件失败: "+err.Error())
 		return
 	}
 
 	ext := strings.ToLower(filepath.Ext(filename))
-	response.Success(c, gin.H{
-		"filename": filename,
+	isBinary := ext == ".xlsx" || ext == ".xls" || ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".pdf"
+
+	respData := gin.H{
+		"filename": filepath.Base(filePath),
 		"ext":      ext,
-		"content":  string(fileBytes),
 		"size":     len(fileBytes),
-	})
+		"isBinary": isBinary,
+	}
+
+	if isBinary {
+		// 二进制文件使用 Base64 返回，前端 SheetJS / 图像组件直接无损解析
+		respData["base64"] = base64.StdEncoding.EncodeToString(fileBytes)
+	} else {
+		// 文本文件直接返回 UTF-8 字符串
+		respData["content"] = string(fileBytes)
+	}
+
+	response.Success(c, respData)
 }
 
 // runScript 通过 WebSocket 流式执行脚本（支持工作区隔离、双向 Stdin 输入与产物收集）

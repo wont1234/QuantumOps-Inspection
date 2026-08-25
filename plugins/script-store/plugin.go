@@ -64,6 +64,7 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&model.PythonScript{},
 		&model.ScriptRunLog{},
+		&model.ScriptSchedule{},
 	)
 }
 
@@ -95,10 +96,17 @@ func (p *Plugin) GetMenus() []plugin.MenuConfig {
 			ParentPath: "/script-store",
 		},
 		{
+			Name:       "定时调度",
+			Path:       "/script-store/schedules",
+			Icon:       "Timer",
+			Sort:       2,
+			ParentPath: "/script-store",
+		},
+		{
 			Name:       "执行历史",
 			Path:       "/script-store/history",
 			Icon:       "Notebook",
-			Sort:       2,
+			Sort:       3,
 			ParentPath: "/script-store",
 		},
 	}

@@ -47,12 +47,13 @@ type Handler struct {
 	db *gorm.DB
 }
 
-// NewHandler 创建处理器并启动存储自动生命周期管理
+// NewHandler 创建处理器并启动存储自动生命周期管理与定时任务调度引擎
 func NewHandler(db *gorm.DB) *Handler {
 	initStorageDirs()
-	_ = db.AutoMigrate(&model.PythonScript{}, &model.ScriptRunLog{})
+	_ = db.AutoMigrate(&model.PythonScript{}, &model.ScriptRunLog{}, &model.ScriptSchedule{})
 	syncDiskRunsToDB(db)
 	go startAutoCleanupRoutine(db)
+	go startScheduleRunnerRoutine(db)
 	return &Handler{db: db}
 }
 
@@ -1474,3 +1475,456 @@ func getPythonCmd() string {
 	}
 	return "python"
 }
+
+// ==================== 定时任务 (Cron Schedule) 管理 ====================
+
+// ListSchedulesReq 查询定时任务请求
+type ListSchedulesReq struct {
+	Page     int    `form:"page" json:"page"`
+	PageSize int    `form:"pageSize" json:"pageSize"`
+	ScriptID uint   `form:"scriptId" json:"scriptId"`
+	Keyword  string `form:"keyword" json:"keyword"`
+	Enabled  *bool  `form:"enabled" json:"enabled"`
+}
+
+// ListSchedules 获取定时任务调度列表
+// @Summary 获取定时任务列表
+// @Tags 脚本库
+// @Router /script-store/schedules [get]
+func (h *Handler) ListSchedules(c *gin.Context) {
+	var req ListSchedulesReq
+	_ = c.ShouldBindQuery(&req)
+
+	if req.Page <= 0 {
+		req.Page = 1
+	}
+	if req.PageSize <= 0 || req.PageSize > 100 {
+		req.PageSize = 10
+	}
+	offset := (req.Page - 1) * req.PageSize
+
+	query := h.db.Model(&model.ScriptSchedule{}).Where("deleted_at IS NULL")
+	if req.ScriptID > 0 {
+		query = query.Where("script_id = ?", req.ScriptID)
+	}
+	if req.Keyword != "" {
+		query = query.Where("name LIKE ? OR script_name LIKE ? OR cron_expr LIKE ?", "%"+req.Keyword+"%", "%"+req.Keyword+"%", "%"+req.Keyword+"%")
+	}
+	if req.Enabled != nil {
+		query = query.Where("enabled = ?", *req.Enabled)
+	}
+
+	var total int64
+	query.Count(&total)
+
+	var schedules []model.ScriptSchedule
+	query.Order("created_at DESC").Offset(offset).Limit(req.PageSize).Find(&schedules)
+
+	response.Success(c, gin.H{"total": total, "list": schedules})
+}
+
+// GetSchedule 获取单个定时任务详情
+// @Summary 获取定时任务详情
+// @Tags 脚本库
+// @Router /script-store/schedules/:id [get]
+func (h *Handler) GetSchedule(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的ID")
+		return
+	}
+
+	var schedule model.ScriptSchedule
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", id).First(&schedule).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "定时任务不存在")
+		return
+	}
+
+	response.Success(c, schedule)
+}
+
+// CreateScheduleReq 创建定时任务请求
+type CreateScheduleReq struct {
+	ScriptID    uint   `json:"scriptId" binding:"required"`
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description"`
+	CronExpr    string `json:"cronExpr" binding:"required"`
+	Params      string `json:"params"`
+	Enabled     *bool  `json:"enabled"`
+}
+
+// CreateSchedule 创建定时任务
+// @Summary 创建定时任务
+// @Tags 脚本库
+// @Router /script-store/schedules [post]
+func (h *Handler) CreateSchedule(c *gin.Context) {
+	var req CreateScheduleReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	var script model.PythonScript
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", req.ScriptID).First(&script).Error; err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "关联的脚本不存在")
+		return
+	}
+
+	// 校验并计算首次下次执行时间
+	now := time.Now()
+	nextRunAt, err := ParseNextRunTime(req.CronExpr, now)
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的 Cron 表达式: "+err.Error())
+		return
+	}
+
+	enabled := true
+	if req.Enabled != nil {
+		enabled = *req.Enabled
+	}
+
+	schedule := model.ScriptSchedule{
+		ScriptID:    script.ID,
+		ScriptName:  script.Name,
+		Name:        req.Name,
+		Description: req.Description,
+		CronExpr:    strings.TrimSpace(req.CronExpr),
+		Params:      req.Params,
+		Enabled:     enabled,
+		NextRunAt:   &nextRunAt,
+		CreatedBy:   getCurrentUserID(c),
+	}
+
+	if err := h.db.Create(&schedule).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "创建定时任务失败: "+err.Error())
+		return
+	}
+
+	response.Success(c, schedule)
+}
+
+// UpdateScheduleReq 更新定时任务请求
+type UpdateScheduleReq struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	CronExpr    string `json:"cronExpr"`
+	Params      string `json:"params"`
+	Enabled     *bool  `json:"enabled"`
+}
+
+// UpdateSchedule 修改定时任务
+// @Summary 更新定时任务
+// @Tags 脚本库
+// @Router /script-store/schedules/:id [put]
+func (h *Handler) UpdateSchedule(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的ID")
+		return
+	}
+
+	var schedule model.ScriptSchedule
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", id).First(&schedule).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "定时任务不存在")
+		return
+	}
+
+	var req UpdateScheduleReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	updates := map[string]interface{}{}
+	if req.Name != "" {
+		updates["name"] = req.Name
+	}
+	updates["description"] = req.Description
+	updates["params"] = req.Params
+
+	if req.CronExpr != "" && req.CronExpr != schedule.CronExpr {
+		now := time.Now()
+		nextRunAt, err := ParseNextRunTime(req.CronExpr, now)
+		if err != nil {
+			response.ErrorCode(c, http.StatusBadRequest, "无效的 Cron 表达式: "+err.Error())
+			return
+		}
+		updates["cron_expr"] = strings.TrimSpace(req.CronExpr)
+		updates["next_run_at"] = &nextRunAt
+	}
+
+	if req.Enabled != nil {
+		updates["enabled"] = *req.Enabled
+		if *req.Enabled && schedule.NextRunAt == nil {
+			nextRunAt, _ := ParseNextRunTime(schedule.CronExpr, time.Now())
+			updates["next_run_at"] = &nextRunAt
+		}
+	}
+
+	if err := h.db.Model(&schedule).Updates(updates).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "更新定时任务失败: "+err.Error())
+		return
+	}
+
+	h.db.Where("id = ?", id).First(&schedule)
+	response.Success(c, schedule)
+}
+
+// DeleteSchedule 删除定时任务
+// @Summary 删除定时任务
+// @Tags 脚本库
+// @Router /script-store/schedules/:id [delete]
+func (h *Handler) DeleteSchedule(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的ID")
+		return
+	}
+
+	now := time.Now()
+	if err := h.db.Model(&model.ScriptSchedule{}).Where("id = ?", id).Update("deleted_at", now).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "删除失败: "+err.Error())
+		return
+	}
+
+	response.Success(c, nil)
+}
+
+// ToggleSchedule 启停定时任务
+// @Summary 启停定时任务
+// @Tags 脚本库
+// @Router /script-store/schedules/:id/toggle [post]
+func (h *Handler) ToggleSchedule(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的ID")
+		return
+	}
+
+	var schedule model.ScriptSchedule
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", id).First(&schedule).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "定时任务不存在")
+		return
+	}
+
+	newEnabled := !schedule.Enabled
+	updates := map[string]interface{}{
+		"enabled": newEnabled,
+	}
+
+	if newEnabled {
+		nextRunAt, err := ParseNextRunTime(schedule.CronExpr, time.Now())
+		if err == nil {
+			updates["next_run_at"] = &nextRunAt
+		}
+	}
+
+	if err := h.db.Model(&schedule).Updates(updates).Error; err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "更新状态失败: "+err.Error())
+		return
+	}
+
+	schedule.Enabled = newEnabled
+	response.Success(c, schedule)
+}
+
+// TriggerSchedule 手动立即触发一次定时任务
+// @Summary 立即触发定时任务
+// @Tags 脚本库
+// @Router /script-store/schedules/:id/run [post]
+func (h *Handler) TriggerSchedule(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的ID")
+		return
+	}
+
+	var schedule model.ScriptSchedule
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", id).First(&schedule).Error; err != nil {
+		response.ErrorCode(c, http.StatusNotFound, "定时任务不存在")
+		return
+	}
+
+	var script model.PythonScript
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", schedule.ScriptID).First(&script).Error; err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "关联的脚本不存在")
+		return
+	}
+
+	var paramValues map[string]string
+	if schedule.Params != "" {
+		_ = json.Unmarshal([]byte(schedule.Params), &paramValues)
+	}
+	if paramValues == nil {
+		paramValues = make(map[string]string)
+	}
+
+	userID := getCurrentUserID(c)
+
+	// 异步执行
+	go func(s model.ScriptSchedule, sc model.PythonScript, params map[string]string, uid uint) {
+		output, exitCode, duration, artifacts, workDir, runErr := executeScript(&sc, params)
+
+		status := "success"
+		if runErr != nil {
+			status = "failed"
+		}
+		if exitCode == -2 {
+			status = "timeout"
+		}
+
+		log := model.ScriptRunLog{
+			ScriptID:        sc.ID,
+			ScriptName:      sc.Name + " (手动触发调度)",
+			Status:          status,
+			Output:          fmt.Sprintf("⚡ [手动即时触发] 计划任务: %s (Cron: %s)\n\n%s", s.Name, s.CronExpr, output),
+			ExitCode:        exitCode,
+			Duration:        duration,
+			Artifacts:       artifacts,
+			ArtifactsStatus: "ready",
+			WorkDir:         workDir,
+			CreatedBy:       uid,
+		}
+		if err := h.db.Create(&log).Error; err != nil {
+			_ = h.db.AutoMigrate(&model.ScriptRunLog{})
+			_ = h.db.Create(&log)
+		}
+
+		if artifacts != "" && artifacts != "[]" {
+			artifactsWithURL := formatArtifactsWithURL(artifacts, log.ID)
+			h.db.Model(&log).Update("artifacts", artifactsWithURL)
+		}
+
+		now := time.Now()
+		h.db.Model(&model.ScriptSchedule{}).Where("id = ?", s.ID).Updates(map[string]interface{}{
+			"last_run_at": &now,
+			"last_status": status,
+			"last_log_id": log.ID,
+		})
+	}(schedule, script, paramValues, userID)
+
+	response.Success(c, gin.H{"message": "定时任务已成功触发并在后台运行"})
+}
+
+// PreviewCronReq 预览 Cron 请求
+type PreviewCronReq struct {
+	CronExpr string `json:"cronExpr" binding:"required"`
+	Count    int    `json:"count"`
+}
+
+// PreviewCron 预览 Cron 表达式接下来的执行时间点与中文解释
+// @Summary 预览 Cron 执行时间
+// @Tags 脚本库
+// @Router /script-store/schedules/preview-cron [post]
+func (h *Handler) PreviewCron(c *gin.Context) {
+	var req PreviewCronReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "请输入 Cron 表达式")
+		return
+	}
+
+	count := req.Count
+	if count <= 0 {
+		count = 5
+	}
+
+	times, err := GetNextRunTimes(req.CronExpr, time.Now(), count)
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的 Cron 表达式: "+err.Error())
+		return
+	}
+
+	var formattedTimes []string
+	for _, t := range times {
+		formattedTimes = append(formattedTimes, t.Format("2006-01-02 15:04:05"))
+	}
+
+	response.Success(c, gin.H{
+		"explanation": ExplainCron(req.CronExpr),
+		"nextTimes":   formattedTimes,
+	})
+}
+
+// startScheduleRunnerRoutine 启动后台定时任务调度引擎
+func startScheduleRunnerRoutine(db *gorm.DB) {
+	time.Sleep(5 * time.Second)
+	ticker := time.NewTicker(20 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		now := time.Now()
+		var schedules []model.ScriptSchedule
+		if err := db.Where("enabled = ? AND next_run_at IS NOT NULL AND next_run_at <= ? AND deleted_at IS NULL", true, now).Find(&schedules).Error; err != nil || len(schedules) == 0 {
+			continue
+		}
+
+		for _, sched := range schedules {
+			// 立即推算并更新下一次执行时间，防止重复触发
+			nextTime, err := ParseNextRunTime(sched.CronExpr, now)
+			if err != nil {
+				nextTime = now.Add(1 * time.Hour)
+			}
+			db.Model(&model.ScriptSchedule{}).Where("id = ?", sched.ID).Updates(map[string]interface{}{
+				"next_run_at": nextTime,
+				"last_status": "running",
+			})
+
+			// 异步执行该任务
+			go func(s model.ScriptSchedule) {
+				var script model.PythonScript
+				if err := db.Where("id = ? AND deleted_at IS NULL", s.ScriptID).First(&script).Error; err != nil {
+					db.Model(&model.ScriptSchedule{}).Where("id = ?", s.ID).Update("last_status", "failed")
+					return
+				}
+
+				var paramValues map[string]string
+				if s.Params != "" {
+					_ = json.Unmarshal([]byte(s.Params), &paramValues)
+				}
+				if paramValues == nil {
+					paramValues = make(map[string]string)
+				}
+
+				output, exitCode, duration, artifacts, workDir, runErr := executeScript(&script, paramValues)
+
+				status := "success"
+				if runErr != nil {
+					status = "failed"
+				}
+				if exitCode == -2 {
+					status = "timeout"
+				}
+
+				log := model.ScriptRunLog{
+					ScriptID:        script.ID,
+					ScriptName:      script.Name + " (定时调度)",
+					Status:          status,
+					Output:          fmt.Sprintf("⏰ [定时计划触发] 任务名称: %s | Cron: %s\n\n%s", s.Name, s.CronExpr, output),
+					ExitCode:        exitCode,
+					Duration:        duration,
+					Artifacts:       artifacts,
+					ArtifactsStatus: "ready",
+					WorkDir:         workDir,
+					CreatedBy:       s.CreatedBy,
+				}
+				if err := db.Create(&log).Error; err != nil {
+					_ = db.AutoMigrate(&model.ScriptRunLog{})
+					_ = db.Create(&log)
+				}
+
+				if artifacts != "" && artifacts != "[]" {
+					artifactsWithURL := formatArtifactsWithURL(artifacts, log.ID)
+					db.Model(&log).Update("artifacts", artifactsWithURL)
+				}
+
+				runNow := time.Now()
+				db.Model(&model.ScriptSchedule{}).Where("id = ?", s.ID).Updates(map[string]interface{}{
+					"last_run_at": &runNow,
+					"last_status": status,
+					"last_log_id": log.ID,
+				})
+			}(sched)
+		}
+	}
+}
+

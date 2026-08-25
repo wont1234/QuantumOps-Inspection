@@ -188,3 +188,96 @@ export function cleanStorage(data: {
   })
 }
 
+// ==================== 定时任务 (Cron Schedule) ====================
+
+// 获取定时任务列表
+export function getSchedules(params: {
+  page?: number
+  pageSize?: number
+  scriptId?: number | string
+  keyword?: string
+  enabled?: boolean
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/schedules',
+    method: 'get',
+    params,
+  })
+}
+
+// 获取单个定时任务详情
+export function getScheduleDetail(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/schedules/${id}`,
+    method: 'get',
+  })
+}
+
+// 创建定时任务
+export function createSchedule(data: {
+  scriptId: number
+  name: string
+  description?: string
+  cronExpr: string
+  params?: string
+  enabled?: boolean
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/schedules',
+    method: 'post',
+    data,
+  })
+}
+
+// 更新定时任务
+export function updateSchedule(id: number | string, data: {
+  name?: string
+  description?: string
+  cronExpr?: string
+  params?: string
+  enabled?: boolean
+}) {
+  return request({
+    url: `/api/v1/plugins/script-store/schedules/${id}`,
+    method: 'put',
+    data,
+  })
+}
+
+// 删除定时任务
+export function deleteSchedule(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/schedules/${id}`,
+    method: 'delete',
+  })
+}
+
+// 启停定时任务
+export function toggleSchedule(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/schedules/${id}/toggle`,
+    method: 'post',
+  })
+}
+
+// 手动立即触发定时任务
+export function triggerScheduleNow(id: number | string) {
+  return request({
+    url: `/api/v1/plugins/script-store/schedules/${id}/run`,
+    method: 'post',
+  })
+}
+
+// 预览 Cron 执行时间
+export function previewCronTimes(data: {
+  cronExpr: string
+  count?: number
+}) {
+  return request({
+    url: '/api/v1/plugins/script-store/schedules/preview-cron',
+    method: 'post',
+    data,
+  })
+}
+
+

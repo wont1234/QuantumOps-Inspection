@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="script-list-container">
     <!-- 页面头部 -->
     <div class="page-header">
@@ -143,6 +143,7 @@
                   撤销发布
                 </el-dropdown-item>
                 <el-dropdown-item command="run" :icon="VideoPlay">立即执行</el-dropdown-item>
+                <el-dropdown-item command="schedule" :icon="Timer">定时调度</el-dropdown-item>
                 <el-dropdown-item command="edit" :icon="Edit">编辑脚本</el-dropdown-item>
                 <el-dropdown-item command="delete" :icon="Delete" divided style="color: var(--el-color-danger)">
                   删除
@@ -238,6 +239,8 @@ async function handleUploadFile(file: File) {
 async function handleAction(cmd: string, script: any) {
   if (cmd === 'run') {
     router.push(`/script-store/scripts/${script.id}/run`)
+  } else if (cmd === 'schedule') {
+    router.push(`/script-store/schedules`)
   } else if (cmd === 'edit') {
     router.push(`/script-store/scripts/${script.id}/edit`)
   } else if (cmd === 'publish') {

@@ -69,6 +69,16 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		// 产物存储统计与清理
 		g.GET("/storage/stats", h.GetStorageStats)
 		g.POST("/storage/clean", h.CleanStorage)
+
+		// 定时任务 (Cron Schedule)
+		g.GET("/schedules", h.ListSchedules)
+		g.POST("/schedules", h.CreateSchedule)
+		g.GET("/schedules/:id", h.GetSchedule)
+		g.PUT("/schedules/:id", h.UpdateSchedule)
+		g.DELETE("/schedules/:id", h.DeleteSchedule)
+		g.POST("/schedules/:id/toggle", h.ToggleSchedule)
+		g.POST("/schedules/:id/run", h.TriggerSchedule)
+		g.POST("/schedules/preview-cron", h.PreviewCron)
 	}
 }
 
@@ -77,5 +87,6 @@ func AutoMigrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&model.PythonScript{},
 		&model.ScriptRunLog{},
+		&model.ScriptSchedule{},
 	)
 }

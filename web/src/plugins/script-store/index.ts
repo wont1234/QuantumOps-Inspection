@@ -1,4 +1,4 @@
-﻿import type { Plugin, PluginMenuConfig, PluginRouteConfig } from '../types'
+import type { Plugin, PluginMenuConfig, PluginRouteConfig } from '../types'
 import { pluginManager } from '../manager'
 
 /**
@@ -34,10 +34,18 @@ class ScriptStorePlugin implements Plugin {
         parentPath,
       },
       {
+        name: '定时调度',
+        path: '/script-store/schedules',
+        icon: 'Timer',
+        sort: 2,
+        hidden: false,
+        parentPath,
+      },
+      {
         name: '执行历史',
         path: '/script-store/history',
         icon: 'Notebook',
-        sort: 2,
+        sort: 3,
         hidden: false,
         parentPath,
       },
@@ -75,6 +83,12 @@ class ScriptStorePlugin implements Plugin {
             name: 'ScriptStoreRun',
             component: () => import('@/views/script-store/ScriptRunner.vue'),
             meta: { title: '执行脚本' },
+          },
+          {
+            path: 'schedules',
+            name: 'ScriptStoreSchedules',
+            component: () => import('@/views/script-store/ScheduleList.vue'),
+            meta: { title: '定时调度' },
           },
           {
             path: 'history',

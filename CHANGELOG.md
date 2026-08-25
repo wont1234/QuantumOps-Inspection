@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## 🌟 [v1.2.1] - 2026-08-25
+
+### ⚡ 优化与修复 (Improvements & Fixes)
+- **🚀 Arthas Java 应用诊断纯内网环境与离线注入深度适配**:
+  - **彻底解决内网 504 Gateway Timeout**: 将容器内下载脚本从 60s+ 阻塞等待优化为 2 秒快速探活，若无公网连接立即触发友好提示，杜绝反向代理网关超时。
+  - **全离线免 tar 模式注入降级支持**: 在 Go 后端基于内存解析内嵌全量 `arthas-bin.tar`（含 Core, Agent, Spy, Client, async-profiler），当目标 Pod 容器缺少 `tar` 命令时自动切换为流式免 tar 离线注入。
+  - **Java 路径扫描性能优化**: 为容器内 Java 路径检测增加 `-maxdepth 4` 深度限制，消除大型文件系统或 NFS 挂载卷下的搜索卡死。
+  - **诊断前端错误提示优化**: 在「应用诊断」([ApplicationDiagnosis.vue](file:///e:/QuantumOps-Inspection/web/src/views/kubernetes/ApplicationDiagnosis.vue)) 中增加对 504 网关超时及底层诊断详情的自适应解析与中文友好反馈。
+
+---
+
 ## 🌟 [v1.2.0] - 2026-08-25
 
 ### ✨ 新增功能 (Features)

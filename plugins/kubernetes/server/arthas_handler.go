@@ -111,9 +111,9 @@ ensure_arthas_boot() {
             return 0
         fi
         lock_wait=$((lock_wait + 1))
-        if [ "$lock_wait" -ge 60 ]; then
-            echo "[ERROR] Wait arthas download lock timeout"
-            return 1
+        if [ "$lock_wait" -ge 5 ]; then
+            echo "[WARN] 等待 Arthas 就绪锁超时，继续检查"
+            break
         fi
         sleep 1
     done
@@ -130,22 +130,23 @@ ensure_arthas_boot() {
         return 0
     fi
 
-    echo "[INFO] Downloading arthas-boot.jar..."
+    # 针对纯内网环境：快速探测（最多 2 秒），避免长期挂起导致 Nginx 504 超时
     tmp_file="${ARTHAS_LEGACY_BOOT}.tmp.$$"
     rm -f "$tmp_file"
 
     if command -v curl >/dev/null 2>&1; then
-        curl -fSL --connect-timeout 10 --max-time 60 -o "$tmp_file" "$ARTHAS_URL" 2>/dev/null || true
+        curl -fSL --connect-timeout 2 --max-time 3 -o "$tmp_file" "$ARTHAS_URL" 2>/dev/null || true
     fi
 
     if [ ! -s "$tmp_file" ] && command -v wget >/dev/null 2>&1; then
-        wget -q -T 60 -t 1 -O "$tmp_file" "$ARTHAS_URL" 2>/dev/null || true
+        wget -q -T 2 -t 1 -O "$tmp_file" "$ARTHAS_URL" 2>/dev/null || true
     fi
 
     if [ ! -s "$tmp_file" ]; then
         rm -f "$tmp_file"
         release_arthas_lock
-        echo "[ERROR] Failed to download arthas-boot.jar"
+        echo "[ERROR] 未检测到已就绪的 Arthas 运行时（/tmp/arthas-bin/arthas-boot.jar 不存在）"
+        echo "[HINT] 纯内网环境无法直连外网，请使用 OpsHub 内置离线包一键注入"
         return 1
     fi
 
@@ -207,7 +208,7 @@ find_runnable_java() {
     JAVA_PATHS="/usr/lib/jvm /opt/java /opt/jdk /usr/java /opt"
     for base in $JAVA_PATHS; do
         if [ -d "$base" ]; then
-            for java_bin in $(find "$base" -name "java" -type f 2>/dev/null | grep -E "/bin/java$" | head -10); do
+            for java_bin in $(find "$base" -maxdepth 4 -name "java" -type f 2>/dev/null | grep -E "/bin/java$" | head -5); do
                 if [ -x "$java_bin" ]; then
                     resolve_java_path "$java_bin"
                     return 0
@@ -270,9 +271,11 @@ func summarizeArthasError(detail string) string {
 	lowerDetail := strings.ToLower(detail)
 	switch {
 	case strings.Contains(lowerDetail, "缺少 tar") || strings.Contains(lowerDetail, "missing tar"):
-		return "目标容器缺少 tar 命令，无法注入内置 Arthas 包"
+		return "目标容器缺少 tar 命令，已自动切换为免 tar 离线注入模式"
+	case strings.Contains(lowerDetail, "纯内网环境") || strings.Contains(lowerDetail, "未检测到已就绪的 arthas"):
+		return "纯内网容器未找到 Arthas 运行时，请点击【连接/安装】注入 OpsHub 内置离线包"
 	case strings.Contains(lowerDetail, "failed to download arthas"):
-		return "目标容器无法下载 Arthas，请检查容器出网或使用内置包注入"
+		return "纯内网容器无法下载公网 Arthas，请使用 OpsHub 内置包一键注入"
 	case strings.Contains(lowerDetail, "connection refused") || strings.Contains(lowerDetail, "connect to telnet server error"):
 		return "Arthas telnet 连接失败，已尝试复用/切换端口，请查看诊断详情"
 	case strings.Contains(lowerDetail, "unable to attach") || strings.Contains(lowerDetail, "attach not supported"):
@@ -1690,10 +1693,10 @@ rm -rf /tmp/arthas-bin /tmp/opshub-arthas-bin.tar
 set -e
 tar -xf %s -C /tmp
 test -s %s
-chmod 644 %s 2>/dev/null || true
+chmod -R 755 /tmp/arthas-bin 2>/dev/null || true
 rm -f %s
-echo "[INFO] 已注入 OpsHub 内置 Arthas 包"
-`, shellQuote(tarPath), shellQuote(bundledArthasBootPath), shellQuote(bundledArthasBootPath), shellQuote(tarPath))
+echo "[INFO] 已成功解压 OpsHub 内置 Arthas 全量离线包"
+`, shellQuote(tarPath), shellQuote(bundledArthasBootPath), shellQuote(tarPath))
 	out, err := h.execCommand(ctx, clusterID, userID, namespace, pod, container, []string{"sh", "-c", extractScript})
 	if strings.TrimSpace(out) != "" {
 		steps = append(steps, out)
@@ -1702,6 +1705,44 @@ echo "[INFO] 已注入 OpsHub 内置 Arthas 包"
 		return strings.Join(steps, "\n"), err
 	}
 
+	return strings.Join(steps, "\n"), nil
+}
+
+func (h *ArthasHandler) injectBundledArthasNoTar(ctx context.Context, clusterID, userID uint, namespace, pod, container string) (string, error) {
+	checkOutput, _ := h.execCommand(ctx, clusterID, userID, namespace, pod, container, []string{"sh", "-c", fmt.Sprintf("[ -s %s ] && echo ready || true", shellQuote(bundledArthasBootPath))})
+	if strings.Contains(checkOutput, "ready") {
+		return "[INFO] 内置 Arthas 已存在，跳过注入", nil
+	}
+
+	files, err := arthasresources.GetExtractedFiles()
+	if err != nil {
+		return "", fmt.Errorf("解析内置 Arthas 离线包失败: %w", err)
+	}
+
+	// 预先在容器中创建必要目录
+	mkdirScript := "mkdir -p /tmp/arthas-bin /tmp/arthas-bin/async-profiler /tmp/arthas-bin/lib"
+	if _, err := h.execCommand(ctx, clusterID, userID, namespace, pod, container, []string{"sh", "-c", mkdirScript}); err != nil {
+		return "", fmt.Errorf("创建 Arthas 目标目录失败: %w", err)
+	}
+
+	steps := []string{"[INFO] 正在以免 tar 模式逐个写入 Arthas 运行时文件..."}
+	for _, f := range files {
+		if f.IsDir {
+			continue
+		}
+		targetPath := "/tmp/" + f.Path
+		if _, err := h.copyToPod(ctx, clusterID, userID, namespace, pod, container, targetPath, f.Data); err != nil {
+			return "", fmt.Errorf("写入文件 %s 失败: %w", targetPath, err)
+		}
+	}
+
+	chmodScript := "chmod -R 755 /tmp/arthas-bin 2>/dev/null || true; [ -s /tmp/arthas-bin/arthas-boot.jar ] && echo ready || exit 1"
+	out, err := h.execCommand(ctx, clusterID, userID, namespace, pod, container, []string{"sh", "-c", chmodScript})
+	if err != nil || !strings.Contains(out, "ready") {
+		return "", fmt.Errorf("验证免 tar 注入结果失败: %v %s", err, out)
+	}
+
+	steps = append(steps, "[INFO] 免 tar 模式注入 OpsHub 内置 Arthas 成功")
 	return strings.Join(steps, "\n"), nil
 }
 
@@ -2235,7 +2276,7 @@ if jps 2>/dev/null | grep -v Jps | grep -q .; then
 fi
 
 # 方式5: 尝试 find 查找 java
-java_bin=$(find /usr /opt -name "java" -type f 2>/dev/null | head -1)
+java_bin=$(find /usr /opt -maxdepth 4 -name "java" -type f 2>/dev/null | head -1)
 if [ -n "$java_bin" ] && [ -x "$java_bin" ]; then
     $java_bin -version 2>&1 | head -3
     exit 0
@@ -2304,16 +2345,23 @@ func (h *ArthasHandler) InstallArthas(c *gin.Context) {
 	output, err := h.injectBundledArthas(ctx, req.ClusterID, currentUserID.(uint), req.Namespace, req.Pod, req.Container)
 	if err != nil {
 		bundledErr := err
-		fallbackOutput, fallbackErr := h.installArthasOnlineFallback(ctx, req.ClusterID, currentUserID.(uint), req.Namespace, req.Pod, req.Container)
-		output = strings.TrimSpace(output + "\n" + fallbackOutput)
-		if fallbackErr != nil {
-			detail := fmt.Sprintf("内置包注入失败: %v\n在线安装失败: %v\n%s", bundledErr, fallbackErr, output)
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"code":    500,
-				"message": summarizeArthasError(detail),
-				"data":    gin.H{"detail": detail},
-			})
-			return
+		// 目标容器缺少 tar 或 tar 执行失败时，尝试免 tar 模式直接写入各文件
+		noTarOutput, noTarErr := h.injectBundledArthasNoTar(ctx, req.ClusterID, currentUserID.(uint), req.Namespace, req.Pod, req.Container)
+		if noTarErr == nil {
+			output = strings.TrimSpace(output + "\n" + noTarOutput)
+		} else {
+			// 最后尝试极短超时的在线备用模式
+			fallbackOutput, fallbackErr := h.installArthasOnlineFallback(ctx, req.ClusterID, currentUserID.(uint), req.Namespace, req.Pod, req.Container)
+			output = strings.TrimSpace(output + "\n" + fallbackOutput)
+			if fallbackErr != nil {
+				detail := fmt.Sprintf("内置包(tar)注入失败: %v\n内置包(免tar)注入失败: %v\n在线安装失败: %v\n%s", bundledErr, noTarErr, fallbackErr, output)
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"code":    500,
+					"message": summarizeArthasError(detail),
+					"data":    gin.H{"detail": detail},
+				})
+				return
+			}
 		}
 	}
 

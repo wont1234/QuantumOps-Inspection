@@ -458,9 +458,16 @@ const getArthasOutput = (res: unknown) => {
   return typeof data === 'string' ? data : JSON.stringify(data || '')
 }
 
+const getErrorMessage = (error: any) => {
+  if (error?.response?.status === 504) {
+    return '请求网关超时 (504 Gateway Timeout)，请检查容器内 Java 环境及 /tmp 写入权限'
+  }
+  return error?.response?.data?.message || error?.message || '未知错误'
+}
+
 const getErrorDetail = (error: any) => {
   const data = error?.response?.data
-  const detail = data?.data?.detail || data?.detail || data?.error
+  const detail = data?.data?.detail || data?.detail || data?.error || data?.message
   if (detail) {
     return String(detail)
   }
@@ -768,7 +775,7 @@ const handleAttach = async () => {
     resetAttachment()
     saveState()
     attachStatus.value = ''
-    attachError.value = error.message || '未知错误'
+    attachError.value = getErrorMessage(error)
     attachDetail.value = getErrorDetail(error)
     ElMessage.error('连接失败: ' + attachError.value)
   } finally {

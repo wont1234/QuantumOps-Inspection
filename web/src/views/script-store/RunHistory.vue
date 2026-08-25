@@ -630,6 +630,8 @@ async function openPreview(art: any) {
         if (res.sheets && res.sheets.length > 0) {
           excelSheets.value = res.sheets
           activeSheetName.value = res.sheets[0].name
+        } else if (ext === '.xlsx' || ext === '.xls') {
+          textContent.value = '⚠️ 未能解析 Excel 工作表结构（服务器 Python 环境缺少 openpyxl 解析库）。\n\n请在服务器执行安装: pip install openpyxl\n或者直接点击右上角「下载原始 Excel」按钮在本地打开查看。'
         }
         // 2. 图片
         else if (['.png', '.jpg', '.jpeg', '.gif', '.svg'].includes(ext)) {

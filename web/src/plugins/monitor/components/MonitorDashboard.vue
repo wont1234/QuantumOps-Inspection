@@ -106,12 +106,13 @@
                 <el-tooltip
                   v-for="node in group.nodes"
                   :key="node.key"
-                  :content="`${node.nodeIP}  |  ${node.instance}  |  ${node.job}  |  ${node.status === 1 ? '正常' : '离线'}`"
+                  :content="`${node.nodeIP}  |  ${node.instance}  |  ${node.job}  |  ${node.status === 1 ? '正常' : '离线 (点击查看离线历史)'}`"
                   placement="top"
                 >
                   <div
+                    @click="openHistoryForNode(group.cluster, node.nodeIP)"
                     :style="{
-                      width: '28px', height: '28px', borderRadius: '50%', cursor: 'default',
+                      width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer',
                       background: node.status === 1 ? '#22c55e' : '#ef4444',
                       border: node.status === 1 ? '2px solid #16a34a' : '2px solid #dc2626',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -125,7 +126,7 @@
                 <div style="width: 100%; margin-top: 8px; font-size: 11px; color: #9ca3af; display: flex; align-items: center; gap: 6px;">
                   <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;"></span> 正常</span>
                   <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;"></span> 离线</span>
-                  <span style="margin-left:4px;">悬浮节点圆点可查看 IP 及状态详情</span>
+                  <span style="margin-left:4px;">悬浮可查看详情，点击节点可直接调出其离线溯源流水</span>
                 </div>
               </div>
               <!-- 小集群：卡片列表 -->
@@ -133,13 +134,16 @@
                 <div
                   v-for="node in group.nodes"
                   :key="node.key"
+                  @click="openHistoryForNode(group.cluster, node.nodeIP)"
                   :style="{
                     padding: '8px 12px',
                     borderRadius: '6px',
                     border: node.status === 1 ? '1px solid #bbf7d0' : '1px solid #fecaca',
                     background: node.status === 1 ? '#f0fdf4' : '#fef2f2',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    cursor: 'pointer'
                   }"
+                  :title="'点击查看该节点历史记录'"
                 >
                   <div style="min-width: 0;">
                     <div style="font-weight: 600; font-size: 13px; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ node.nodeIP || node.instance }}</div>
@@ -782,6 +786,17 @@ const historyQuery = ref<NodeOfflineEventQueryParams>({
 
 const openHistoryDrawer = () => {
   historyDrawerVisible.value = true
+  fetchHistoryList(1)
+}
+
+const openHistoryForNode = (cluster?: string, nodeIP?: string) => {
+  historyDrawerVisible.value = true
+  historyQuery.value.cluster = cluster || ''
+  historyQuery.value.nodeIP = nodeIP || ''
+  historyQuery.value.eventType = ''
+  historyQuery.value.startDate = ''
+  historyQuery.value.endDate = ''
+  historyDateRange.value = null
   fetchHistoryList(1)
 }
 

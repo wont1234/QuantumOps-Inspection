@@ -33,12 +33,12 @@ import (
 )
 
 type NodeWatcher struct {
-	db             *gorm.DB
-	dsHandler      *DataSourceHandler
-	lastSnapshot   map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
-	snapshotMu     sync.RWMutex
-	isInitialized  bool
-	stopChan       chan struct{}
+	db            *gorm.DB
+	dsHandler     *DataSourceHandler
+	lastSnapshot  map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
+	snapshotMu    sync.RWMutex
+	isInitialized bool
+	stopChan      chan struct{}
 }
 
 var (
@@ -49,6 +49,13 @@ var (
 // StartNodeWatcher 启动集群节点状态监控与自动离线/恢复记录器
 func StartNodeWatcher(db *gorm.DB, dsHandler *DataSourceHandler) *NodeWatcher {
 	globalNodeWatcherOnce.Do(func() {
+		// 启动前先防御性确保表结构存在
+		if err := db.AutoMigrate(&model.NodeOfflineEvent{}); err != nil {
+			fmt.Printf("[NodeWatcher] AutoMigrate monitor_node_offline_events failed: %v\n", err)
+		} else {
+			fmt.Printf("[NodeWatcher] AutoMigrate monitor_node_offline_events success\n")
+		}
+
 		globalNodeWatcher = &NodeWatcher{
 			db:           db,
 			dsHandler:    dsHandler,
@@ -61,8 +68,10 @@ func StartNodeWatcher(db *gorm.DB, dsHandler *DataSourceHandler) *NodeWatcher {
 }
 
 func (w *NodeWatcher) run() {
-	// 初次延迟 5 秒启动，确保数据库与数据源已初始化完毕
-	time.Sleep(5 * time.Second)
+	// 初次延迟 2 秒启动，确保数据库与数据源已初始化完毕
+	time.Sleep(2 * time.Second)
+	fmt.Println("[NodeWatcher] Background node health watcher started (interval: 30s)")
+
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
@@ -72,6 +81,7 @@ func (w *NodeWatcher) run() {
 	for {
 		select {
 		case <-w.stopChan:
+			fmt.Println("[NodeWatcher] Background node health watcher stopped")
 			return
 		case <-ticker.C:
 			w.checkAllNodes()
@@ -103,6 +113,7 @@ func (w *NodeWatcher) checkAllNodes() {
 
 	var dataSources []model.DataSource
 	if err := w.db.WithContext(ctx).Where("enabled = ? AND (LOWER(type) = 'prometheus' OR LOWER(type) = 'victoriametrics' OR LOWER(type) LIKE '%prom%')", true).Find(&dataSources).Error; err != nil {
+		fmt.Printf("[NodeWatcher] Failed to fetch Prometheus data sources: %v\n", err)
 		return
 	}
 	if len(dataSources) == 0 {
@@ -143,31 +154,49 @@ func (w *NodeWatcher) checkAllNodes() {
 
 	now := time.Now()
 
-	// 首次初始化：只建立基准快照，不发初次全量告警，避免系统重启时产生误报风暴
+	// 首次初始化处理：
 	if !w.isInitialized {
-		for key, n := range currentNodeMap {
-			w.lastSnapshot[key] = n.Status
+		fmt.Printf("[NodeWatcher] Baseline initialized with %d nodes\n", len(currentNodeMap))
+		for key, current := range currentNodeMap {
+			w.lastSnapshot[key] = current.Status
+			// 如果首次启动时就已经存在离线节点，检查数据库中是否有活跃离线记录，没有则补建并广播
+			if current.Status == 0 {
+				var count int64
+				_ = w.db.Model(&model.NodeOfflineEvent{}).
+					Where("cluster = ? AND node_ip = ? AND event_type = 'offline' AND ended_at IS NULL", current.Cluster, current.NodeIP).
+					Count(&count).Error
+				if count == 0 {
+					fmt.Printf("[NodeWatcher] Detected active offline node during startup: %s (%s), recording event\n", current.NodeIP, current.Cluster)
+					w.recordOfflineEvent(current, now)
+				}
+			}
 		}
 		w.isInitialized = true
 		return
 	}
 
-	// 对比快照检查状态变更
+	// 周期比对快照检查状态变更
 	for key, current := range currentNodeMap {
 		lastStatus, exists := w.lastSnapshot[key]
 		if !exists {
-			// 新发现的节点，记录当前状态
+			// 新发现的节点
 			w.lastSnapshot[key] = current.Status
+			if current.Status == 0 {
+				fmt.Printf("[NodeWatcher] Newly discovered offline node: %s (%s)\n", current.NodeIP, current.Cluster)
+				w.recordOfflineEvent(current, now)
+			}
 			continue
 		}
 
 		if lastStatus == 1 && current.Status == 0 {
 			// 1 -> 0 发生离线
 			w.lastSnapshot[key] = 0
+			fmt.Printf("[NodeWatcher] Node went OFFLINE: %s (%s), reason: %s\n", current.NodeIP, current.Cluster, current.Reason)
 			w.recordOfflineEvent(current, now)
 		} else if lastStatus == 0 && current.Status == 1 {
 			// 0 -> 1 恢复上线
 			w.lastSnapshot[key] = 1
+			fmt.Printf("[NodeWatcher] Node RECOVERED: %s (%s)\n", current.NodeIP, current.Cluster)
 			w.recordRecoveryEvent(current, now)
 		}
 	}
@@ -177,7 +206,7 @@ func (w *NodeWatcher) checkAllNodes() {
 func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.DataSource) []detectedNodeInfo {
 	clusterName := getDSClusterDisplayName(ds)
 
-	// 1. 查询 conditions 异常指标
+	// 1. 查询 conditions 异常指标 (DiskPressure / MemoryPressure / PIDPressure / NetworkUnavailable)
 	conditionReasons := make(map[string]string) // IP -> 异常原因
 	condResp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{
 		"query": `kube_node_status_condition{status="true",condition=~"DiskPressure|MemoryPressure|PIDPressure|NetworkUnavailable"} == 1`,
@@ -185,6 +214,9 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 	if err == nil {
 		for _, series := range extractPromSeriesFromResponse(condResp) {
 			nodeName := series.metric["node"]
+			if nodeName == "" {
+				nodeName = series.metric["kubernetes_node"]
+			}
 			if nodeName == "" {
 				nodeName = series.metric["instance"]
 			}
@@ -261,11 +293,11 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 			if status == 0 {
 				if condReason, hasCond := conditionReasons[nodeIP]; hasCond {
 					reason = condReason
-					reasonDetail = fmt.Sprintf("Node Condition 异常触发: %s", condReason)
+					reasonDetail = fmt.Sprintf("Node Condition 异常: %s", condReason)
 				}
 			} else {
 				reason = "Ready"
-				reasonDetail = "节点正常运行"
+				reasonDetail = "节点正常就绪运行"
 			}
 
 			displayJob := metric["job"]
@@ -321,6 +353,9 @@ func mapConditionToReason(cond string) string {
 
 // recordOfflineEvent 记录离线事件落库并发送 WS 广播
 func (w *NodeWatcher) recordOfflineEvent(node detectedNodeInfo, startedAt time.Time) {
+	// 确保表存在
+	_ = w.db.AutoMigrate(&model.NodeOfflineEvent{})
+
 	event := model.NodeOfflineEvent{
 		DataSourceID: node.DataSourceID,
 		Cluster:      node.Cluster,
@@ -333,7 +368,9 @@ func (w *NodeWatcher) recordOfflineEvent(node detectedNodeInfo, startedAt time.T
 		StartedAt:    startedAt,
 	}
 
-	_ = w.db.Create(&event).Error
+	if err := w.db.Create(&event).Error; err != nil {
+		fmt.Printf("[NodeWatcher] Failed to insert offline event: %v\n", err)
+	}
 
 	// 实时 WebSocket 广播
 	BroadcastAlertWS(gin.H{
@@ -353,6 +390,8 @@ func (w *NodeWatcher) recordOfflineEvent(node detectedNodeInfo, startedAt time.T
 
 // recordRecoveryEvent 记录恢复事件落库并发送 WS 广播
 func (w *NodeWatcher) recordRecoveryEvent(node detectedNodeInfo, endedAt time.Time) {
+	_ = w.db.AutoMigrate(&model.NodeOfflineEvent{})
+
 	// 查找该节点未结束的离线记录并回填
 	var lastOffline model.NodeOfflineEvent
 	var durationSec int64 = 0
@@ -379,7 +418,9 @@ func (w *NodeWatcher) recordRecoveryEvent(node detectedNodeInfo, endedAt time.Ti
 		StartedAt:       endedAt,
 		DurationSeconds: durationSec,
 	}
-	_ = w.db.Create(&recoveryEvent).Error
+	if err := w.db.Create(&recoveryEvent).Error; err != nil {
+		fmt.Printf("[NodeWatcher] Failed to insert recovery event: %v\n", err)
+	}
 
 	durationText := formatDurationSeconds(durationSec)
 

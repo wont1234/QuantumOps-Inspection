@@ -10051,6 +10051,8 @@ type ListNodeOfflineEventsQuery struct {
 
 // ListNodeOfflineEvents 获取节点离线与恢复事件历史流水
 func (h *DataSourceHandler) ListNodeOfflineEvents(c *gin.Context) {
+	_ = h.db.AutoMigrate(&model.NodeOfflineEvent{})
+
 	var q ListNodeOfflineEventsQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误", "error": err.Error()})
@@ -10112,6 +10114,8 @@ func (h *DataSourceHandler) ListNodeOfflineEvents(c *gin.Context) {
 
 // ExportNodeOfflineEventsCSV 导出节点离线记录为 CSV
 func (h *DataSourceHandler) ExportNodeOfflineEventsCSV(c *gin.Context) {
+	_ = h.db.AutoMigrate(&model.NodeOfflineEvent{})
+
 	var q ListNodeOfflineEventsQuery
 	_ = c.ShouldBindQuery(&q)
 

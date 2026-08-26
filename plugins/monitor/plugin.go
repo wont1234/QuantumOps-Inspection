@@ -116,6 +116,7 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 		&model.DutySchedule{},
 		&model.InspectionSchedule{},
 		&model.InspectionReport{},
+		&model.NodeOfflineEvent{},
 	}
 
 	// 自动迁移所有插件相关的表

@@ -1,0 +1,416 @@
+// Copyright (c) 2026 DYCloud J.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of
+// this software and associated documentation files (the "Software"), to deal in
+// the Software without restriction, including without limitation the rights to
+// use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+// the Software, and to permit persons to whom the Software is furnished to do so,
+// subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+// FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+// IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+// CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+package server
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/ydcloud-dy/opshub/plugins/monitor/model"
+	"gorm.io/gorm"
+)
+
+type NodeWatcher struct {
+	db             *gorm.DB
+	dsHandler      *DataSourceHandler
+	lastSnapshot   map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
+	snapshotMu     sync.RWMutex
+	isInitialized  bool
+	stopChan       chan struct{}
+}
+
+var (
+	globalNodeWatcher     *NodeWatcher
+	globalNodeWatcherOnce sync.Once
+)
+
+// StartNodeWatcher 启动集群节点状态监控与自动离线/恢复记录器
+func StartNodeWatcher(db *gorm.DB, dsHandler *DataSourceHandler) *NodeWatcher {
+	globalNodeWatcherOnce.Do(func() {
+		globalNodeWatcher = &NodeWatcher{
+			db:           db,
+			dsHandler:    dsHandler,
+			lastSnapshot: make(map[string]int),
+			stopChan:     make(chan struct{}),
+		}
+		go globalNodeWatcher.run()
+	})
+	return globalNodeWatcher
+}
+
+func (w *NodeWatcher) run() {
+	// 初次延迟 5 秒启动，确保数据库与数据源已初始化完毕
+	time.Sleep(5 * time.Second)
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	// 立即执行第一次探测
+	w.checkAllNodes()
+
+	for {
+		select {
+		case <-w.stopChan:
+			return
+		case <-ticker.C:
+			w.checkAllNodes()
+		}
+	}
+}
+
+// Stop 停止监控器
+func (w *NodeWatcher) Stop() {
+	if w.stopChan != nil {
+		close(w.stopChan)
+	}
+}
+
+type detectedNodeInfo struct {
+	Cluster      string
+	NodeIP       string
+	Instance     string
+	Job          string
+	Status       int // 1: online, 0: offline
+	DataSourceID uint
+	Reason       string
+	ReasonDetail string
+}
+
+func (w *NodeWatcher) checkAllNodes() {
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+
+	var dataSources []model.DataSource
+	if err := w.db.WithContext(ctx).Where("enabled = ? AND (LOWER(type) = 'prometheus' OR LOWER(type) = 'victoriametrics' OR LOWER(type) LIKE '%prom%')", true).Find(&dataSources).Error; err != nil {
+		return
+	}
+	if len(dataSources) == 0 {
+		return
+	}
+
+	currentNodeMap := make(map[string]detectedNodeInfo)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	sem := make(chan struct{}, 8)
+
+	for _, ds := range dataSources {
+		wg.Add(1)
+		go func(targetDS model.DataSource) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			dsCtx, dsCancel := context.WithTimeout(ctx, 6*time.Second)
+			defer dsCancel()
+
+			nodes := w.inspectDataSourceNodes(dsCtx, &targetDS)
+			if len(nodes) > 0 {
+				mu.Lock()
+				for _, n := range nodes {
+					key := fmt.Sprintf("%s|%s", n.Cluster, n.NodeIP)
+					currentNodeMap[key] = n
+				}
+				mu.Unlock()
+			}
+		}(ds)
+	}
+
+	wg.Wait()
+
+	w.snapshotMu.Lock()
+	defer w.snapshotMu.Unlock()
+
+	now := time.Now()
+
+	// 首次初始化：只建立基准快照，不发初次全量告警，避免系统重启时产生误报风暴
+	if !w.isInitialized {
+		for key, n := range currentNodeMap {
+			w.lastSnapshot[key] = n.Status
+		}
+		w.isInitialized = true
+		return
+	}
+
+	// 对比快照检查状态变更
+	for key, current := range currentNodeMap {
+		lastStatus, exists := w.lastSnapshot[key]
+		if !exists {
+			// 新发现的节点，记录当前状态
+			w.lastSnapshot[key] = current.Status
+			continue
+		}
+
+		if lastStatus == 1 && current.Status == 0 {
+			// 1 -> 0 发生离线
+			w.lastSnapshot[key] = 0
+			w.recordOfflineEvent(current, now)
+		} else if lastStatus == 0 && current.Status == 1 {
+			// 0 -> 1 恢复上线
+			w.lastSnapshot[key] = 1
+			w.recordRecoveryEvent(current, now)
+		}
+	}
+}
+
+// inspectDataSourceNodes 查询数据源节点并判断离线原因
+func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.DataSource) []detectedNodeInfo {
+	clusterName := getDSClusterDisplayName(ds)
+
+	// 1. 查询 conditions 异常指标
+	conditionReasons := make(map[string]string) // IP -> 异常原因
+	condResp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{
+		"query": `kube_node_status_condition{status="true",condition=~"DiskPressure|MemoryPressure|PIDPressure|NetworkUnavailable"} == 1`,
+	}, nil)
+	if err == nil {
+		for _, series := range extractPromSeriesFromResponse(condResp) {
+			nodeName := series.metric["node"]
+			if nodeName == "" {
+				nodeName = series.metric["instance"]
+			}
+			ip := extractBareIP(nodeName)
+			cond := series.metric["condition"]
+			if ip != "" && cond != "" {
+				conditionReasons[ip] = mapConditionToReason(cond)
+			}
+		}
+	}
+
+	// 2. 查询节点 Ready 状态 (Ready=1为在线, 0为离线)
+	var nodes []detectedNodeInfo
+	queries := []struct {
+		query       string
+		isK8sStatus bool
+		isBareUp    bool
+	}{
+		{query: `kube_node_status_condition{condition="Ready",status="true"}`, isK8sStatus: true, isBareUp: false},
+		{query: "kube_node_info", isK8sStatus: false, isBareUp: false},
+		{query: "node_uname_info", isK8sStatus: false, isBareUp: false},
+		{query: `up{job=~".*node.*|.*exporter.*|.*kubelet.*"}`, isK8sStatus: false, isBareUp: false},
+		{query: `up`, isK8sStatus: false, isBareUp: true},
+	}
+
+	for _, qPlan := range queries {
+		resp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{"query": qPlan.query}, nil)
+		if err != nil {
+			continue
+		}
+
+		seriesList := extractPromSeriesFromResponse(resp)
+		if len(seriesList) == 0 {
+			continue
+		}
+
+		tempMap := make(map[string]detectedNodeInfo)
+		for _, series := range seriesList {
+			metric := series.metric
+			rawVal := series.value
+			jobName := strings.ToLower(metric["job"])
+
+			if qPlan.isBareUp && isNonNodeJobName(jobName) {
+				continue
+			}
+
+			status := 1
+			if qPlan.isK8sStatus {
+				if rawVal == 0 {
+					status = 0
+				}
+			} else if rawVal == 0 {
+				status = 0
+			}
+
+			rawInstance := metric["node"]
+			if rawInstance == "" {
+				rawInstance = metric["kubernetes_node"]
+			}
+			if rawInstance == "" {
+				rawInstance = metric["instance"]
+			}
+			if rawInstance == "" {
+				rawInstance = metric["hostname"]
+			}
+
+			nodeIP := extractBareIP(rawInstance)
+			if nodeIP == "" || nodeIP == "unknown" {
+				continue
+			}
+
+			reason := "KubeletLost"
+			reasonDetail := "Kubelet 心跳失联或主机离线"
+			if status == 0 {
+				if condReason, hasCond := conditionReasons[nodeIP]; hasCond {
+					reason = condReason
+					reasonDetail = fmt.Sprintf("Node Condition 异常触发: %s", condReason)
+				}
+			} else {
+				reason = "Ready"
+				reasonDetail = "节点正常运行"
+			}
+
+			displayJob := metric["job"]
+			if displayJob == "" {
+				if qPlan.isK8sStatus {
+					displayJob = "kube-state-metrics"
+				} else {
+					displayJob = "node-exporter"
+				}
+			}
+
+			key := fmt.Sprintf("%s|%s", clusterName, nodeIP)
+			if existing, ok := tempMap[key]; !ok || status == 1 || existing.Status == 0 {
+				tempMap[key] = detectedNodeInfo{
+					Cluster:      clusterName,
+					NodeIP:       nodeIP,
+					Instance:     rawInstance,
+					Job:          displayJob,
+					Status:       status,
+					DataSourceID: ds.ID,
+					Reason:       reason,
+					ReasonDetail: reasonDetail,
+				}
+			}
+		}
+
+		for _, n := range tempMap {
+			nodes = append(nodes, n)
+		}
+
+		if len(nodes) > 0 {
+			break
+		}
+	}
+
+	return nodes
+}
+
+func mapConditionToReason(cond string) string {
+	switch cond {
+	case "DiskPressure":
+		return "DiskPressure(磁盘空间不足)"
+	case "MemoryPressure":
+		return "MemoryPressure(内存压力过高)"
+	case "PIDPressure":
+		return "PIDPressure(进程数超限)"
+	case "NetworkUnavailable":
+		return "NetworkUnavailable(网络不可达)"
+	default:
+		return cond
+	}
+}
+
+// recordOfflineEvent 记录离线事件落库并发送 WS 广播
+func (w *NodeWatcher) recordOfflineEvent(node detectedNodeInfo, startedAt time.Time) {
+	event := model.NodeOfflineEvent{
+		DataSourceID: node.DataSourceID,
+		Cluster:      node.Cluster,
+		NodeIP:       node.NodeIP,
+		Instance:     node.Instance,
+		Job:          node.Job,
+		EventType:    "offline",
+		Reason:       node.Reason,
+		ReasonDetail: node.ReasonDetail,
+		StartedAt:    startedAt,
+	}
+
+	_ = w.db.Create(&event).Error
+
+	// 实时 WebSocket 广播
+	BroadcastAlertWS(gin.H{
+		"type":         "node_status",
+		"eventId":      event.ID,
+		"cluster":      node.Cluster,
+		"nodeIP":       node.NodeIP,
+		"instance":     node.Instance,
+		"status":       0,
+		"eventType":    "offline",
+		"reason":       node.Reason,
+		"reasonDetail": node.ReasonDetail,
+		"startedAt":    startedAt.Format("2006-01-02 15:04:05"),
+		"message":      fmt.Sprintf("集群 [%s] 节点 [%s] 发生离线！原因：%s", node.Cluster, node.NodeIP, node.Reason),
+	})
+}
+
+// recordRecoveryEvent 记录恢复事件落库并发送 WS 广播
+func (w *NodeWatcher) recordRecoveryEvent(node detectedNodeInfo, endedAt time.Time) {
+	// 查找该节点未结束的离线记录并回填
+	var lastOffline model.NodeOfflineEvent
+	var durationSec int64 = 0
+	if err := w.db.Where("cluster = ? AND node_ip = ? AND event_type = 'offline' AND ended_at IS NULL", node.Cluster, node.NodeIP).Order("started_at desc").First(&lastOffline).Error; err == nil {
+		durationSec = int64(endedAt.Sub(lastOffline.StartedAt).Seconds())
+		if durationSec < 0 {
+			durationSec = 0
+		}
+		_ = w.db.Model(&lastOffline).Updates(map[string]interface{}{
+			"ended_at":         endedAt,
+			"duration_seconds": durationSec,
+		}).Error
+	}
+
+	recoveryEvent := model.NodeOfflineEvent{
+		DataSourceID:    node.DataSourceID,
+		Cluster:         node.Cluster,
+		NodeIP:          node.NodeIP,
+		Instance:        node.Instance,
+		Job:             node.Job,
+		EventType:       "recovered",
+		Reason:          "NodeReady",
+		ReasonDetail:    "节点已恢复正常就绪状态",
+		StartedAt:       endedAt,
+		DurationSeconds: durationSec,
+	}
+	_ = w.db.Create(&recoveryEvent).Error
+
+	durationText := formatDurationSeconds(durationSec)
+
+	// 实时 WebSocket 广播
+	BroadcastAlertWS(gin.H{
+		"type":            "node_status",
+		"eventId":         recoveryEvent.ID,
+		"cluster":         node.Cluster,
+		"nodeIP":          node.NodeIP,
+		"instance":        node.Instance,
+		"status":          1,
+		"eventType":       "recovered",
+		"reason":          "NodeReady(已恢复就绪)",
+		"startedAt":       endedAt.Format("2006-01-02 15:04:05"),
+		"durationSeconds": durationSec,
+		"durationText":    durationText,
+		"message":         fmt.Sprintf("集群 [%s] 节点 [%s] 已恢复正常运行（离线持续：%s）", node.Cluster, node.NodeIP, durationText),
+	})
+}
+
+func formatDurationSeconds(sec int64) string {
+	if sec <= 0 {
+		return "小于 30 秒"
+	}
+	if sec < 60 {
+		return fmt.Sprintf("%d 秒", sec)
+	}
+	if sec < 3600 {
+		return fmt.Sprintf("%d 分 %d 秒", sec/60, sec%60)
+	}
+	hours := sec / 3600
+	mins := (sec % 3600) / 60
+	return fmt.Sprintf("%d 小时 %d 分", hours, mins)
+}

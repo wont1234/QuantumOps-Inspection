@@ -10037,3 +10037,158 @@ func (h *DataSourceHandler) DiscoverKubePrometheus(c *gin.Context) {
 	})
 }
 
+// ========== 节点离线事件历史查询与 CSV 导出 ==========
+
+type ListNodeOfflineEventsQuery struct {
+	Cluster   string `form:"cluster"`
+	NodeIP    string `form:"nodeIP"`
+	EventType string `form:"eventType"`
+	StartDate string `form:"startDate"`
+	EndDate   string `form:"endDate"`
+	Page      int    `form:"page"`
+	PageSize  int    `form:"pageSize"`
+}
+
+// ListNodeOfflineEvents 获取节点离线与恢复事件历史流水
+func (h *DataSourceHandler) ListNodeOfflineEvents(c *gin.Context) {
+	var q ListNodeOfflineEventsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误", "error": err.Error()})
+		return
+	}
+
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	dbQuery := h.db.Model(&model.NodeOfflineEvent{})
+
+	if q.Cluster != "" {
+		dbQuery = dbQuery.Where("cluster LIKE ?", "%"+q.Cluster+"%")
+	}
+	if q.NodeIP != "" {
+		dbQuery = dbQuery.Where("node_ip LIKE ?", "%"+q.NodeIP+"%")
+	}
+	if q.EventType != "" {
+		dbQuery = dbQuery.Where("event_type = ?", q.EventType)
+	}
+	if q.StartDate != "" {
+		dbQuery = dbQuery.Where("started_at >= ?", q.StartDate)
+	}
+	if q.EndDate != "" {
+		dbQuery = dbQuery.Where("started_at <= ?", q.EndDate)
+	}
+
+	var total int64
+	if err := dbQuery.Count(&total).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询总数失败", "error": err.Error()})
+		return
+	}
+
+	var list []model.NodeOfflineEvent
+	offset := (page - 1) * pageSize
+	if err := dbQuery.Order("started_at DESC, id DESC").Offset(offset).Limit(pageSize).Find(&list).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "查询列表失败", "error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":     200,
+		"message":  "success",
+		"data":     list,
+		"total":    total,
+		"page":     page,
+		"pageSize": pageSize,
+	})
+}
+
+// ExportNodeOfflineEventsCSV 导出节点离线记录为 CSV
+func (h *DataSourceHandler) ExportNodeOfflineEventsCSV(c *gin.Context) {
+	var q ListNodeOfflineEventsQuery
+	_ = c.ShouldBindQuery(&q)
+
+	dbQuery := h.db.Model(&model.NodeOfflineEvent{})
+
+	if q.Cluster != "" {
+		dbQuery = dbQuery.Where("cluster LIKE ?", "%"+q.Cluster+"%")
+	}
+	if q.NodeIP != "" {
+		dbQuery = dbQuery.Where("node_ip LIKE ?", "%"+q.NodeIP+"%")
+	}
+	if q.EventType != "" {
+		dbQuery = dbQuery.Where("event_type = ?", q.EventType)
+	}
+	if q.StartDate != "" {
+		dbQuery = dbQuery.Where("started_at >= ?", q.StartDate)
+	}
+	if q.EndDate != "" {
+		dbQuery = dbQuery.Where("started_at <= ?", q.EndDate)
+	}
+
+	var list []model.NodeOfflineEvent
+	if err := dbQuery.Order("started_at DESC, id DESC").Limit(5000).Find(&list).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "导出查询失败", "error": err.Error()})
+		return
+	}
+
+	var buf bytes.Buffer
+	// 写入 UTF-8 BOM 避免 Excel 打开乱码
+	buf.WriteString("\xEF\xBB\xBF")
+
+	// 写入 CSV 表头
+	buf.WriteString("事件ID,所属集群,节点IP,实例目标,事件类型,离线原因,发生时间,恢复时间,持续时长,详细说明\n")
+
+	for _, item := range list {
+		eventTypeStr := "离线"
+		if item.EventType == "recovered" {
+			eventTypeStr = "已恢复"
+		}
+
+		startedAtStr := item.StartedAt.Format("2006-01-02 15:04:05")
+		endedAtStr := "-"
+		if item.EndedAt != nil {
+			endedAtStr = item.EndedAt.Format("2006-01-02 15:04:05")
+		}
+
+		durationStr := formatDurationSeconds(item.DurationSeconds)
+		if item.EventType == "offline" && item.EndedAt == nil {
+			durationStr = "持续离线中"
+		}
+
+		// CSV 字段安全转义
+		escapeCSV := func(s string) string {
+			s = strings.ReplaceAll(s, "\"", "\"\"")
+			s = strings.ReplaceAll(s, "\n", " ")
+			s = strings.ReplaceAll(s, "\r", " ")
+			return fmt.Sprintf("\"%s\"", s)
+		}
+
+		line := fmt.Sprintf("%d,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+			item.ID,
+			escapeCSV(item.Cluster),
+			escapeCSV(item.NodeIP),
+			escapeCSV(item.Instance),
+			escapeCSV(eventTypeStr),
+			escapeCSV(item.Reason),
+			escapeCSV(startedAtStr),
+			escapeCSV(endedAtStr),
+			escapeCSV(durationStr),
+			escapeCSV(item.ReasonDetail),
+		)
+		buf.WriteString(line)
+	}
+
+	filename := fmt.Sprintf("node_offline_events_%s.csv", time.Now().Format("20060102_150405"))
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
+}
+

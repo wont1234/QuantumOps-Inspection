@@ -32,9 +32,19 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	dataSourceHandler := NewDataSourceHandler(db)
 	inspectionHandler := NewInspectionHandler(db)
 
+	// 启动后台节点状态监控器（每30秒比对状态、记录离线与恢复事件并触发 WebSocket 实时推送）
+	StartNodeWatcher(db, dataSourceHandler)
+
 	// 监控插件路由组 - 使用 /monitor 前缀
 	monitorGroup := router.Group("/monitor")
 	{
+		// 节点状态与离线事件记录路由组
+		nodeEvents := monitorGroup.Group("/node-events")
+		{
+			nodeEvents.GET("", dataSourceHandler.ListNodeOfflineEvents)
+			nodeEvents.GET("/export", dataSourceHandler.ExportNodeOfflineEventsCSV)
+		}
+
 		// 巡检调度路由组
 		inspections := monitorGroup.Group("/inspections")
 		{
@@ -270,5 +280,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.NoticeObject{},
 		&model.DutyTable{},
 		&model.DutySchedule{},
+		&model.NodeOfflineEvent{},
 	)
 }

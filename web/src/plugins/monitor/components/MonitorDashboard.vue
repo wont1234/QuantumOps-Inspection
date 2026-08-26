@@ -40,6 +40,10 @@
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
           <el-tag type="info" size="small">已接入 {{ clusterGroupList.length }} 个集群</el-tag>
+          <el-button size="small" type="danger" plain @click="openHistoryDrawer">
+            <el-icon><Clock /></el-icon>
+            离线历史与报表
+          </el-button>
           <el-button size="small" @click="fetchNodeStatuses" :loading="nodeLoading">
             <el-icon><Refresh /></el-icon>
             刷新节点状态
@@ -266,6 +270,146 @@
         </div>
       </article>
     </section>
+
+    <!-- 节点离线历史追溯与导出抽屉 -->
+    <el-drawer
+      v-model="historyDrawerVisible"
+      title="集群节点离线与恢复历史流水追溯"
+      size="920px"
+      :destroy-on-close="false"
+    >
+      <div style="display: flex; flex-direction: column; height: 100%;">
+        <!-- 筛选条件栏 -->
+        <div style="background: #f8fafc; padding: 14px 16px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px;">
+          <el-form :inline="true" :model="historyQuery" size="small" style="margin-bottom: -10px;">
+            <el-form-item label="所属集群">
+              <el-select v-model="historyQuery.cluster" clearable placeholder="全部集群" style="width: 140px;" @change="fetchHistoryList(1)">
+                <el-option v-for="g in clusterGroupList" :key="g.cluster" :label="g.cluster" :value="g.cluster" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="节点 IP">
+              <el-input v-model="historyQuery.nodeIP" clearable placeholder="模糊搜索 IP" style="width: 130px;" @keyup.enter="fetchHistoryList(1)" />
+            </el-form-item>
+            <el-form-item label="事件类型">
+              <el-select v-model="historyQuery.eventType" clearable placeholder="全部事件" style="width: 100px;" @change="fetchHistoryList(1)">
+                <el-option label="全部" value="" />
+                <el-option label="离线" value="offline" />
+                <el-option label="已恢复" value="recovered" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="时间范围">
+              <el-date-picker
+                v-model="historyDateRange"
+                type="datetimerange"
+                range-separator="至"
+                start-placeholder="开始时间"
+                end-placeholder="结束时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 280px;"
+                @change="handleHistoryDateChange"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="fetchHistoryList(1)" :loading="historyLoading">
+                <el-icon><Search /></el-icon>
+                查询
+              </el-button>
+              <el-button @click="resetHistoryQuery">
+                <el-icon><Refresh /></el-icon>
+                重置
+              </el-button>
+              <el-button type="success" plain @click="handleExportCSV" :loading="exportLoading">
+                <el-icon><Download /></el-icon>
+                导出 CSV 报表
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <!-- 历史事件列表 -->
+        <div style="flex: 1; min-height: 0;">
+          <el-table
+            :data="historyList"
+            v-loading="historyLoading"
+            border
+            stripe
+            size="small"
+            style="width: 100%; height: 100%;"
+            height="100%"
+          >
+            <el-table-column prop="id" label="ID" width="70" align="center" />
+            <el-table-column prop="startedAt" label="发生时间" width="160">
+              <template #default="{ row }">
+                <span style="font-family: monospace; font-size: 12px;">{{ formatDateTime(row.startedAt) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="cluster" label="所属集群" min-width="120" show-overflow-tooltip>
+              <template #default="{ row }">
+                <el-tag size="small" type="info" effect="plain">{{ row.cluster }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="nodeIP" label="节点 IP" width="130">
+              <template #default="{ row }">
+                <strong style="color: #1f2937;">{{ row.nodeIP }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column prop="eventType" label="事件类型" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.eventType === 'offline'" type="danger" effect="dark" size="small">
+                  🔴 离线
+                </el-tag>
+                <el-tag v-else type="success" effect="dark" size="small">
+                  🟢 已恢复
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="reason" label="离线原因 / 状态" min-width="150" show-overflow-tooltip>
+              <template #default="{ row }">
+                <span :style="{ color: row.eventType === 'offline' ? '#dc2626' : '#16a34a', fontWeight: '500' }">
+                  {{ row.reason || 'KubeletLost' }}
+                </span>
+                <div v-if="row.reasonDetail && row.reasonDetail !== row.reason" style="font-size: 11px; color: #9ca3af;">
+                  {{ row.reasonDetail }}
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="持续时长" width="110">
+              <template #default="{ row }">
+                <span v-if="row.eventType === 'offline' && !row.endedAt" style="color: #ef4444; font-weight: 600;">
+                  持续离线中
+                </span>
+                <span v-else style="color: #4b5563;">
+                  {{ formatDuration(row.durationSeconds) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="endedAt" label="恢复时间" width="160">
+              <template #default="{ row }">
+                <span v-if="row.endedAt" style="font-family: monospace; font-size: 12px; color: #16a34a;">
+                  {{ formatDateTime(row.endedAt) }}
+                </span>
+                <span v-else style="color: #9ca3af;">-</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <!-- 分页栏 -->
+        <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 12px; color: #6b7280;">共检索到 <b>{{ historyTotal }}</b> 条状态变更记录</span>
+          <el-pagination
+            v-model:current-page="historyQuery.page"
+            v-model:page-size="historyQuery.pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next"
+            :total="historyTotal"
+            size="small"
+            @size-change="fetchHistoryList(1)"
+            @current-change="fetchHistoryList"
+          />
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
@@ -275,12 +419,16 @@ import * as echarts from 'echarts'
 import {
   ArrowDown,
   Bell,
+  Clock,
   Connection,
   DataAnalysis,
+  Download,
   FirstAidKit,
   Refresh,
+  Search,
   Warning
 } from '@element-plus/icons-vue'
+import { ElMessage, ElNotification } from 'element-plus'
 import {
   getMonitorAlertEventTrend,
   getMonitorAlertEventStats,
@@ -290,12 +438,16 @@ import {
   getMonitorFaultCenters,
   queryMonitorDataSource,
   getClusterNodesStatus,
+  getNodeOfflineEvents,
+  exportNodeOfflineEventsUrl,
   type MonitorAlertEvent,
   type MonitorAlertEventStats,
   type MonitorAlertEventTrendPoint,
   type MonitorAlertRule,
   type MonitorDataSource,
-  type MonitorFaultCenter
+  type MonitorFaultCenter,
+  type NodeOfflineEventItem,
+  type NodeOfflineEventQueryParams
 } from '@/api/monitor-datasource'
 
 const rules = ref<MonitorAlertRule[]>([])
@@ -611,6 +763,106 @@ const setupAutoRefresh = () => {
   }
 }
 
+// ========== 节点离线历史追溯与导出状态与方法 ==========
+const historyDrawerVisible = ref(false)
+const historyLoading = ref(false)
+const exportLoading = ref(false)
+const historyList = ref<NodeOfflineEventItem[]>([])
+const historyTotal = ref(0)
+const historyDateRange = ref<[string, string] | null>(null)
+const historyQuery = ref<NodeOfflineEventQueryParams>({
+  cluster: '',
+  nodeIP: '',
+  eventType: '',
+  startDate: '',
+  endDate: '',
+  page: 1,
+  pageSize: 20
+})
+
+const openHistoryDrawer = () => {
+  historyDrawerVisible.value = true
+  fetchHistoryList(1)
+}
+
+const handleHistoryDateChange = (val: any) => {
+  if (val && val.length === 2) {
+    historyQuery.value.startDate = val[0]
+    historyQuery.value.endDate = val[1]
+  } else {
+    historyQuery.value.startDate = ''
+    historyQuery.value.endDate = ''
+  }
+  fetchHistoryList(1)
+}
+
+const resetHistoryQuery = () => {
+  historyDateRange.value = null
+  historyQuery.value = {
+    cluster: '',
+    nodeIP: '',
+    eventType: '',
+    startDate: '',
+    endDate: '',
+    page: 1,
+    pageSize: 20
+  }
+  fetchHistoryList(1)
+}
+
+const fetchHistoryList = async (page?: number) => {
+  if (page) {
+    historyQuery.value.page = page
+  }
+  historyLoading.value = true
+  try {
+    const res: any = await getNodeOfflineEvents(historyQuery.value)
+    const data = res?.data || res
+    if (data && Array.isArray(data)) {
+      historyList.value = data
+      historyTotal.value = res?.total || data.length
+    } else if (data && Array.isArray(data.list)) {
+      historyList.value = data.list
+      historyTotal.value = data.total || 0
+    } else {
+      historyList.value = []
+      historyTotal.value = 0
+    }
+  } catch (e: any) {
+    console.error('Fetch offline events history error:', e)
+    ElMessage.error(e?.message || '获取离线历史记录失败')
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+const handleExportCSV = () => {
+  exportLoading.value = true
+  try {
+    const url = exportNodeOfflineEventsUrl(historyQuery.value)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `node_offline_events_${new Date().getTime()}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    ElMessage.success('已触发离线记录报表导出下载')
+  } catch (e: any) {
+    ElMessage.error('导出失败：' + (e?.message || '未知错误'))
+  } finally {
+    exportLoading.value = false
+  }
+}
+
+const formatDuration = (sec?: number) => {
+  if (!sec || sec <= 0) return '< 30秒'
+  if (sec < 60) return `${sec} 秒`
+  if (sec < 3600) return `${Math.floor(sec / 60)} 分 ${sec % 60} 秒`
+  const hours = Math.floor(sec / 3600)
+  const mins = Math.floor((sec % 3600) / 60)
+  return `${hours} 小时 ${mins} 分`
+}
+
 const initWebSocket = () => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${protocol}//${window.location.host}/api/v1/plugins/monitor/ws`
@@ -629,16 +881,45 @@ const initWebSocket = () => {
     wsClient.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data)
-        if (msg) {
-          ElNotification({
-            title: '【告警实时推送】',
-            message: msg.ruleName || msg.summary || '收到最新监控告警状态变更',
-            type: msg.severity === 'P0' || msg.severity === 'critical' ? 'error' : 'warning',
-            duration: 6000
-          })
-          loadAll()
+        if (!msg) return
+
+        // 1. 处理节点离线与恢复专属实时推送
+        if (msg.type === 'node_status') {
+          if (msg.status === 0) {
+            // 节点离线：红色报警，duration: 0 保持常驻，直到用户手动关闭
+            ElNotification({
+              title: `【节点离线报警】${msg.cluster || '集群'}`,
+              message: `节点 IP: ${msg.nodeIP}\n发生离线！原因: ${msg.reason || 'Kubelet失联'}\n时间: ${msg.startedAt || '刚刚'}`,
+              type: 'error',
+              duration: 0,
+              position: 'top-right'
+            })
+          } else if (msg.status === 1) {
+            // 节点恢复：绿色通知，8秒自动关闭
+            ElNotification({
+              title: `【节点恢复通知】${msg.cluster || '集群'}`,
+              message: `节点 IP: ${msg.nodeIP}\n已恢复正常运行！\n离线持续: ${msg.durationText || msg.duration || '已恢复'}`,
+              type: 'success',
+              duration: 8000,
+              position: 'top-right'
+            })
+          }
           fetchNodeStatuses()
+          if (historyDrawerVisible.value) {
+            fetchHistoryList()
+          }
+          return
         }
+
+        // 2. 常规告警事件实时推送
+        ElNotification({
+          title: '【告警实时推送】',
+          message: msg.ruleName || msg.summary || '收到最新监控告警状态变更',
+          type: msg.severity === 'P0' || msg.severity === 'critical' ? 'error' : 'warning',
+          duration: 6000
+        })
+        loadAll()
+        fetchNodeStatuses()
       } catch (e) {
         console.error('WS parse error', e)
       }

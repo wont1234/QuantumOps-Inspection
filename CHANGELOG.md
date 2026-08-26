@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## 🌟 [v1.3.0] - 2026-08-26
+
+### ✨ 新增功能 (Features)
+- **🔔 监控大盘集群节点离线自动探测与主动推送机制 (Node Watcher & WebSocket Push)**:
+  - **后台多集群高可用节点探测器 (`NodeWatcher`)**: 后台每 30 秒自动并发轮询全量启用的 Prometheus/VictoriaMetrics 数据源，对比内存快照智能识别节点在线/离线状态翻转（`1->0` 离线，`0->1` 恢复）；
+  - **全自动离线根因智能解析 (Reason Analysis)**: 优先读取 `kube-state-metrics` 的 `kube_node_status_condition` 指标，精准定位 `DiskPressure(磁盘不足)`、`MemoryPressure(内存压力)`、`PIDPressure(进程超限)`、`NetworkUnavailable(网络不可达)` 或 `KubeletLost(心跳失联)` 等根因；
+  - **实时 WebSocket 弹窗触达（内网脱网强提醒）**: 
+    - 节点离线时，前端弹出红色全局桌面通知（`duration: 0` 常驻不自动消失，需运维手动确认关闭），完整呈现集群、节点 IP、发生时间与离线原因；
+    - 节点恢复时，弹出绿色通知并展示离线持续时长（如持续 3 分 42 秒）；
+  - **节点离线与恢复事件永久落库 (`monitor_node_offline_events`)**: 记录秒级发生时间、恢复时间、持续秒数与原因上下文，彻底解决节点频繁离线后无法追溯历史的问题；
+  - **可视化「离线历史与报表」抽屉面板**:
+    - 在监控大盘节点看板右上角提供专属入口；
+    - 支持按所属集群、节点 IP 模糊搜索、事件类型（离线/恢复）以及自定义日期时间范围检索流水；
+    - 提供按需「导出 CSV 报表」功能，在故障排查与例会复盘时一键下载离线事件报表（带 UTF-8 BOM，Excel 零乱码）。
+
+---
+
 ## 🌟 [v1.2.1] - 2026-08-25
 
 ### ⚡ 优化与修复 (Improvements & Fixes)

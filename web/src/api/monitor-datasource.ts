@@ -691,3 +691,48 @@ export const importPrometheusRuleYaml = (data: {
 }) => {
   return request.post('/api/v1/plugins/monitor/rules/import-prometheus-yaml', data)
 }
+
+// ========== 节点离线与恢复事件历史 API ==========
+
+export interface NodeOfflineEventItem {
+  id: number
+  dataSourceId?: number
+  cluster: string
+  nodeIP: string
+  instance: string
+  job: string
+  eventType: 'offline' | 'recovered'
+  reason: string
+  reasonDetail?: string
+  startedAt: string
+  endedAt?: string | null
+  durationSeconds?: number
+  createdAt?: string
+}
+
+export interface NodeOfflineEventQueryParams {
+  cluster?: string
+  nodeIP?: string
+  eventType?: string
+  startDate?: string
+  endDate?: string
+  page?: number
+  pageSize?: number
+}
+
+export const getNodeOfflineEvents = (params?: NodeOfflineEventQueryParams) => {
+  return request.get('/api/v1/plugins/monitor/node-events', { params })
+}
+
+export const exportNodeOfflineEventsUrl = (params?: NodeOfflineEventQueryParams) => {
+  const search = new URLSearchParams()
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        search.append(k, String(v))
+      }
+    })
+  }
+  const queryStr = search.toString()
+  return `/api/v1/plugins/monitor/node-events/export${queryStr ? '?' + queryStr : ''}`
+}

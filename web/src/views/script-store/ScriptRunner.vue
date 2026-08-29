@@ -136,19 +136,24 @@
             <div class="card-header-flex">
               <span class="card-section-title">本次状态</span>
               <el-tag
-                v-if="lastStatus"
-                :type="lastStatus === 'success' ? 'success' : lastStatus === 'timeout' ? 'warning' : 'danger'"
+                v-if="running || lastStatus"
+                :type="running ? 'primary' : lastStatus === 'success' ? 'success' : lastStatus === 'timeout' ? 'warning' : 'danger'"
                 size="small"
               >
-                {{ lastStatus === 'success' ? '成功' : lastStatus === 'timeout' ? '超时' : '失败' }}
+                <el-icon v-if="running" class="is-loading" style="margin-right: 4px"><Loading /></el-icon>
+                {{ running ? '执行中...' : lastStatus === 'success' ? '成功' : lastStatus === 'timeout' ? '超时' : '失败' }}
               </el-tag>
             </div>
           </template>
-          <div v-if="lastDuration > 0" class="duration-box">
+          <div v-if="running" class="duration-box text-primary">
+            <el-icon class="is-loading"><Loading /></el-icon>
+            正在执行中，请稍候...
+          </div>
+          <div v-else-if="lastDuration > 0" class="duration-box">
             <el-icon><Timer /></el-icon>
             耗时：{{ lastDuration }} ms
           </div>
-          <div v-else class="duration-box text-muted">尚未执行或正在执行中</div>
+          <div v-else class="duration-box text-muted">尚未执行</div>
         </el-card>
 
         <!-- 📦 执行生成产物列表 -->

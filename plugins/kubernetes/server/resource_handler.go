@@ -978,6 +978,7 @@ func (h *ResourceHandler) ListPods(c *gin.Context) {
 	}
 
 	nodeName := c.Query("nodeName")
+	statusFilter := strings.TrimSpace(c.Query("status"))
 
 	// 获取当前用户 ID
 	currentUserID, ok := GetCurrentUserID(c)
@@ -1011,6 +1012,11 @@ func (h *ResourceHandler) ListPods(c *gin.Context) {
 
 	podInfos := make([]PodInfo, 0, len(pods.Items))
 	for _, pod := range pods.Items {
+		detailedStatus := calculatePodDetailedStatus(&pod)
+		if statusFilter != "" && !matchesPodStatus(&pod, detailedStatus, statusFilter) {
+			continue
+		}
+
 		podInfo := PodInfo{
 			Name:      pod.Name,
 			Namespace: pod.Namespace,
@@ -1031,8 +1037,8 @@ func (h *ResourceHandler) ListPods(c *gin.Context) {
 		}
 		podInfo.Ready = strconv.Itoa(readyContainers) + "/" + strconv.Itoa(totalContainers)
 
-		// 获取Pod状态
-		podInfo.Status = string(pod.Status.Phase)
+		// 获取Pod状态（展示真实容器级详细状态，如 CrashLoopBackOff、ImagePullBackOff、Running 等）
+		podInfo.Status = detailedStatus
 		podInfo.Phase = string(pod.Status.Phase)
 
 		// 添加容器信息
@@ -4208,8 +4214,9 @@ func (h *ResourceHandler) GetWorkloads(c *gin.Context) {
 		return
 	}
 
-	workloadType := c.Query("type")   // Deployment, StatefulSet, DaemonSet, Job, CronJob
+	workloadType := c.Query("type")   // Deployment, StatefulSet, DaemonSet, Job, CronJob, Pod
 	namespace := c.Query("namespace") // 命名空间过滤
+	statusFilter := strings.TrimSpace(c.Query("status")) // 状态过滤 (如 Running, Pending, CrashLoopBackOff 等)
 
 	// 获取当前用户 ID
 	currentUserID, ok := GetCurrentUserID(c)
@@ -4230,8 +4237,8 @@ func (h *ResourceHandler) GetWorkloads(c *gin.Context) {
 		return
 	}
 
-	fmt.Printf("📊 [GetWorkloads] 用户 %d 查询集群 %d 的工作负载列表, 类型: %s, 命名空间: %s\n",
-		currentUserID, clusterID, workloadType, namespace)
+	fmt.Printf("📊 [GetWorkloads] 用户 %d 查询集群 %d 的工作负载列表, 类型: %s, 命名空间: %s, 状态: %s\n",
+		currentUserID, clusterID, workloadType, namespace, statusFilter)
 
 	var workloads []WorkloadInfo
 	ctx := c.Request.Context()
@@ -4276,6 +4283,11 @@ func (h *ResourceHandler) GetWorkloads(c *gin.Context) {
 		if err == nil {
 			for _, job := range jobList.Items {
 				workload := h.convertJobToWorkload(&job)
+				if statusFilter != "" && workload.Status != nil {
+					if !strings.EqualFold(*workload.Status, statusFilter) {
+						continue
+					}
+				}
 				workloads = append(workloads, workload)
 			}
 		}
@@ -4297,6 +4309,10 @@ func (h *ResourceHandler) GetWorkloads(c *gin.Context) {
 		podList, err := clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
 		if err == nil {
 			for _, pod := range podList.Items {
+				detailedStatus := calculatePodDetailedStatus(&pod)
+				if statusFilter != "" && !matchesPodStatus(&pod, detailedStatus, statusFilter) {
+					continue
+				}
 				workload := h.convertPodToWorkload(&pod)
 				workloads = append(workloads, workload)
 			}
@@ -4513,6 +4529,105 @@ func (h *ResourceHandler) convertCronJobToWorkload(cronJob *batchv1.CronJob) Wor
 	}
 }
 
+// calculatePodDetailedStatus 计算 Pod 的详细运行状态（包含容器等待与终止原因，如 CrashLoopBackOff/ImagePullBackOff 等）
+func calculatePodDetailedStatus(pod *v1.Pod) string {
+	if pod == nil {
+		return "Unknown"
+	}
+
+	// 1. 如果有删除时间戳，说明正在被终止
+	if pod.DeletionTimestamp != nil {
+		return "Terminating"
+	}
+
+	// 2. 检查 InitContainers 的异常
+	for _, cs := range pod.Status.InitContainerStatuses {
+		if cs.State.Waiting != nil && cs.State.Waiting.Reason != "" {
+			return cs.State.Waiting.Reason
+		}
+		if cs.State.Terminated != nil && cs.State.Terminated.ExitCode != 0 {
+			if cs.State.Terminated.Reason != "" {
+				return cs.State.Terminated.Reason
+			}
+			return "Init:Error"
+		}
+	}
+
+	// 3. 检查常规容器状态（优先检测等待/异常终止原因，如 CrashLoopBackOff、ImagePullBackOff、OOMKilled 等）
+	hasRunning := false
+	for _, cs := range pod.Status.ContainerStatuses {
+		if cs.State.Waiting != nil && cs.State.Waiting.Reason != "" {
+			return cs.State.Waiting.Reason
+		}
+		if cs.State.Terminated != nil && cs.State.Terminated.ExitCode != 0 {
+			if cs.State.Terminated.Reason != "" {
+				return cs.State.Terminated.Reason
+			}
+			return "Error"
+		}
+		if cs.State.Running != nil {
+			hasRunning = true
+		}
+	}
+
+	// 4. 所有容器都执行成功
+	if pod.Status.Phase == v1.PodSucceeded {
+		return "Completed"
+	}
+
+	// 5. 使用 Pod Phase
+	if pod.Status.Phase != "" {
+		return string(pod.Status.Phase)
+	}
+
+	if hasRunning {
+		return "Running"
+	}
+
+	return "Unknown"
+}
+
+// matchesPodStatus 检查 Pod 是否匹配状态过滤条件
+func matchesPodStatus(pod *v1.Pod, detailedStatus string, filter string) bool {
+	if filter == "" {
+		return true
+	}
+	filter = strings.TrimSpace(filter)
+
+	// 1. 完全不区分大小写匹配详细状态 (e.g. CrashLoopBackOff, ImagePullBackOff, Running, Pending)
+	if strings.EqualFold(detailedStatus, filter) {
+		return true
+	}
+
+	// 2. 完全不区分大小写匹配 Pod.Status.Phase
+	if strings.EqualFold(string(pod.Status.Phase), filter) {
+		return true
+	}
+
+	// 3. 如果筛选 Completed，也匹配 Succeeded；反之亦然
+	if strings.EqualFold(filter, "Completed") && strings.EqualFold(string(pod.Status.Phase), "Succeeded") {
+		return true
+	}
+	if strings.EqualFold(filter, "Succeeded") && strings.EqualFold(detailedStatus, "Completed") {
+		return true
+	}
+
+	// 4. 模糊或别名匹配（如筛选 Failed / Error 时，包含各类 BackOff、Error、OOMKilled 等）
+	if strings.EqualFold(filter, "Failed") || strings.EqualFold(filter, "Error") {
+		lowerStatus := strings.ToLower(detailedStatus)
+		if strings.Contains(lowerStatus, "backoff") ||
+			strings.Contains(lowerStatus, "error") ||
+			strings.Contains(lowerStatus, "err") ||
+			strings.Contains(lowerStatus, "fail") ||
+			detailedStatus == "OOMKilled" ||
+			pod.Status.Phase == v1.PodFailed {
+			return true
+		}
+	}
+
+	return false
+}
+
 // convertPodToWorkload 将 Pod 转换为 WorkloadInfo
 func (h *ResourceHandler) convertPodToWorkload(pod *v1.Pod) WorkloadInfo {
 	// 计算 Pod 就绪状态
@@ -4554,27 +4669,8 @@ func (h *ResourceHandler) convertPodToWorkload(pod *v1.Pod) WorkloadInfo {
 		memory = &limits.Memory
 	}
 
-	// Pod 状态 - 检查容器状态获取更详细的信息
-	podStatus := string(pod.Status.Phase)
-
-	// 如果Pod不是Running或Succeeded状态，检查容器状态获取详细原因
-	if pod.Status.Phase != v1.PodRunning && pod.Status.Phase != v1.PodSucceeded {
-		for _, cs := range pod.Status.ContainerStatuses {
-			// 检查等待状态
-			if cs.State.Waiting != nil {
-				// 如果有具体的错误原因，使用该原因作为状态
-				if cs.State.Waiting.Reason != "" {
-					podStatus = cs.State.Waiting.Reason
-					break
-				}
-			}
-			// 检查终止状态
-			if cs.State.Terminated != nil && cs.State.Terminated.Reason != "" {
-				podStatus = cs.State.Terminated.Reason
-				break
-			}
-		}
-	}
+	// Pod 状态 - 计算包含容器级详细异常的原因
+	podStatus := calculatePodDetailedStatus(pod)
 
 	// 重启次数
 	var restartCount int32
@@ -4971,6 +5067,7 @@ func (h *ResourceHandler) GetWorkloadPods(c *gin.Context) {
 	namespace := c.Param("namespace")
 	name := c.Param("name")
 	workloadType := c.Query("type")
+	statusFilter := strings.TrimSpace(c.Query("status"))
 
 	clusterIDStr := c.Query("clusterId")
 	clusterID, err := strconv.Atoi(clusterIDStr)
@@ -5054,6 +5151,9 @@ func (h *ResourceHandler) GetWorkloadPods(c *gin.Context) {
 	// 转换为通用格式
 	var items []interface{}
 	for _, pod := range pods.Items {
+		if statusFilter != "" && !matchesPodStatus(&pod, calculatePodDetailedStatus(&pod), statusFilter) {
+			continue
+		}
 		items = append(items, pod)
 	}
 

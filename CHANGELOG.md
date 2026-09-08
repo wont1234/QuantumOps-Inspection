@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## 🌟 [v1.3.2] - 2026-09-08
+
+### ✨ 新增功能 (Features)
+- **🔍 工作负载模块支持 Pod 运行状态精准筛选**:
+  - **后端智能状态解析引擎 (`calculatePodDetailedStatus` & `matchesPodStatus`)**:
+    - 深入分析 Pod 的 `InitContainerStatuses` 和 `ContainerStatuses`，优先捕获容器层等待与崩溃原因（如 `CrashLoopBackOff`、`ImagePullBackOff`、`ErrImagePull`、`OOMKilled`、`ContainerCreating` 等），解决传统原生 Kubernetes 仅读取 `Pod.Status.Phase` 导致处于崩溃循环中的 Pod 仍然显示为 "Running" 的问题；
+    - 增强状态过滤匹配器，支持大小写不敏感匹配、Phase 阶段匹配以及 `Failed`/`Error` 异常别名智能归类匹配；
+  - **全链路 API 状态筛选支持**:
+    - `GET /plugins/kubernetes/resources/workloads`: 统一工作负载接口新增 `status` 查询参数，对 Pod 及 Job 等资源提供精准过滤；
+    - `GET /plugins/kubernetes/resources/pods`: 单集群 Pod 列表接口新增 `status` 参数过滤；
+    - `GET /plugins/kubernetes/resources/workloads/:namespace/:name/pods`: 关联工作负载 Pod 列表接口新增 `status` 参数过滤；
+  - **前端交互与视图联动**:
+    - 在 `web/src/views/kubernetes/Workloads.vue` 筛选工具栏中，切换至 `Pod` 类型时自动激活「Pod 状态」选择器；
+    - 支持常用状态快速筛选（`Running` 运行中、`Pending` 等待调度、`Succeeded` 已完成、`Failed` 失败、`CrashLoopBackOff` 崩溃重启、`ImagePullBackOff` 镜像拉取失败、`OOMKilled` 内存溢出、`Error` 异常、`Terminating` 终止中）；
+    - 联动前端实时过滤与后端参数请求，并在切换工作负载类型时智能重置状态条件。
+
+---
+
 ## 🌟 [v1.3.1] - 2026-09-08
 
 ### ✨ 新增功能 (Features)

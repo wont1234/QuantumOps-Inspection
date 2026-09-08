@@ -110,7 +110,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 |:----------|:----------------------------------------|
 | 集群管理      | 多集群接入、集群概览、健康检查                         |
 | 节点管理      | 节点列表、资源监控、污点/标签管理、**跨集群节点 Excel 批量导出（管理员）**          |
-| 工作负载      | Deployment、StatefulSet、DaemonSet、Job 管理 |
+| 工作负载      | Deployment、StatefulSet、DaemonSet、Job、CronJob 及 Pod 统一管理，**支持容器级运行状态（CrashLoopBackOff/ImagePullBackOff/OOMKilled 等）智能识别与精准筛选** |
 | 网络管理      | Service、Ingress、NetworkPolicy 管理        |
 | 配置存储      | ConfigMap、Secret、PV/PVC 管理              |
 | 终端审计      | Web Terminal、会话录制与回放                    |
@@ -175,6 +175,10 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v1.3.2] (2026-09-08)**:
+  - 🔍 **工作负载模块支持 Pod 运行状态精准筛选**：优化底层状态解析（自动识别 `CrashLoopBackOff`、`ImagePullBackOff`、`OOMKilled` 等容器级等待与异常终止原因，解决原生状态仍显示为 Running 的问题）；后端全链路 API（`GetWorkloads`、`ListPods`、`GetWorkloadPods`）支持 `status` 过滤参数；前端工作负载列表新增 Pod 状态选择器与实时响应式过滤。
+- **[v1.3.1] (2026-09-08)**:
+  - 📊 **跨集群节点全局导出（仅限管理员）**：新增 `GET /plugins/kubernetes/resources/nodes/export/all-clusters` API，一键导出全量集群节点基本信息为 Excel (.xlsx) 文件，支持多集群超时隔离与管理员鉴权。
 - **[v1.2.1] (2026-08-25)**:
   - 🚀 **Arthas Java 应用诊断纯内网环境与离线注入全面适配**：优化公网下载探测超时（2s 快速探活），杜绝内网无公网环境下触发 Nginx 504 网关超时；支持内嵌全量离线包自动推入与免 `tar` 镜像降级注入；优化 Java 扫描与深度排查；前端增加 504 错误自适应诊断提示。
 - **[v1.2.0] (2026-08-25)**:

@@ -86,6 +86,27 @@
             :value="ns.name"
           />
         </el-select>
+
+        <!-- Pod 状态筛选 -->
+        <el-select
+          v-if="selectedType === 'Pod'"
+          v-model="selectedStatus"
+          placeholder="Pod 状态"
+          clearable
+          filterable
+          @change="handleSearch"
+          class="status-select"
+        >
+          <template #prefix>
+            <el-icon class="search-icon"><CircleCheck /></el-icon>
+          </template>
+          <el-option
+            v-for="st in podStatusOptions"
+            :key="st.value"
+            :label="st.label"
+            :value="st.value"
+          />
+        </el-select>
       </div>
 
       <div class="action-buttons">
@@ -1496,6 +1517,21 @@ const workloadTypes = ref([
 
 // 搜索条件
 const searchName = ref('')
+const selectedStatus = ref('')
+
+// Pod 状态筛选选项
+const podStatusOptions = [
+  { label: '全部状态', value: '' },
+  { label: 'Running (运行中)', value: 'Running' },
+  { label: 'Pending (等待调度)', value: 'Pending' },
+  { label: 'Succeeded (已完成)', value: 'Succeeded' },
+  { label: 'Failed (失败)', value: 'Failed' },
+  { label: 'CrashLoopBackOff (崩溃重启)', value: 'CrashLoopBackOff' },
+  { label: 'ImagePullBackOff (拉取镜像失败)', value: 'ImagePullBackOff' },
+  { label: 'OOMKilled (内存溢出)', value: 'OOMKilled' },
+  { label: 'Error (异常)', value: 'Error' },
+  { label: 'Terminating (终止中)', value: 'Terminating' }
+]
 
 // 分页状态
 const currentPage = ref(1)
@@ -1803,6 +1839,17 @@ const filteredWorkloadList = computed(() => {
     )
   }
 
+  if (selectedStatus.value && selectedType.value === 'Pod') {
+    const target = selectedStatus.value.toLowerCase()
+    result = result.filter(workload => {
+      const status = (workload.podStatus || '').toLowerCase()
+      if (target === 'failed' || target === 'error') {
+        return status.includes('backoff') || status.includes('error') || status.includes('err') || status.includes('fail') || status === 'oomkilled'
+      }
+      return status.includes(target)
+    })
+  }
+
   return result
 })
 
@@ -1992,6 +2039,9 @@ const handleClusterChange = async () => {
 const handleTypeChange = (type: string) => {
   selectedType.value = type
   currentPage.value = 1
+  if (type !== 'Pod') {
+    selectedStatus.value = ''
+  }
   loadWorkloads()
 }
 
@@ -2182,6 +2232,9 @@ const loadWorkloads = async () => {
     const params: any = { clusterId: selectedClusterId.value }
     // 不传 type 参数，获取所有类型的工作负载
     if (selectedNamespace.value) params.namespace = selectedNamespace.value
+    if (selectedType.value === 'Pod' && selectedStatus.value) {
+      params.status = selectedStatus.value
+    }
 
     const response = await axios.get(
       `/api/v1/plugins/kubernetes/resources/workloads`,
@@ -5734,6 +5787,10 @@ onMounted(() => {
 
 .namespace-select {
   width: 200px;
+}
+
+.status-select {
+  width: 180px;
 }
 
 .action-section {

@@ -357,11 +357,11 @@ export function getNamespaces(clusterId: number) {
 /**
  * 获取 Pod 列表
  */
-export function getPods(clusterId: number, namespace?: string, nodeName?: string) {
+export function getPods(clusterId: number, namespace?: string, nodeName?: string, status?: string) {
   return request<PodInfo[]>({
     url: '/api/v1/plugins/kubernetes/resources/pods',
     method: 'get',
-    params: { clusterId, namespace, nodeName }
+    params: { clusterId, namespace, nodeName, status }
   })
 }
 
@@ -401,11 +401,11 @@ export function getDeployments(clusterId: number, namespace?: string) {
 /**
  * 获取统一工作负载列表
  */
-export function getWorkloads(clusterId: number, namespace?: string, type?: string) {
+export function getWorkloads(clusterId: number, namespace?: string, type?: string, status?: string) {
   return request<WorkloadInfo[]>({
     url: '/api/v1/plugins/kubernetes/resources/workloads',
     method: 'get',
-    params: { clusterId, namespace, type }
+    params: { clusterId, namespace, type, status }
   })
 }
 

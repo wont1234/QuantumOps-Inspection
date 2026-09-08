@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## 🌟 [v1.3.1] - 2026-09-08
+
+### ✨ 新增功能 (Features)
+- **📊 跨集群节点全局导出（仅限管理员）**:
+  - 新增 API 接口 `GET /plugins/kubernetes/resources/nodes/export/all-clusters`，管理员一键导出平台内**所有已接入集群**的节点基本信息；
+  - 输出格式为 `.xlsx` Excel 文件，包含字段：**节点名称、节点角色（master/control-plane/worker）、集群名称、集群显示名/环境、内部IP（内网）、外部IP（EIP）**；
+  - Excel 样式精美：蓝色加粗表头、交替浅蓝行底色、列宽自适应、首行冻结，文件名自动附带时间戳；
+  - 采用各集群独立 15 秒超时策略，单集群不可达时自动跳过，不影响其他集群数据采集；
+  - 接口权限严格校验（`RequireAdmin`），非管理员请求返回 403。
+
+### 📖 节点 IP 来源说明
+- **内部IP（InternalIP）**：来源于 `Node.Status.Addresses` 的 `NodeInternalIP` 字段，即节点**内网 IP**；
+- **外部IP（ExternalIP）**：来源于 `NodeExternalIP` 字段，即节点绑定的**弹性公网 IP（EIP）**；均由云厂商或 kubelet 在节点注册时自动写入，非通过节点名称推断。
+
+---
+
 ## 🌟 [v1.3.0] - 2026-08-26
 
 ### ✨ 新增功能 (Features)

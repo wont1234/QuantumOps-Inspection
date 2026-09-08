@@ -40,6 +40,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
+	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
@@ -14840,4 +14841,236 @@ func (h *ResourceHandler) CreateSecretFromYAML(c *gin.Context) {
 			"needRefresh": true,
 		},
 	})
+}
+
+// ─────────────────────────────────────────────────────────────
+// 跨集群节点信息导出
+// ─────────────────────────────────────────────────────────────
+
+// ClusterNodeSummary 跨集群节点汇总行
+type ClusterNodeSummary struct {
+	NodeName     string `json:"nodeName"`
+	NodeRole     string `json:"nodeRole"`
+	ClusterName  string `json:"clusterName"`
+	ClusterAlias string `json:"clusterAlias"`
+	InternalIP   string `json:"internalIP"`
+	ExternalIP   string `json:"externalIP"`
+}
+
+// ExportAllClustersNodes 导出所有集群节点基本信息（管理员专用，输出 Excel）
+// @Summary 导出全部集群节点信息
+// @Description 遍历所有已接入集群，汇总节点名称、角色、所属集群、内网IP、EIP，以 Excel 文件形式下载
+// @Tags Kubernetes/节点管理
+// @Accept json
+// @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Security Bearer
+// @Success 200 {file} binary "Excel 文件"
+// @Failure 401 {object} map[string]interface{} "未授权"
+// @Failure 403 {object} map[string]interface{} "仅限管理员"
+// @Failure 500 {object} map[string]interface{} "服务器错误"
+// @Router /plugins/kubernetes/resources/nodes/export/all-clusters [get]
+func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
+	// ── 权限校验：仅管理员可访问 ──
+	if !RequireAdmin(c, h.db) {
+		return
+	}
+
+	// ── 获取所有集群列表 ──
+	var clusters []models.Cluster
+	if err := h.db.Find(&clusters).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "获取集群列表失败: " + err.Error(),
+		})
+		return
+	}
+
+	var rows []ClusterNodeSummary
+
+	for _, cluster := range clusters {
+		// 跳过不可用集群，避免长时间超时
+		if cluster.Status == models.ClusterStatusDisabled {
+			continue
+		}
+
+		// 使用管理员级别的 cached clientset（不受用户权限限制）
+		clientset, err := h.clusterService.GetCachedClientset(c.Request.Context(), cluster.ID)
+		if err != nil {
+			// 单个集群连接失败时跳过，不影响其余集群
+			continue
+		}
+
+		// 设置单集群超时，防止某个集群阻塞整个请求
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
+		nodes, err := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+		cancel()
+		if err != nil {
+			continue
+		}
+
+		for _, node := range nodes.Items {
+			// 判断节点角色
+			nodeRole := "worker"
+			if _, ok := node.Labels["node-role.kubernetes.io/master"]; ok {
+				nodeRole = "master"
+			} else if _, ok := node.Labels["node-role.kubernetes.io/control-plane"]; ok {
+				nodeRole = "control-plane"
+			}
+
+			// 读取内网 IP 与 EIP
+			var internalIP, externalIP string
+			for _, addr := range node.Status.Addresses {
+				if addr.Type == v1.NodeInternalIP {
+					internalIP = addr.Address
+				} else if addr.Type == v1.NodeExternalIP {
+					externalIP = addr.Address
+				}
+			}
+
+			// 集群显示名：优先使用 Alias，为空则用 Name
+			clusterAlias := cluster.Alias
+			if clusterAlias == "" {
+				clusterAlias = cluster.Name
+			}
+
+			rows = append(rows, ClusterNodeSummary{
+				NodeName:     node.Name,
+				NodeRole:     nodeRole,
+				ClusterName:  cluster.Name,
+				ClusterAlias: clusterAlias,
+				InternalIP:   internalIP,
+				ExternalIP:   externalIP,
+			})
+		}
+	}
+
+	// ── 生成 Excel ──
+	f := excelize.NewFile()
+	defer f.Close()
+
+	sheet := "节点信息"
+	f.SetSheetName("Sheet1", sheet)
+
+	// 表头样式（蓝色背景 + 白色加粗字体）
+	headerStyle, _ := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{
+			Bold:  true,
+			Color: "FFFFFF",
+			Size:  11,
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"2B6CB0"},
+			Pattern: 1,
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+			WrapText:   true,
+		},
+		Border: []excelize.Border{
+			{Type: "left", Color: "CCCCCC", Style: 1},
+			{Type: "right", Color: "CCCCCC", Style: 1},
+			{Type: "top", Color: "CCCCCC", Style: 1},
+			{Type: "bottom", Color: "CCCCCC", Style: 1},
+		},
+	})
+
+	// 数据行样式（白色底）
+	dataStyle, _ := f.NewStyle(&excelize.Style{
+		Alignment: &excelize.Alignment{
+			Vertical: "center",
+		},
+		Border: []excelize.Border{
+			{Type: "left", Color: "CCCCCC", Style: 1},
+			{Type: "right", Color: "CCCCCC", Style: 1},
+			{Type: "top", Color: "CCCCCC", Style: 1},
+			{Type: "bottom", Color: "CCCCCC", Style: 1},
+		},
+	})
+
+	// 数据行样式（交替浅蓝底）
+	dataStyleAlt, _ := f.NewStyle(&excelize.Style{
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"EBF4FF"},
+			Pattern: 1,
+		},
+		Alignment: &excelize.Alignment{
+			Vertical: "center",
+		},
+		Border: []excelize.Border{
+			{Type: "left", Color: "CCCCCC", Style: 1},
+			{Type: "right", Color: "CCCCCC", Style: 1},
+			{Type: "top", Color: "CCCCCC", Style: 1},
+			{Type: "bottom", Color: "CCCCCC", Style: 1},
+		},
+	})
+
+	// 写入表头
+	headers := []string{"节点名称", "节点角色", "集群名称", "集群显示名/环境", "内部IP（内网）", "外部IP（EIP）"}
+	cols := []string{"A", "B", "C", "D", "E", "F"}
+	for i, hdr := range headers {
+		cell := cols[i] + "1"
+		f.SetCellValue(sheet, cell, hdr)
+		f.SetCellStyle(sheet, cell, cell, headerStyle)
+	}
+
+	// 写入数据行
+	for i, row := range rows {
+		rowNum := i + 2
+		rowStr := strconv.Itoa(rowNum)
+		values := []string{
+			row.NodeName,
+			row.NodeRole,
+			row.ClusterName,
+			row.ClusterAlias,
+			row.InternalIP,
+			row.ExternalIP,
+		}
+		style := dataStyle
+		if rowNum%2 == 0 {
+			style = dataStyleAlt
+		}
+		for j, val := range values {
+			cell := cols[j] + rowStr
+			f.SetCellValue(sheet, cell, val)
+			f.SetCellStyle(sheet, cell, cell, style)
+		}
+	}
+
+	// 设置列宽
+	colWidths := map[string]float64{
+		"A": 32, "B": 14, "C": 28, "D": 22, "E": 18, "F": 18,
+	}
+	for col, width := range colWidths {
+		f.SetColWidth(sheet, col, col, width)
+	}
+	// 表头行高
+	f.SetRowHeight(sheet, 1, 22)
+
+	// 冻结首行
+	f.SetPanes(sheet, &excelize.Panes{
+		Freeze:      true,
+		XSplit:      0,
+		YSplit:      1,
+		TopLeftCell: "A2",
+		ActivePane:  "bottomLeft",
+	})
+
+	// 输出到内存 buffer 并响应
+	var buf bytes.Buffer
+	if err := f.Write(&buf); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "生成 Excel 文件失败: " + err.Error(),
+		})
+		return
+	}
+
+	fileName := fmt.Sprintf("cluster_nodes_%s.xlsx", time.Now().Format("20060102_150405"))
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
+	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	c.Header("Content-Length", strconv.Itoa(buf.Len()))
+	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
 }

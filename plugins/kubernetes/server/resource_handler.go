@@ -15136,9 +15136,9 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 			clusterNameIdx = idx
 		case strings.Contains(trimmed, "集群显示") || strings.Contains(trimmed, "环境") || strings.EqualFold(trimmed, "env"):
 			clusterAliasIdx = idx
-		case strings.Contains(trimmed, "内部") || strings.Contains(trimmed, "内网") || strings.EqualFold(trimmed, "ip") || strings.EqualFold(trimmed, "internalip"):
+		case strings.Contains(trimmed, "内部") || strings.Contains(trimmed, "内网") || strings.Contains(trimmed, "物理") || strings.Contains(trimmed, "私有") || strings.EqualFold(trimmed, "ip") || strings.EqualFold(trimmed, "internalip") || strings.EqualFold(trimmed, "privateip"):
 			internalIPIdx = idx
-		case strings.Contains(trimmed, "外部") || strings.Contains(trimmed, "EIP") || strings.EqualFold(trimmed, "eip") || strings.EqualFold(trimmed, "externalip"):
+		case strings.Contains(trimmed, "外部") || strings.Contains(trimmed, "EIP") || strings.Contains(trimmed, "公网") || strings.Contains(trimmed, "浮动") || strings.EqualFold(trimmed, "eip") || strings.EqualFold(trimmed, "externalip") || strings.EqualFold(trimmed, "publicip"):
 			externalIPIdx = idx
 		}
 	}

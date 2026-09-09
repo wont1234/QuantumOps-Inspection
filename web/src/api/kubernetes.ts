@@ -332,6 +332,31 @@ export function getNodes(clusterId: number) {
 }
 
 /**
+ * 导入集群节点信息（Excel 批量导入双 IP 对应关系）
+ */
+export function importClusterNodes(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request<{ total: number; success: number; message: string }>({
+    url: '/api/v1/plugins/kubernetes/resources/nodes/import',
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/**
+ * 导出全量集群节点信息 (Excel)
+ */
+export function exportAllClustersNodes() {
+  return request({
+    url: '/api/v1/plugins/kubernetes/resources/nodes/export/all-clusters',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+/**
  * 获取节点监控指标
  */
 export function getNodeMetrics(clusterId: number, nodeName: string) {

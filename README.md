@@ -109,7 +109,8 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 | 功能        | 描述                                      |
 |:----------|:----------------------------------------|
 | 集群管理      | 多集群接入、集群概览、健康检查                         |
-| 节点管理      | 节点列表、资源监控、污点/标签管理、**跨集群节点 Excel 批量导出（管理员）**          |
+| 节点管理      | 节点列表、资源监控、污点/标签管理、**跨集群节点 Excel 导出**、**免注解双 IP 智能对齐（物理内网+弹性EIP）**、**集群节点信息 Excel 批量导入** |
+| 云主机纳管    | 支持阿里云、腾讯云、京东云及 **UCloud / 专有云密钥接入**，支持私有网关配置、多地域资产与真实内网/EIP 一键全量同步 |
 | 工作负载      | Deployment、StatefulSet、DaemonSet、Job、CronJob 及 Pod 统一管理，**支持容器级运行状态（CrashLoopBackOff/ImagePullBackOff/OOMKilled 等）智能识别与精准筛选** |
 | 网络管理      | Service、Ingress、NetworkPolicy 管理        |
 | 配置存储      | ConfigMap、Secret、PV/PVC 管理              |

@@ -156,3 +156,8 @@ export const downloadHostFile = (hostId: number, path: string) => {
 export const deleteHostFile = (hostId: number, path: string) => {
   return request.delete(`/api/v1/hosts/${hostId}/files`, { data: { path } })
 }
+
+// 一键同步云账号主机
+export const syncCloudAccount = (id: number) => {
+  return request.post(`/api/v1/cloud-accounts/${id}/sync`)
+}

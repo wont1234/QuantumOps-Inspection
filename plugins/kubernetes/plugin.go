@@ -26,6 +26,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 
 	"github.com/ydcloud-dy/opshub/internal/plugin"
+	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/server"
 )
@@ -68,15 +69,16 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 	p.db = db
 
 	// 自动迁移所有插件相关的表
-	models := []interface{}{
+	migrationModels := []interface{}{
 		&Cluster{},
+		&models.ClusterNodeIPMapping{},
 		&model.K8sUserRoleBinding{},
 		&model.UserKubeConfig{},
 		&model.TerminalSession{},
 		&model.ClusterInspection{},
 	}
 
-	for _, m := range models {
+	for _, m := range migrationModels {
 		if !db.Migrator().HasTable(m) {
 			if err := db.AutoMigrate(m); err != nil {
 				return err

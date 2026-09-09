@@ -219,6 +219,9 @@
                     <div class="host-meta" :title="`${row.ip}:${row.port}`">
                       <span class="ip">{{ row.ip }}</span>
                       <span class="port">:{{ row.port }}</span>
+                      <span v-if="row.eip" class="eip-badge" :title="'弹性EIP: ' + row.eip">
+                        <el-tag size="small" type="success" effect="plain" style="margin-left: 6px; font-size: 11px; padding: 0 4px; height: 18px; line-height: 16px;">EIP: {{ row.eip }}</el-tag>
+                      </span>
                     </div>
                   </div>
                 </div>

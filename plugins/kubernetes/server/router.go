@@ -59,8 +59,9 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		clusters.GET("/clusters/kubeconfig/existing", clusterHandler.GetExistingKubeConfig)
 
 		// 资源查询
-		// 注意：/nodes/export 的具体路由必须放在 /nodes/:nodeName 之前，否则会被参数路由拦截
+		// 注意：/nodes/export 和 /nodes/import 的具体路由必须放在 /nodes/:nodeName 之前，否则会被参数路由拦截
 		clusters.GET("/resources/nodes/export/all-clusters", resourceHandler.ExportAllClustersNodes)
+		clusters.POST("/resources/nodes/import", resourceHandler.ImportClusterNodes)
 		clusters.GET("/resources/nodes", resourceHandler.ListNodes)
 		clusters.GET("/resources/nodes/:nodeName/yaml", resourceHandler.GetNodeYAML)
 		clusters.PUT("/resources/nodes/:nodeName/yaml", resourceHandler.UpdateNodeYAML)

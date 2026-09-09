@@ -37,6 +37,7 @@ type Host struct {
 	CloudAccountID             uint        `gorm:"column:cloud_account_id;comment:云账号ID" json:"cloudAccountId,omitempty"`
 	SSHUser                    string      `gorm:"type:varchar(50);not null;comment:SSH用户名" json:"sshUser"`
 	IP                         string      `gorm:"type:varchar(50);not null;comment:IP地址" json:"ip"`
+	EIP                        string      `gorm:"type:varchar(50);comment:弹性公网IP/EIP" json:"eip,omitempty"`
 	Port                       int         `gorm:"type:int;default:22;comment:SSH端口" json:"port"`
 	CredentialID               uint        `gorm:"column:credential_id;comment:凭证ID" json:"credentialId"`
 	Credential                 *Credential `gorm:"-" json:"credential,omitempty"`
@@ -80,6 +81,7 @@ type HostRequest struct {
 	CloudAccountID  uint   `json:"cloudAccountId,omitempty"`
 	SSHUser         string `json:"sshUser" binding:"required"`
 	IP              string `json:"ip" binding:"required,ip"`
+	EIP             string `json:"eip,omitempty"`
 	Port            int    `json:"port" binding:"required,min=1,max=65535"`
 	CredentialID    uint   `json:"credentialId"`
 	SSHPassword     string `json:"sshPassword,omitempty"`
@@ -101,6 +103,7 @@ type HostInfoVO struct {
 	CloudAccountID      uint          `json:"cloudAccountId,omitempty"`
 	SSHUser             string        `json:"sshUser"`
 	IP                  string        `json:"ip"`
+	EIP                 string        `json:"eip,omitempty"`
 	Port                int           `json:"port"`
 	CredentialID        uint          `json:"credentialId"`
 	Credential          *CredentialVO `json:"credential,omitempty"`
@@ -223,9 +226,10 @@ func (req *CredentialRequest) ToModel() *Credential {
 type CloudAccount struct {
 	gorm.Model
 	Name        string `gorm:"type:varchar(100);not null;comment:账号名称" json:"name"`
-	Provider    string `gorm:"type:varchar(50);not null;comment:云厂商 aliyun/tencent/aws/huawei" json:"provider"`
+	Provider    string `gorm:"type:varchar(50);not null;comment:云厂商 aliyun/tencent/aws/huawei/ucloud" json:"provider"`
 	AccessKey   string `gorm:"type:varchar(200);not null;comment:AccessKey" json:"-"`
 	SecretKey   string `gorm:"type:varchar(500);not null;comment:SecretKey" json:"-"`
+	BaseURL     string `gorm:"type:varchar(255);comment:云平台API地址(专有云/私有云专用)" json:"baseUrl"`
 	Region      string `gorm:"type:varchar(100);comment:默认区域" json:"region"`
 	Description string `gorm:"type:varchar(500);comment:备注" json:"description"`
 	Status      int    `gorm:"type:tinyint;default:1;comment:状态 1:启用 0:禁用" json:"status"`
@@ -235,9 +239,10 @@ type CloudAccount struct {
 type CloudAccountRequest struct {
 	ID          uint   `json:"id"`
 	Name        string `json:"name" binding:"required,min=2,max=100"`
-	Provider    string `json:"provider" binding:"required,oneof=aliyun tencent aws huawei jdcloud"`
+	Provider    string `json:"provider" binding:"required,oneof=aliyun tencent aws huawei jdcloud ucloud"`
 	AccessKey   string `json:"accessKey"`
 	SecretKey   string `json:"secretKey"`
+	BaseURL     string `json:"baseUrl"`
 	Region      string `json:"region"`
 	Description string `json:"description"`
 	Status      int    `json:"status"`
@@ -249,6 +254,7 @@ type CloudAccountVO struct {
 	Name         string `json:"name"`
 	Provider     string `json:"provider"`
 	ProviderText string `json:"providerText"`
+	BaseURL      string `json:"baseUrl"`
 	Region       string `json:"region"`
 	Description  string `json:"description"`
 	Status       int    `json:"status"`
@@ -262,6 +268,7 @@ func (req *CloudAccountRequest) ToModel() *CloudAccount {
 		Provider:    req.Provider,
 		AccessKey:   req.AccessKey,
 		SecretKey:   req.SecretKey,
+		BaseURL:     req.BaseURL,
 		Region:      req.Region,
 		Description: req.Description,
 		Status:      req.Status,

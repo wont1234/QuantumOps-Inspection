@@ -72,6 +72,14 @@
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           刷新
         </el-button>
+        <el-button class="black-button" @click="handleExportAllNodes" :loading="exportingAll">
+          <el-icon style="margin-right: 6px;"><Download /></el-icon>
+          全量导出 (Excel)
+        </el-button>
+        <el-button class="black-button" @click="showImportDialog = true">
+          <el-icon style="margin-right: 6px;"><Upload /></el-icon>
+          导入集群信息
+        </el-button>
       </div>
     </div>
 
@@ -289,7 +297,10 @@
             </div>
             <div class="node-name-content">
               <div class="node-name link-text" @click="goToNodeDetail(row)">{{ row.name }}</div>
-              <div class="node-ip">{{ row.internalIP }}</div>
+              <div class="node-ip" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span>{{ row.internalIP || '-' }}</span>
+                <el-tag v-if="row.externalIP && row.externalIP !== '-'" size="small" type="success" effect="plain" style="font-size: 11px; padding: 0 4px; height: 18px; line-height: 16px;">EIP: {{ row.externalIP }}</el-tag>
+              </div>
             </div>
           </div>
         </template>
@@ -456,6 +467,58 @@
         />
       </div>
     </div>
+
+    <!-- 导入集群节点信息弹窗 -->
+    <el-dialog
+      v-model="showImportDialog"
+      title="导入集群节点双 IP 对应清单 (Excel)"
+      width="580px"
+      :close-on-click-modal="false"
+      @close="handleImportDialogClose"
+    >
+      <div style="padding: 10px 0;">
+        <el-alert
+          title="免注解双 IP 智能对齐说明"
+          type="info"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 16px;"
+        >
+          <template #default>
+            <div>1. 支持上传 <code>.xlsx</code> 文件批量导入集群节点与其物理内网 IP、弹性 EIP 的对照映射。</div>
+            <div>2. 依托后台对照引擎智能映射，<strong>无需在现网 Node 上添加任何注解或标签</strong>。</div>
+            <div>3. 表格首行可包含：<code>集群/集群别名</code>、<code>节点名称</code>、<code>内网IP/物理IP</code>、<code>弹性EIP</code> 等列。</div>
+          </template>
+        </el-alert>
+
+        <el-upload
+          ref="uploadRef"
+          drag
+          action="#"
+          :auto-upload="false"
+          :limit="1"
+          :on-change="handleFileChange"
+          accept=".xlsx, .xls"
+        >
+          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+          <div class="el-upload__text">
+            将 Excel 文件拖到此处，或 <em>点击上传</em>
+          </div>
+          <template #tip>
+            <div class="el-upload__tip">仅支持 .xlsx 或 .xls 格式文件</div>
+          </template>
+        </el-upload>
+      </div>
+
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="showImportDialog = false">取消</el-button>
+          <el-button type="primary" :loading="importingCluster" :disabled="!selectedFile" @click="handleUploadClusterNodes">
+            开始导入
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
 
     <!-- 标签弹窗 -->
     <el-dialog
@@ -1102,11 +1165,75 @@ import {
   Delete,
   Warning,
   Plus,
-  Check
+  Check,
+  Upload,
+  UploadFilled,
+  Download
 } from '@element-plus/icons-vue'
-import { getClusterList, getNodeMetrics, type Cluster, type NodeMetricsInfo, getNodes, type NodeInfo } from '@/api/kubernetes'
+import {
+  getClusterList,
+  getNodeMetrics,
+  type Cluster,
+  type NodeMetricsInfo,
+  getNodes,
+  type NodeInfo,
+  importClusterNodes,
+  exportAllClustersNodes
+} from '@/api/kubernetes'
 
 const loading = ref(false)
+const exportingAll = ref(false)
+const showImportDialog = ref(false)
+const importingCluster = ref(false)
+const selectedFile = ref<File | null>(null)
+const uploadRef = ref()
+
+const handleFileChange = (uploadFile: any) => {
+  selectedFile.value = uploadFile.raw
+}
+
+const handleImportDialogClose = () => {
+  selectedFile.value = null
+  uploadRef.value?.clearFiles()
+}
+
+const handleUploadClusterNodes = async () => {
+  if (!selectedFile.value) return
+  importingCluster.value = true
+  try {
+    const res: any = await importClusterNodes(selectedFile.value)
+    ElMessage.success(res?.message || '导入成功')
+    showImportDialog.value = false
+    handleImportDialogClose()
+    await loadNodes()
+  } catch (error: any) {
+    ElMessage.error(`导入失败: ${error.response?.data?.message || error.message}`)
+  } finally {
+    importingCluster.value = false
+  }
+}
+
+const handleExportAllNodes = async () => {
+  exportingAll.value = true
+  try {
+    const res: any = await exportAllClustersNodes()
+    const blob = new Blob([res], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `all_clusters_nodes_${new Date().toISOString().slice(0, 10)}.xlsx`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+    ElMessage.success('全量集群节点导出成功')
+  } catch (error: any) {
+    ElMessage.error(`导出失败: ${error.message || '网络错误'}`)
+  } finally {
+    exportingAll.value = false
+  }
+}
+
 const router = useRouter()
 const clusterList = ref<Cluster[]>([])
 const selectedClusterId = ref<number>()

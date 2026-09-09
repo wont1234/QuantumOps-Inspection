@@ -32,6 +32,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -474,14 +475,10 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			}
 		}
 
-		// 获取IP地址（InternalIP 和 ExternalIP）
-		for _, addr := range node.Status.Addresses {
-			if addr.Type == v1.NodeInternalIP {
-				nodeInfo.InternalIP = addr.Address
-			} else if addr.Type == v1.NodeExternalIP {
-				nodeInfo.ExternalIP = addr.Address
-			}
-		}
+		// 获取IP地址（通过智能免注解引擎对齐 InternalIP 和 ExternalIP）
+		internalIP, externalIP := h.ResolveNodeIPs(&node, "", "")
+		nodeInfo.InternalIP = internalIP
+		nodeInfo.ExternalIP = externalIP
 
 		// 计算节点年龄
 		nodeInfo.Age = calculateAge(node.CreationTimestamp.Time)
@@ -739,8 +736,17 @@ func (h *ResourceHandler) GetNodeMetrics(c *gin.Context) {
 	}
 
 	addresses := gin.H{}
+	internalIP, externalIP := h.ResolveNodeIPs(node, "", "")
+	if internalIP != "" {
+		addresses["InternalIP"] = internalIP
+	}
+	if externalIP != "" {
+		addresses["ExternalIP"] = externalIP
+	}
 	for _, addr := range node.Status.Addresses {
-		addresses[string(addr.Type)] = addr.Address
+		if _, ok := addresses[string(addr.Type)]; !ok {
+			addresses[string(addr.Type)] = addr.Address
+		}
 	}
 
 	metricsAvailable := false
@@ -14957,6 +14963,268 @@ type ClusterNodeSummary struct {
 	ExternalIP   string `json:"externalIP"`
 }
 
+// ResolveNodeIPs 免注解智能对齐节点内网 IP 与 EIP
+// 严格遵守不修改任何 K8s Node Annotation 的原则，依托系统主机资产表、集群节点导入表与网段规则解析
+func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlias string) (internalIP, externalIP string) {
+	if node == nil {
+		return "", ""
+	}
+
+	// ── 优先级 1：通过云主机唯一标签（UhostID）直连主机资产表 ──
+	if uhostID, ok := node.Labels["UhostID"]; ok && uhostID != "" {
+		var host struct {
+			IP  string
+			EIP string
+		}
+		if err := h.db.Table("hosts").Select("ip, eip").Where("cloud_instance_id = ?", uhostID).Limit(1).Scan(&host).Error; err == nil {
+			if host.IP != "" || host.EIP != "" {
+				internalIP = host.IP
+				externalIP = host.EIP
+				if internalIP != "" || externalIP != "" {
+					return internalIP, externalIP
+				}
+			}
+		}
+	}
+
+	// ── 优先级 2：通过批量导入的集群节点映射表匹配 ──
+	var mapping models.ClusterNodeIPMapping
+	query := h.db.Where("node_name = ?", node.Name)
+	if clusterName != "" {
+		query = query.Where("cluster_name = ?", clusterName)
+	}
+	if err := query.Order("id desc").First(&mapping).Error; err == nil {
+		if mapping.InternalIP != "" || mapping.ExternalIP != "" {
+			return mapping.InternalIP, mapping.ExternalIP
+		}
+	}
+
+	// ── 优先级 3：从 Node 自身上报的 Addresses 提取原生值并在 hosts 资产表中双向反查 ──
+	var rawInternalIP, rawExternalIP string
+	for _, addr := range node.Status.Addresses {
+		if addr.Type == v1.NodeInternalIP {
+			rawInternalIP = addr.Address
+		} else if addr.Type == v1.NodeExternalIP {
+			rawExternalIP = addr.Address
+		}
+	}
+
+	checkIPs := make([]string, 0)
+	if rawInternalIP != "" {
+		checkIPs = append(checkIPs, rawInternalIP)
+	}
+	if rawExternalIP != "" {
+		checkIPs = append(checkIPs, rawExternalIP)
+	}
+	if len(checkIPs) > 0 {
+		var host struct {
+			IP  string
+			EIP string
+		}
+		if err := h.db.Table("hosts").Select("ip, eip").Where("ip IN (?) OR eip IN (?)", checkIPs, checkIPs).Limit(1).Scan(&host).Error; err == nil {
+			if host.IP != "" || host.EIP != "" {
+				return host.IP, host.EIP
+			}
+		}
+	}
+
+	// ── 优先级 4：智能网段纠偏（杜绝把 10.68.* EIP 错挂在内部IP列） ──
+	reIP := regexp.MustCompile(`\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b`)
+	nameMatches := reIP.FindAllString(node.Name, -1)
+	var nameIP string
+	if len(nameMatches) > 0 {
+		nameIP = nameMatches[len(nameMatches)-1]
+	}
+
+	if rawInternalIP != "" {
+		if strings.HasPrefix(rawInternalIP, "10.68.") {
+			externalIP = rawInternalIP
+		} else if strings.HasPrefix(rawInternalIP, "192.168.") {
+			internalIP = rawInternalIP
+		} else {
+			internalIP = rawInternalIP
+		}
+	}
+
+	if rawExternalIP != "" {
+		externalIP = rawExternalIP
+	}
+
+	// 结合节点名称中的 IP 进行互补
+	if nameIP != "" {
+		if strings.HasPrefix(nameIP, "10.68.") && externalIP == "" {
+			externalIP = nameIP
+		} else if strings.HasPrefix(nameIP, "192.168.") && internalIP == "" {
+			internalIP = nameIP
+		}
+	}
+
+	return internalIP, externalIP
+}
+
+// ImportClusterNodes 从 Excel 文件批量导入集群节点与双 IP 映射信息
+// @Summary 批量导入集群节点信息
+// @Description 上传 Excel 文件批量导入集群节点的基本信息（内网 IP、EIP、角色、所属集群等）
+// @Tags Kubernetes/节点管理
+// @Accept multipart/form-data
+// @Produce json
+// @Security Bearer
+// @Param file formData file true "集群节点 Excel 文件 (.xlsx)"
+// @Success 200 {object} map[string]interface{} "导入成功"
+// @Failure 400 {object} map[string]interface{} "参数错误"
+// @Failure 500 {object} map[string]interface{} "服务器错误"
+// @Router /plugins/kubernetes/resources/nodes/import [post]
+func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "请选择要上传的 Excel 文件: " + err.Error(),
+		})
+		return
+	}
+
+	src, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "打开文件失败: " + err.Error(),
+		})
+		return
+	}
+	defer src.Close()
+
+	xlsx, err := excelize.OpenReader(src)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "解析 Excel 格式失败: " + err.Error(),
+		})
+		return
+	}
+	defer xlsx.Close()
+
+	sheetList := xlsx.GetSheetList()
+	if len(sheetList) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "Excel 文件为空",
+		})
+		return
+	}
+
+	rows, err := xlsx.GetRows(sheetList[0])
+	if err != nil || len(rows) <= 1 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "Excel 工作表无有效数据",
+		})
+		return
+	}
+
+	// 识别表头列索引
+	headers := rows[0]
+	nodeNameIdx, roleIdx, clusterNameIdx, clusterAliasIdx, internalIPIdx, externalIPIdx := -1, -1, -1, -1, -1, -1
+	for idx, hName := range headers {
+		trimmed := strings.TrimSpace(hName)
+		switch {
+		case strings.Contains(trimmed, "节点名称") || strings.EqualFold(trimmed, "node") || strings.EqualFold(trimmed, "nodename"):
+			nodeNameIdx = idx
+		case strings.Contains(trimmed, "角色"):
+			roleIdx = idx
+		case strings.Contains(trimmed, "集群名称") || strings.EqualFold(trimmed, "cluster"):
+			clusterNameIdx = idx
+		case strings.Contains(trimmed, "集群显示") || strings.Contains(trimmed, "环境") || strings.EqualFold(trimmed, "env"):
+			clusterAliasIdx = idx
+		case strings.Contains(trimmed, "内部") || strings.Contains(trimmed, "内网") || strings.EqualFold(trimmed, "ip") || strings.EqualFold(trimmed, "internalip"):
+			internalIPIdx = idx
+		case strings.Contains(trimmed, "外部") || strings.Contains(trimmed, "EIP") || strings.EqualFold(trimmed, "eip") || strings.EqualFold(trimmed, "externalip"):
+			externalIPIdx = idx
+		}
+	}
+
+	// 若未精准识别，默认按前6列：0节点名, 1角色, 2集群名, 3集群别名, 4内网IP, 5EIP
+	if nodeNameIdx == -1 {
+		nodeNameIdx = 0
+	}
+	if roleIdx == -1 && len(headers) > 1 {
+		roleIdx = 1
+	}
+	if clusterNameIdx == -1 && len(headers) > 2 {
+		clusterNameIdx = 2
+	}
+	if clusterAliasIdx == -1 && len(headers) > 3 {
+		clusterAliasIdx = 3
+	}
+	if internalIPIdx == -1 && len(headers) > 4 {
+		internalIPIdx = 4
+	}
+	if externalIPIdx == -1 && len(headers) > 5 {
+		externalIPIdx = 5
+	}
+
+	successCount := 0
+	for rowNum := 1; rowNum < len(rows); rowNum++ {
+		row := rows[rowNum]
+		getVal := func(idx int) string {
+			if idx >= 0 && idx < len(row) {
+				return strings.TrimSpace(row[idx])
+			}
+			return ""
+		}
+
+		nodeName := getVal(nodeNameIdx)
+		if nodeName == "" {
+			continue
+		}
+
+		nodeRole := getVal(roleIdx)
+		clusterName := getVal(clusterNameIdx)
+		clusterAlias := getVal(clusterAliasIdx)
+		internalIP := getVal(internalIPIdx)
+		externalIP := getVal(externalIPIdx)
+
+		// 检查是否已存在记录，存在则更新，不存在则创建
+		var mapping models.ClusterNodeIPMapping
+		err := h.db.Where("node_name = ?", nodeName).First(&mapping).Error
+		if err == nil {
+			mapping.NodeRole = nodeRole
+			if clusterName != "" {
+				mapping.ClusterName = clusterName
+			}
+			if clusterAlias != "" {
+				mapping.ClusterAlias = clusterAlias
+			}
+			if internalIP != "" {
+				mapping.InternalIP = internalIP
+			}
+			if externalIP != "" {
+				mapping.ExternalIP = externalIP
+			}
+			h.db.Save(&mapping)
+		} else {
+			mapping = models.ClusterNodeIPMapping{
+				NodeName:     nodeName,
+				NodeRole:     nodeRole,
+				ClusterName:  clusterName,
+				ClusterAlias: clusterAlias,
+				InternalIP:   internalIP,
+				ExternalIP:   externalIP,
+			}
+			h.db.Create(&mapping)
+		}
+		successCount++
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    0,
+		"message": fmt.Sprintf("成功导入并对齐 %d 个节点的 IP 映射信息", successCount),
+		"data": gin.H{
+			"importedCount": successCount,
+		},
+	})
+}
+
 // ExportAllClustersNodes 导出所有集群节点基本信息（管理员专用，输出 Excel）
 // @Summary 导出全部集群节点信息
 // @Description 遍历所有已接入集群，汇总节点名称、角色、所属集群、内网IP、EIP，以 Excel 文件形式下载
@@ -15008,6 +15276,11 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			continue
 		}
 
+		clusterAlias := cluster.Alias
+		if clusterAlias == "" {
+			clusterAlias = cluster.Name
+		}
+
 		for _, node := range nodes.Items {
 			// 判断节点角色
 			nodeRole := "worker"
@@ -15017,21 +15290,8 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 				nodeRole = "control-plane"
 			}
 
-			// 读取内网 IP 与 EIP
-			var internalIP, externalIP string
-			for _, addr := range node.Status.Addresses {
-				if addr.Type == v1.NodeInternalIP {
-					internalIP = addr.Address
-				} else if addr.Type == v1.NodeExternalIP {
-					externalIP = addr.Address
-				}
-			}
-
-			// 集群显示名：优先使用 Alias，为空则用 Name
-			clusterAlias := cluster.Alias
-			if clusterAlias == "" {
-				clusterAlias = cluster.Name
-			}
+			// 通过免注解智能引擎对齐内网 IP 与 EIP
+			internalIP, externalIP := h.ResolveNodeIPs(&node, cluster.Name, clusterAlias)
 
 			rows = append(rows, ClusterNodeSummary{
 				NodeName:     node.Name,

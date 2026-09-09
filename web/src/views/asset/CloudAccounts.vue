@@ -43,6 +43,7 @@
           <el-option label="阿里云" value="aliyun" />
           <el-option label="腾讯云" value="tencent" />
           <el-option label="京东云" value="jdcloud" />
+          <el-option label="UCloud/专有云" value="ucloud" />
         </el-select>
 
         <el-select
@@ -98,8 +99,18 @@
           </template>
         </el-table-column>
         <el-table-column label="创建时间" prop="createTime" width="180" />
-        <el-table-column label="操作" width="120" align="center" fixed="right">
+        <el-table-column label="操作" width="150" align="center" fixed="right">
           <template #default="{ row }">
+            <el-button
+              link
+              type="success"
+              :disabled="row.status === 0"
+              :loading="syncingId === row.id"
+              @click="handleSyncAccount(row)"
+              title="一键同步主机"
+            >
+              <el-icon><Refresh /></el-icon>
+            </el-button>
             <el-button
               link
               :type="row.status === 1 ? 'primary' : 'info'"
@@ -148,6 +159,10 @@
 
           <el-form-item label="账号名称" prop="name">
             <el-input v-model="form.name" placeholder="如：生产环境阿里云账号" />
+          </el-form-item>
+
+          <el-form-item v-if="form.provider === 'ucloud'" label="专有云网关" prop="baseUrl">
+            <el-input v-model="form.baseUrl" placeholder="如：https://api.cacs.changan.com.cn (默认为空使用公网)" clearable />
           </el-form-item>
 
           <template v-if="!isEdit">
@@ -324,6 +339,7 @@ import {
   Cloudy,
   Search,
   RefreshLeft,
+  Refresh,
   Monitor
 } from '@element-plus/icons-vue'
 import {
@@ -333,11 +349,13 @@ import {
   deleteCloudAccount,
   importFromCloud,
   getCloudInstances,
-  getCloudRegions
+  getCloudRegions,
+  syncCloudAccount
 } from '@/api/host'
 import { getGroupTree } from '@/api/assetGroup'
 
 const loading = ref(false)
+const syncingId = ref<number | null>(null)
 const accountList = ref<any[]>([])
 
 // 搜索表单
@@ -374,7 +392,8 @@ const formRef = ref()
 const providers = [
   { value: 'aliyun', label: '阿里云', short: '阿里' },
   { value: 'tencent', label: '腾讯云', short: '腾讯' },
-  { value: 'jdcloud', label: '京东云', short: '京东' }
+  { value: 'jdcloud', label: '京东云', short: '京东' },
+  { value: 'ucloud', label: 'UCloud/专有云', short: 'UCloud' }
 ]
 
 // 当前厂商的区域列表（新增/编辑对话框用）
@@ -384,6 +403,7 @@ const form = reactive({
   id: 0,
   name: '',
   provider: 'aliyun',
+  baseUrl: '',
   accessKey: '',
   secretKey: '',
   region: '',
@@ -436,9 +456,24 @@ const getProviderType = (provider: string) => {
   const typeMap: Record<string, string> = {
     aliyun: 'warning',
     tencent: 'info',
-    jdcloud: 'danger'
+    jdcloud: 'danger',
+    ucloud: 'success'
   }
   return typeMap[provider] || ''
+}
+
+// 一键同步云账号主机
+const handleSyncAccount = async (row: any) => {
+  try {
+    syncingId.value = row.id
+    const res: any = await syncCloudAccount(row.id)
+    ElMessage.success(res?.message || '主机同步完成')
+    loadAccountList()
+  } catch (error: any) {
+    ElMessage.error(`同步失败: ${error.response?.data?.message || error.message}`)
+  } finally {
+    syncingId.value = null
+  }
 }
 
 // 掩码Access Key
@@ -475,6 +510,7 @@ const handleAdd = () => {
     id: 0,
     name: '',
     provider: 'aliyun',
+    baseUrl: '',
     accessKey: '',
     secretKey: '',
     region: '',
@@ -499,6 +535,7 @@ const handleEdit = async (row: any) => {
     id: row.id,
     name: row.name,
     provider: row.provider,
+    baseUrl: row.baseUrl || '',
     accessKey: '',
     secretKey: '',
     region: row.region || '',
@@ -687,6 +724,13 @@ const getLocalRegions = (provider: string): any[] => {
       { value: 'ap-beijing', label: '华北地区 (北京)' },
       { value: 'ap-chengdu', label: '西南地区 (成都)' },
       { value: 'ap-chongqing', label: '西南地区 (重庆)' }
+    ],
+    ucloud: [
+      { value: 'cn-cq', label: '重庆专区 (cn-cq)' },
+      { value: 'cn-bj', label: '北京专区 (cn-bj)' },
+      { value: 'cn-sh', label: '上海专区 (cn-sh)' },
+      { value: 'cn-gd', label: '广东专区 (cn-gd)' },
+      { value: 'default', label: '默认可用区 (default)' }
     ]
   }
   return localMap[provider] || []

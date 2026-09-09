@@ -1198,6 +1198,8 @@ func (uc *CloudAccountUseCase) GetRegions(ctx context.Context, accountID uint) (
 		regions, err = uc.listTencentRegions(account)
 	case "jdcloud":
 		regions, err = uc.listJDCloudRegions(account)
+	case "ucloud":
+		regions, err = uc.listUCloudRegions(account)
 	default:
 		return nil, fmt.Errorf("暂不支持该云平台")
 	}
@@ -1233,6 +1235,8 @@ func (uc *CloudAccountUseCase) GetInstances(ctx context.Context, accountID uint,
 		instances, err = uc.listAliyunInstances(account, region)
 	case "tencent":
 		instances, err = uc.listTencentInstances(account, region)
+	case "ucloud":
+		instances, err = uc.listUCloudInstances(account, region)
 	default:
 		return nil, fmt.Errorf("暂不支持该云平台")
 	}
@@ -1267,6 +1271,8 @@ func (uc *CloudAccountUseCase) toVO(account *CloudAccount) *CloudAccountVO {
 		providerText = "AWS"
 	case "huawei":
 		providerText = "华为云"
+	case "ucloud":
+		providerText = "UCloud (专有云/公有云)"
 	}
 
 	return &CloudAccountVO{
@@ -1274,6 +1280,7 @@ func (uc *CloudAccountUseCase) toVO(account *CloudAccount) *CloudAccountVO {
 		Name:         account.Name,
 		Provider:     account.Provider,
 		ProviderText: providerText,
+		BaseURL:      account.BaseURL,
 		Region:       account.Region,
 		Description:  account.Description,
 		Status:       account.Status,
@@ -1297,6 +1304,8 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 		instances, err = uc.listAliyunInstances(account, req.Region)
 	case "tencent":
 		instances, err = uc.listTencentInstances(account, req.Region)
+	case "ucloud":
+		instances, err = uc.listUCloudInstances(account, req.Region)
 	default:
 		return fmt.Errorf("暂不支持该云平台")
 	}
@@ -1315,15 +1324,27 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 			continue
 		}
 
+		// 确定内部 IP 与 EIP
+		primaryIP := instance.PrivateIP
+		if primaryIP == "" {
+			primaryIP = instance.PublicIP
+		}
+
 		// 检查是否已存在（通过云实例ID）
 		existHost, err := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, instance.InstanceID)
 		if err == nil && existHost != nil {
-			// 主机已存在，更新分组
+			// 主机已存在，更新信息
 			existHost.Type = "cloud"
 			existHost.CloudProvider = account.Provider
 			existHost.CloudAccountID = req.AccountID
 			existHost.GroupID = req.GroupID
 			existHost.Name = instance.Name
+			if instance.PrivateIP != "" {
+				existHost.IP = instance.PrivateIP
+			}
+			if instance.PublicIP != "" {
+				existHost.EIP = instance.PublicIP
+			}
 			resetAgentState(existHost)
 			if err := hostUseCase.hostRepo.Update(ctx, existHost); err != nil {
 				importErrors = append(importErrors, fmt.Sprintf("实例 %s 更新失败: %v", instance.InstanceID, err))
@@ -1333,20 +1354,14 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 			continue
 		}
 
-		// 确定使用的IP地址（优先公网IP，如果没有则使用私网IP）
-		ip := instance.PublicIP
-		if ip == "" {
-			ip = instance.PrivateIP
-		}
-
 		// 如果都没有IP，跳过该实例
-		if ip == "" {
+		if primaryIP == "" {
 			importErrors = append(importErrors, fmt.Sprintf("实例 %s (%s) 没有IP地址，跳过", instance.Name, instance.InstanceID))
 			continue
 		}
 
 		// 检查IP是否已被其他主机使用
-		existByIP, _ := hostUseCase.hostRepo.GetByIP(ctx, ip)
+		existByIP, _ := hostUseCase.hostRepo.GetByIP(ctx, primaryIP)
 		if existByIP != nil {
 			// IP已被使用，但不是同一个云实例，更新该主机为云主机
 			existByIP.Type = "cloud"
@@ -1355,6 +1370,9 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 			existByIP.CloudAccountID = req.AccountID
 			existByIP.GroupID = req.GroupID
 			existByIP.Name = instance.Name
+			if instance.PublicIP != "" {
+				existByIP.EIP = instance.PublicIP
+			}
 			resetAgentState(existByIP)
 			if instance.OS != "" {
 				existByIP.OS = instance.OS
@@ -1376,12 +1394,14 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 			CloudInstanceID: instance.InstanceID,
 			CloudAccountID:  req.AccountID,
 			SSHUser:         "root", // 默认使用root
-			IP:              ip,
+			IP:              primaryIP,
+			EIP:             instance.PublicIP,
 			Port:            22,
 			Description:     fmt.Sprintf("从%s导入", account.Name),
 		}
 
 		host := hostReq.ToModel()
+		host.EIP = instance.PublicIP
 		host.Status = -1 // 初始状态未知
 		host.OS = instance.OS
 
@@ -2169,4 +2189,43 @@ func (uc *HostUseCase) DeleteFile(ctx context.Context, hostID uint, remotePath s
 	}
 
 	return nil
+}
+
+// listUCloudRegions 获取 UCloud 区域列表
+func (uc *CloudAccountUseCase) listUCloudRegions(account *CloudAccount) ([]CloudRegion, error) {
+	client := NewUCloudClient(account.BaseURL, account.AccessKey, account.SecretKey)
+	return client.GetRegions()
+}
+
+// listUCloudInstances 获取 UCloud 云主机实例列表
+func (uc *CloudAccountUseCase) listUCloudInstances(account *CloudAccount, region string) ([]CloudInstance, error) {
+	client := NewUCloudClient(account.BaseURL, account.AccessKey, account.SecretKey)
+	return client.DescribeAllUHosts(region, "")
+}
+
+// SyncCloudAccountHosts 增量同步云账号下的所有实例到主机资产表
+func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accountID uint, groupID uint, hostUseCase *HostUseCase) (int, error) {
+	if _, err := uc.repo.GetByID(ctx, accountID); err != nil {
+		return 0, fmt.Errorf("云账号不存在: %w", err)
+	}
+
+	regions, err := uc.GetRegions(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("获取云地域列表失败: %w", err)
+	}
+
+	totalSynced := 0
+	for _, reg := range regions {
+		req := &CloudImportRequest{
+			AccountID: accountID,
+			Region:    reg.Value,
+			GroupID:   groupID,
+		}
+		if err := uc.ImportFromCloud(ctx, req, hostUseCase); err != nil {
+			continue
+		}
+		totalSynced++
+	}
+
+	return totalSynced, nil
 }

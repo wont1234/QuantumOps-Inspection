@@ -854,6 +854,41 @@ func (s *HostService) ImportFromCloud(c *gin.Context) {
 	response.SuccessWithMessage(c, "导入成功", nil)
 }
 
+// SyncCloudAccount 同步云平台账号的主机
+// @Summary 同步云平台账号主机
+// @Description 自动同步指定云账号全量地域的主机到资产库
+// @Tags 资产管理-云账号
+// @Accept json
+// @Produce json
+// @Security Bearer
+// @Param id path int true "云账号ID"
+// @Success 200 {object} response.Response "同步成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Router /api/v1/cloud-accounts/{id}/sync [post]
+func (s *HostService) SyncCloudAccount(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "无效的账号ID")
+		return
+	}
+
+	var req struct {
+		GroupID uint `json:"groupId"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
+	synced, err := s.cloudUseCase.SyncCloudAccountHosts(c.Request.Context(), uint(id), req.GroupID, s.hostUseCase)
+	if err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "同步失败: "+err.Error())
+		return
+	}
+
+	response.SuccessWithMessage(c, fmt.Sprintf("同步成功，已同步 %d 个地域的云主机", synced), gin.H{
+		"syncedRegions": synced,
+	})
+}
+
 // CollectHostInfo 采集主机信息
 // @Summary 采集主机信息
 // @Description 采集指定主机的系统信息

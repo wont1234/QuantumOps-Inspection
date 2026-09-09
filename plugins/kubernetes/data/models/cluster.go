@@ -60,3 +60,21 @@ const (
 	ProviderAliyun  = "aliyun"  // 阿里云
 	ProviderTencent = "tencent" // 腾讯云
 )
+
+// ClusterNodeIPMapping 集群节点 IP 对照映射模型（支持通过 Excel 批量导入）
+type ClusterNodeIPMapping struct {
+	ID           uint      `gorm:"primarykey" json:"id"`
+	CreatedAt    time.Time `gorm:"type:datetime" json:"createdAt"`
+	UpdatedAt    time.Time `gorm:"type:datetime" json:"updatedAt"`
+	NodeName     string    `gorm:"size:200;not null;index" json:"nodeName"` // 节点名称
+	NodeRole     string    `gorm:"size:50" json:"nodeRole"`                 // 节点角色
+	ClusterName  string    `gorm:"size:100;index" json:"clusterName"`       // 集群名称
+	ClusterAlias string    `gorm:"size:100" json:"clusterAlias"`            // 集群显示名/环境
+	InternalIP   string    `gorm:"size:50;index" json:"internalIP"`         // 物理内网 IP
+	ExternalIP   string    `gorm:"size:50;index" json:"externalIP"`         // 弹性公网 IP/EIP
+}
+
+// TableName 指定表名
+func (ClusterNodeIPMapping) TableName() string {
+	return "k8s_cluster_node_ip_mappings"
+}

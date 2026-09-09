@@ -161,3 +161,16 @@ export const deleteHostFile = (hostId: number, path: string) => {
 export const syncCloudAccount = (id: number) => {
   return request.post(`/api/v1/cloud-accounts/${id}/sync`)
 }
+
+// 批量导入云账号 (Excel)
+export const importCloudAccountsExcel = (file: File) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request<{ importedCount: number; message: string }>({
+    url: '/api/v1/cloud-accounts/import-excel',
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+

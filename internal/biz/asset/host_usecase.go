@@ -2229,3 +2229,150 @@ func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accoun
 
 	return totalSynced, nil
 }
+
+// ImportCloudAccountsFromExcel 从 Excel 批量导入云账号（适配 平台地址、账号、密码、状态、备注、公钥、私钥）
+func (uc *CloudAccountUseCase) ImportCloudAccountsFromExcel(ctx context.Context, r io.Reader) (int, error) {
+	xlsx, err := excelize.OpenReader(r)
+	if err != nil {
+		return 0, fmt.Errorf("打开 Excel 文件失败: %w", err)
+	}
+	defer xlsx.Close()
+
+	sheets := xlsx.GetSheetList()
+	if len(sheets) == 0 {
+		return 0, fmt.Errorf("Excel 文件不包含有效工作表")
+	}
+
+	rows, err := xlsx.GetRows(sheets[0])
+	if err != nil || len(rows) <= 1 {
+		return 0, fmt.Errorf("Excel 表格数据为空")
+	}
+
+	// 表头索引定位
+	headers := rows[0]
+	baseURLIdx, nameIdx, pwdIdx, statusIdx, descIdx, pubKeyIdx, privKeyIdx := -1, -1, -1, -1, -1, -1, -1
+	for idx, h := range headers {
+		trimmed := strings.TrimSpace(h)
+		switch {
+		case strings.Contains(trimmed, "平台地址") || strings.Contains(trimmed, "网关") || strings.EqualFold(trimmed, "url") || strings.EqualFold(trimmed, "baseurl"):
+			baseURLIdx = idx
+		case strings.Contains(trimmed, "账号") || strings.EqualFold(trimmed, "name") || strings.EqualFold(trimmed, "username") || strings.EqualFold(trimmed, "account"):
+			nameIdx = idx
+		case strings.Contains(trimmed, "密码") || strings.EqualFold(trimmed, "password") || strings.EqualFold(trimmed, "pwd"):
+			pwdIdx = idx
+		case strings.Contains(trimmed, "公钥") || strings.Contains(trimmed, "accesskey") || strings.EqualFold(trimmed, "publickey") || strings.EqualFold(trimmed, "ak"):
+			pubKeyIdx = idx
+		case strings.Contains(trimmed, "私钥") || strings.Contains(trimmed, "secretkey") || strings.EqualFold(trimmed, "privatekey") || strings.EqualFold(trimmed, "sk"):
+			privKeyIdx = idx
+		case strings.Contains(trimmed, "状态") || strings.EqualFold(trimmed, "status"):
+			statusIdx = idx
+		case strings.Contains(trimmed, "备注") || strings.Contains(trimmed, "说明") || strings.EqualFold(trimmed, "desc") || strings.EqualFold(trimmed, "description"):
+			descIdx = idx
+		}
+	}
+
+	// 兜底：如果没匹配到表头，按用户的标准列顺序 0:平台地址, 1:账号, 2:密码, 3:状态, 4:备注, 5:公钥, 6:私钥
+	if baseURLIdx == -1 && len(headers) > 0 {
+		baseURLIdx = 0
+	}
+	if nameIdx == -1 && len(headers) > 1 {
+		nameIdx = 1
+	}
+	if pwdIdx == -1 && len(headers) > 2 {
+		pwdIdx = 2
+	}
+	if statusIdx == -1 && len(headers) > 3 {
+		statusIdx = 3
+	}
+	if descIdx == -1 && len(headers) > 4 {
+		descIdx = 4
+	}
+	if pubKeyIdx == -1 && len(headers) > 5 {
+		pubKeyIdx = 5
+	}
+	if privKeyIdx == -1 && len(headers) > 6 {
+		privKeyIdx = 6
+	}
+
+	existingAccounts, _ := uc.repo.GetAll(ctx)
+	accountMap := make(map[string]*CloudAccount)
+	for _, a := range existingAccounts {
+		accountMap[a.Name] = a
+	}
+
+	successCount := 0
+	for rowIdx := 1; rowIdx < len(rows); rowIdx++ {
+		row := rows[rowIdx]
+		getCell := func(idx int) string {
+			if idx >= 0 && idx < len(row) {
+				return strings.TrimSpace(row[idx])
+			}
+			return ""
+		}
+
+		name := getCell(nameIdx)
+		if name == "" {
+			continue
+		}
+
+		baseURL := getCell(baseURLIdx)
+		pwd := getCell(pwdIdx)
+		pubKey := getCell(pubKeyIdx)
+		privKey := getCell(privKeyIdx)
+		statusStr := getCell(statusIdx)
+		desc := getCell(descIdx)
+
+		status := 1
+		if strings.Contains(statusStr, "停用") || strings.Contains(statusStr, "禁用") || statusStr == "0" {
+			status = 0
+		}
+
+		fullDesc := desc
+		if pwd != "" {
+			if fullDesc != "" {
+				fullDesc = fmt.Sprintf("%s (密码: %s)", fullDesc, pwd)
+			} else {
+				fullDesc = fmt.Sprintf("密码: %s", pwd)
+			}
+		}
+
+		provider := "ucloud"
+
+		if existing, ok := accountMap[name]; ok {
+			if pubKey != "" {
+				existing.AccessKey = pubKey
+			}
+			if privKey != "" {
+				existing.SecretKey = privKey
+			}
+			if baseURL != "" {
+				existing.BaseURL = baseURL
+			}
+			existing.Provider = provider
+			existing.Status = status
+			if fullDesc != "" {
+				existing.Description = fullDesc
+			}
+			if err := uc.repo.Update(ctx, existing); err == nil {
+				successCount++
+			}
+		} else {
+			newAcc := &CloudAccount{
+				Name:        name,
+				Provider:    provider,
+				AccessKey:   pubKey,
+				SecretKey:   privKey,
+				BaseURL:     baseURL,
+				Status:      status,
+				Description: fullDesc,
+			}
+			if err := uc.repo.Create(ctx, newAcc); err == nil {
+				accountMap[name] = newAcc
+				successCount++
+			}
+		}
+	}
+
+	return successCount, nil
+}
+

@@ -12,6 +12,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <el-button @click="showExcelImportDialog = true" class="black-button">
+          <el-icon style="margin-right: 6px;"><Upload /></el-icon>
+          导入账号 (Excel)
+        </el-button>
         <el-button @click="handleAdd" class="black-button">
           <el-icon style="margin-right: 6px;"><Plus /></el-icon>
           新增账号
@@ -325,6 +329,58 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 批量导入云账号 Excel 弹窗 -->
+    <el-dialog
+      v-model="showExcelImportDialog"
+      title="批量导入云账号 (Excel)"
+      width="580px"
+      :close-on-click-modal="false"
+      @close="handleExcelImportClose"
+    >
+      <div style="padding: 10px 0;">
+        <el-alert
+          title="自动格式识别与安全保障说明"
+          type="info"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 16px;"
+        >
+          <template #default>
+            <div>1. 自动适配包含 <code>平台地址</code>、<code>账号</code>、<code>密码</code>、<code>状态</code>、<code>备注</code>、<code>公钥</code>、<code>私钥</code> 的表格。</div>
+            <div>2. <strong>安全脱敏</strong>：导入后，公钥/私钥在页面全程掩码（<code>************</code>），接口屏蔽私钥，确保他人无法通过抓包窃取。</div>
+            <div>3. 导入后可在账号列表直接点击「一键同步」拉取该账号的云主机与双 IP。</div>
+          </template>
+        </el-alert>
+
+        <el-upload
+          ref="excelUploadRef"
+          drag
+          action="#"
+          :auto-upload="false"
+          :limit="1"
+          :on-change="handleAccountFileChange"
+          accept=".xlsx, .xls"
+        >
+          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+          <div class="el-upload__text">
+            将 Excel 账号文件拖到此处，或 <em>点击上传</em>
+          </div>
+          <template #tip>
+            <div class="el-upload__tip">支持 .xlsx / .xls 格式</div>
+          </template>
+        </el-upload>
+      </div>
+
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="showExcelImportDialog = false">取消</el-button>
+          <el-button type="primary" :loading="excelImporting" :disabled="!selectedAccountFile" @click="handleUploadAccountExcel">
+            开始导入
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -336,6 +392,7 @@ import {
   Edit,
   Delete,
   Upload,
+  UploadFilled,
   Cloudy,
   Search,
   RefreshLeft,
@@ -350,13 +407,45 @@ import {
   importFromCloud,
   getCloudInstances,
   getCloudRegions,
-  syncCloudAccount
+  syncCloudAccount,
+  importCloudAccountsExcel
 } from '@/api/host'
 import { getGroupTree } from '@/api/assetGroup'
 
 const loading = ref(false)
 const syncingId = ref<number | null>(null)
 const accountList = ref<any[]>([])
+
+// 批量导入账号 Excel 相关
+const showExcelImportDialog = ref(false)
+const excelImporting = ref(false)
+const selectedAccountFile = ref<File | null>(null)
+const excelUploadRef = ref()
+
+const handleAccountFileChange = (uploadFile: any) => {
+  selectedAccountFile.value = uploadFile.raw
+}
+
+const handleExcelImportClose = () => {
+  selectedAccountFile.value = null
+  excelUploadRef.value?.clearFiles()
+}
+
+const handleUploadAccountExcel = async () => {
+  if (!selectedAccountFile.value) return
+  excelImporting.value = true
+  try {
+    const res: any = await importCloudAccountsExcel(selectedAccountFile.value)
+    ElMessage.success(res?.message || '导入成功')
+    showExcelImportDialog.value = false
+    handleExcelImportClose()
+    loadAccountList()
+  } catch (error: any) {
+    ElMessage.error(`导入失败: ${error.response?.data?.message || error.message}`)
+  } finally {
+    excelImporting.value = false
+  }
+}
 
 // 搜索表单
 const searchForm = reactive({

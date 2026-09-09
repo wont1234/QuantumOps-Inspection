@@ -9,7 +9,9 @@ All notable changes to this project will be documented in this file.
   - 原生自研纯 Go 轻量 UCloud API 客户端（`ucloud_client.go`），完美兼容专有云私有 API 网关（支持自定义 BaseURL、PublicKey、PrivateKey、HMAC-SHA1 签名与自签名证书跳过）；
   - 资产模型全面升级：云账号支持设置私有网关 BaseURL，主机模型扩展 `EIP` 弹性公网 IP 字段；
   - 提供 `POST /api/v1/cloud-accounts/:id/sync` 一键增量同步接口，自动扫描各地域 UHost 实例并精准提取真实物理内网 IP（Private IP）与弹性 EIP（BGP EIP）；
-  - 前端云账号管理页面（`CloudAccounts.vue`）新增 UCloud 厂商选项、网关输入框以及操作栏「一键同步」快捷动作；主机列表页（`Hosts.vue`）展示清晰的 EIP 标签。
+  - **云账号 Excel 批量安全导入**：新增 `POST /api/v1/cloud-accounts/import-excel` 接口，支持直接上传包含「平台地址、账号、密码、状态、备注、公钥、私钥」的 Excel 资产清单批量入库；
+  - **高强度安全脱敏与隐私保护**：导入后，公钥与私钥在前端界面全程星号掩码（`************`），API 数据传输层彻底屏蔽私钥明文，防止他人 F12 抓包窃取；
+  - 前端云账号管理页面（`CloudAccounts.vue`）新增「导入账号 (Excel)」快捷上传弹窗、UCloud 厂商选项、网关输入框以及操作栏「一键同步」快捷动作；主机列表页（`Hosts.vue`）展示清晰的 EIP 标签。
 - **🌐 Kubernetes 节点免注解双 IP 智能对齐引擎 & Excel 批量导入**:
   - **严格遵守免注解准则**：对现网 K8s Node 节点零修改、零侵入，绝不污染现网节点的 Annotation 或 Label；
   - **集群节点双 IP 对照底表**：新增 `k8s_cluster_node_ip_mappings` 数据模型及插件自动化迁移；

@@ -148,6 +148,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.RouterGroup) {
 		cloudAccounts.DELETE("/:id", s.hostService.DeleteCloudAccount)
 		cloudAccounts.POST("/:id/sync", s.hostService.SyncCloudAccount)
 		cloudAccounts.POST("/import", s.hostService.ImportFromCloud)
+		cloudAccounts.POST("/import-excel", s.hostService.ImportCloudAccountsFromExcel)
 	}
 
 	// SSH终端 - 终端权限

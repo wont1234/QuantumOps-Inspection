@@ -889,6 +889,42 @@ func (s *HostService) SyncCloudAccount(c *gin.Context) {
 	})
 }
 
+// ImportCloudAccountsFromExcel 批量导入云平台账号 (Excel)
+// @Summary 批量导入云账号
+// @Description 上传包含平台地址、账号、密码、状态、备注、公钥、私钥的 Excel 文件批量导入云账号
+// @Tags 资产管理-云账号
+// @Accept multipart/form-data
+// @Produce json
+// @Security Bearer
+// @Param file formData file true "云账号 Excel 文件 (.xlsx)"
+// @Success 200 {object} response.Response "导入成功"
+// @Failure 400 {object} response.Response "参数错误"
+// @Router /api/v1/cloud-accounts/import-excel [post]
+func (s *HostService) ImportCloudAccountsFromExcel(c *gin.Context) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadRequest, "请选择要上传的 Excel 文件: "+err.Error())
+		return
+	}
+
+	src, err := file.Open()
+	if err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "打开文件失败: "+err.Error())
+		return
+	}
+	defer src.Close()
+
+	count, err := s.cloudUseCase.ImportCloudAccountsFromExcel(c.Request.Context(), src)
+	if err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "导入失败: "+err.Error())
+		return
+	}
+
+	response.SuccessWithMessage(c, fmt.Sprintf("批量导入完成，成功导入/更新 %d 个云账号", count), gin.H{
+		"importedCount": count,
+	})
+}
+
 // CollectHostInfo 采集主机信息
 // @Summary 采集主机信息
 // @Description 采集指定主机的系统信息

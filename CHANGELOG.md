@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.4.1] - 2026-09-10
+
+### 🔒 安全加固 (Security)
+- **云账号管理密码彻底脱敏与历史数据自愈**:
+  - 修复 Excel 批量导入时历史备注可能附加的密码明文问题；
+  - 云账号所有查询与列表接口（`/api/v1/cloud-accounts`、`/api/v1/cloud-accounts/all`）实施严格正则表达式过滤，彻底剔除任何形式的密码字符串；
+  - 增加数据库历史数据自愈机制：在接口读取历史包含密码的账号时，后台异步自动清洗数据库字段，永久消除历史敏感信息残留。
+
+### 🐞 问题修复 (Fixes)
+- **☁️ UCloud 专有云虚机全量扫描算法优化**:
+  - 深度对齐长安专有云规范，在扫描地域（Region）基础上，自动联动多项目列表（`ProjectId`）与可用区（`Zone`）双重遍历，彻底解决专有云 API 在未指定 `Zone`/`ProjectId` 时返回空列表导致云主机无法入库的缺陷。
+
+---
+
 ## 🌟 [v1.4.0] - 2026-09-09
 
 ### ✨ 新增功能 (Features)

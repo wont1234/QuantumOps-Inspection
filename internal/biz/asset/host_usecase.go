@@ -33,6 +33,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -1275,6 +1276,22 @@ func (uc *CloudAccountUseCase) toVO(account *CloudAccount) *CloudAccountVO {
 		providerText = "UCloud (专有云/公有云)"
 	}
 
+	desc := account.Description
+	rePwd := regexp.MustCompile(`(?i)\s*[\(（]?密码[:：][^\)）\n\r]*[\)）]?`)
+	if rePwd.MatchString(desc) {
+		cleanDesc := strings.TrimSpace(rePwd.ReplaceAllString(desc, ""))
+		// 异步消除历史遗留的数据库中存储的密码
+		go func(id uint, newDesc string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if a, err := uc.repo.GetByID(ctx, id); err == nil && a != nil {
+				a.Description = newDesc
+				_ = uc.repo.Update(ctx, a)
+			}
+		}(account.ID, cleanDesc)
+		desc = cleanDesc
+	}
+
 	return &CloudAccountVO{
 		ID:           account.ID,
 		Name:         account.Name,
@@ -1282,7 +1299,7 @@ func (uc *CloudAccountUseCase) toVO(account *CloudAccount) *CloudAccountVO {
 		ProviderText: providerText,
 		BaseURL:      account.BaseURL,
 		Region:       account.Region,
-		Description:  account.Description,
+		Description:  desc,
 		Status:       account.Status,
 		CreateTime:   account.CreatedAt.Format("2006-01-02 15:04:05"),
 	}
@@ -2374,7 +2391,6 @@ func (uc *CloudAccountUseCase) ImportCloudAccountsFromExcel(ctx context.Context,
 		}
 
 		baseURL := getCell(baseURLIdx)
-		pwd := getCell(pwdIdx)
 		pubKey := getCell(pubKeyIdx)
 		privKey := getCell(privKeyIdx)
 		statusStr := getCell(statusIdx)
@@ -2385,14 +2401,9 @@ func (uc *CloudAccountUseCase) ImportCloudAccountsFromExcel(ctx context.Context,
 			status = 0
 		}
 
-		fullDesc := desc
-		if pwd != "" {
-			if fullDesc != "" {
-				fullDesc = fmt.Sprintf("%s (密码: %s)", fullDesc, pwd)
-			} else {
-				fullDesc = fmt.Sprintf("密码: %s", pwd)
-			}
-		}
+		// 绝不将密码明文拼入备注，且清洗一切备注中的敏感密码标记
+		rePwd := regexp.MustCompile(`(?i)\s*[\(（]?密码[:：][^\)）\n\r]*[\)）]?`)
+		fullDesc := strings.TrimSpace(rePwd.ReplaceAllString(desc, ""))
 
 		provider := "ucloud"
 
@@ -2408,8 +2419,12 @@ func (uc *CloudAccountUseCase) ImportCloudAccountsFromExcel(ctx context.Context,
 			}
 			existing.Provider = provider
 			existing.Status = status
+			// 清洗历史遗留的密码文本
+			cleanedExistingDesc := strings.TrimSpace(rePwd.ReplaceAllString(existing.Description, ""))
 			if fullDesc != "" {
 				existing.Description = fullDesc
+			} else {
+				existing.Description = cleanedExistingDesc
 			}
 			if err := uc.repo.Update(ctx, existing); err == nil {
 				successCount++

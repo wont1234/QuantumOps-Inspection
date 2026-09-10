@@ -264,3 +264,154 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 
 	return allInstances, nil
 }
+
+// RegionZoneItem 专有云地域与可用区
+type RegionZoneItem struct {
+	Region string
+	Zone   string
+}
+
+// GetRegionZones 获取所有地域与可用区组合
+func (c *UCloudClient) GetRegionZones() ([]RegionZoneItem, error) {
+	data, err := c.Post(map[string]string{
+		"Action": "GetRegion",
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	regionsRaw, ok := data["Regions"].([]interface{})
+	if !ok {
+		return nil, fmt.Errorf("响应缺少 Regions 字段")
+	}
+
+	var items []RegionZoneItem
+	for _, item := range regionsRaw {
+		rMap, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		rName, _ := rMap["Region"].(string)
+		zName, _ := rMap["Zone"].(string)
+		if rName != "" {
+			items = append(items, RegionZoneItem{
+				Region: rName,
+				Zone:   zName,
+			})
+		}
+	}
+	return items, nil
+}
+
+// FetchAllUHostsFromCloud 全量多维度扫描云账号下的所有 UHost 实例 (匹配 uapi.py 双重循环架构)
+func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
+	regionZones, err := c.GetRegionZones()
+	if err != nil || len(regionZones) == 0 {
+		// 兜底一个默认地域
+		regionZones = []RegionZoneItem{{Region: "", Zone: ""}}
+	}
+
+	projects, _ := c.GetProjects()
+	if len(projects) == 0 {
+		projects = []map[string]string{{"projectId": "", "projectName": "默认项目"}}
+	}
+
+	var allInstances []CloudInstance
+	seenInstanceIDs := make(map[string]bool)
+
+	for _, rz := range regionZones {
+		for _, proj := range projects {
+			projectID := proj["projectId"]
+			limit := 100
+			offset := 0
+
+			for {
+				reqData := map[string]string{
+					"Action": "DescribeUHostInstance",
+					"Limit":  strconv.Itoa(limit),
+					"Offset": strconv.Itoa(offset),
+				}
+				if rz.Region != "" {
+					reqData["Region"] = rz.Region
+				}
+				if rz.Zone != "" {
+					reqData["Zone"] = rz.Zone
+				}
+				if projectID != "" {
+					reqData["ProjectId"] = projectID
+				}
+
+				resp, err := c.Post(reqData)
+				if err != nil {
+					break
+				}
+
+				totalCount := 0
+				if tc, ok := resp["TotalCount"].(float64); ok {
+					totalCount = int(tc)
+				}
+
+				uhostSet, ok := resp["UHostSet"].([]interface{})
+				if !ok || len(uhostSet) == 0 {
+					break
+				}
+
+				for _, item := range uhostSet {
+					uMap, ok := item.(map[string]interface{})
+					if !ok {
+						continue
+					}
+
+					uHostID, _ := uMap["UHostId"].(string)
+					if uHostID == "" || seenInstanceIDs[uHostID] {
+						continue
+					}
+					seenInstanceIDs[uHostID] = true
+
+					name, _ := uMap["Name"].(string)
+					state, _ := uMap["State"].(string)
+					osName, _ := uMap["OsName"].(string)
+
+					var privateIP, publicIP string
+					if ipSet, ok := uMap["IPSet"].([]interface{}); ok {
+						for _, ipItem := range ipSet {
+							ipMap, ok := ipItem.(map[string]interface{})
+							if !ok {
+								continue
+							}
+							ipMode, _ := ipMap["IPMode"].(string)
+							if ipMode != "IPv4" && ipMode != "" {
+								continue
+							}
+							ipType, _ := ipMap["Type"].(string)
+							ipAddr, _ := ipMap["IP"].(string)
+
+							if strings.EqualFold(ipType, "Private") {
+								privateIP = ipAddr
+							} else if strings.EqualFold(ipType, "BGP") || strings.EqualFold(ipType, "Public") {
+								publicIP = ipAddr
+							}
+						}
+					}
+
+					allInstances = append(allInstances, CloudInstance{
+						InstanceID: uHostID,
+						Name:       name,
+						PrivateIP:  privateIP,
+						PublicIP:   publicIP,
+						Status:     state,
+						OS:         osName,
+					})
+				}
+
+				offset += limit
+				if offset >= totalCount || len(uhostSet) < limit {
+					break
+				}
+			}
+		}
+	}
+
+	return allInstances, nil
+}
+

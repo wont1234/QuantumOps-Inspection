@@ -884,8 +884,8 @@ func (s *HostService) SyncCloudAccount(c *gin.Context) {
 		return
 	}
 
-	response.SuccessWithMessage(c, fmt.Sprintf("同步成功，已同步 %d 个地域的云主机", synced), gin.H{
-		"syncedRegions": synced,
+	response.SuccessWithMessage(c, fmt.Sprintf("同步成功，已同步 %d 台云主机", synced), gin.H{
+		"syncedCount": synced,
 	})
 }
 

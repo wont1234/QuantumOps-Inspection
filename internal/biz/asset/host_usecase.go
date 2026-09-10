@@ -2205,8 +2205,66 @@ func (uc *CloudAccountUseCase) listUCloudInstances(account *CloudAccount, region
 
 // SyncCloudAccountHosts 增量同步云账号下的所有实例到主机资产表
 func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accountID uint, groupID uint, hostUseCase *HostUseCase) (int, error) {
-	if _, err := uc.repo.GetByID(ctx, accountID); err != nil {
+	account, err := uc.repo.GetByID(ctx, accountID)
+	if err != nil {
 		return 0, fmt.Errorf("云账号不存在: %w", err)
+	}
+
+	if account.Provider == "ucloud" {
+		client := NewUCloudClient(account.BaseURL, account.AccessKey, account.SecretKey)
+		instances, err := client.FetchAllUHostsFromCloud()
+		if err != nil {
+			return 0, fmt.Errorf("拉取专有云主机失败: %w", err)
+		}
+
+		syncedCount := 0
+		for _, instance := range instances {
+			primaryIP := instance.PrivateIP
+			if primaryIP == "" {
+				primaryIP = instance.PublicIP
+			}
+			if primaryIP == "" {
+				continue
+			}
+
+			existHost, err := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, instance.InstanceID)
+			if err == nil && existHost != nil {
+				existHost.Type = "cloud"
+				existHost.CloudProvider = account.Provider
+				existHost.CloudAccountID = accountID
+				if groupID > 0 {
+					existHost.GroupID = groupID
+				}
+				existHost.Name = instance.Name
+				if instance.PrivateIP != "" {
+					existHost.IP = instance.PrivateIP
+				}
+				if instance.PublicIP != "" {
+					existHost.EIP = instance.PublicIP
+				}
+				resetAgentState(existHost)
+				_ = hostUseCase.hostRepo.Update(ctx, existHost)
+			} else {
+				newHost := &Host{
+					Name:            instance.Name,
+					GroupID:         groupID,
+					Type:            "cloud",
+					CloudProvider:   account.Provider,
+					CloudInstanceID: instance.InstanceID,
+					CloudAccountID:  accountID,
+					IP:              primaryIP,
+					EIP:             instance.PublicIP,
+					Port:            22,
+					SSHUser:         "root",
+					Status:          1,
+					OS:              instance.OS,
+				}
+				_ = hostUseCase.hostRepo.Create(ctx, newHost)
+			}
+			syncedCount++
+		}
+
+		return syncedCount, nil
 	}
 
 	regions, err := uc.GetRegions(ctx, accountID)

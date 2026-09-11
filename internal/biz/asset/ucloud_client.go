@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -36,27 +37,30 @@ func NewUCloudClient(baseURL, publicKey, privateKey string) *UCloudClient {
 	}
 	return &UCloudClient{
 		BaseURL:    baseURL,
-		PublicKey:  publicKey,
-		PrivateKey: privateKey,
+		PublicKey:  strings.TrimSpace(publicKey),
+		PrivateKey: strings.TrimSpace(privateKey),
 		httpClient: &http.Client{
 			Transport: tr,
-			Timeout:   15 * time.Second,
+			Timeout:   20 * time.Second,
 		},
 	}
 }
 
 // ComputeSignature 计算 UCloud 专有云标准的字典序 SHA1 签名
+// 严格规范：仅对非空字段按字母升序拼接 key+value，末尾追加 PrivateKey
 func (c *UCloudClient) ComputeSignature(params map[string]string) string {
 	keys := make([]string, 0, len(params))
-	for k := range params {
-		keys = append(keys, k)
+	for k, v := range params {
+		if strings.TrimSpace(v) != "" {
+			keys = append(keys, k)
+		}
 	}
 	sort.Strings(keys)
 
 	var sb strings.Builder
 	for _, k := range keys {
 		sb.WriteString(k)
-		sb.WriteString(params[k])
+		sb.WriteString(strings.TrimSpace(params[k]))
 	}
 	sb.WriteString(c.PrivateKey)
 
@@ -65,21 +69,58 @@ func (c *UCloudClient) ComputeSignature(params map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// Post 执行签名并发送表单 POST 请求
-func (c *UCloudClient) Post(formData map[string]string) (map[string]interface{}, error) {
-	if formData == nil {
-		formData = make(map[string]string)
+// Post 执行签名并发送请求（支持 POST 表单优先，自动兼容 GET 回退，支持专有云各型网关）
+func (c *UCloudClient) Post(params map[string]string) (map[string]interface{}, error) {
+	return c.DoRequest(params)
+}
+
+// DoRequest 发送请求
+func (c *UCloudClient) DoRequest(params map[string]string) (map[string]interface{}, error) {
+	// 1. 清洗参数，剔除空字段
+	cleanParams := make(map[string]string)
+	for k, v := range params {
+		val := strings.TrimSpace(v)
+		if val != "" {
+			cleanParams[k] = val
+		}
 	}
-	formData["PublicKey"] = c.PublicKey
-	formData["Signature"] = c.ComputeSignature(formData)
+	cleanParams["PublicKey"] = c.PublicKey
+	cleanParams["Signature"] = c.ComputeSignature(cleanParams)
 
 	vals := url.Values{}
-	for k, v := range formData {
+	for k, v := range cleanParams {
 		vals.Set(k, v)
 	}
 
-	resp, err := c.httpClient.Post(c.BaseURL, "application/x-www-form-urlencoded", strings.NewReader(vals.Encode()))
+	// 2. 优先采用 POST 表单发送
+	action := cleanParams["Action"]
+	var resp *http.Response
+	var err error
+
+	req, reqErr := http.NewRequest("POST", c.BaseURL, strings.NewReader(vals.Encode()))
+	if reqErr == nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err = c.httpClient.Do(req)
+	} else {
+		err = reqErr
+	}
+
+	// 如果 POST 发生连接失败或 405 Method Not Allowed，降级为 GET 请求
+	if err != nil || (resp != nil && resp.StatusCode == http.StatusMethodNotAllowed) {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		getURL := c.BaseURL
+		if strings.Contains(getURL, "?") {
+			getURL += "&" + vals.Encode()
+		} else {
+			getURL += "?" + vals.Encode()
+		}
+		resp, err = c.httpClient.Get(getURL)
+	}
+
 	if err != nil {
+		log.Printf("[UCloud-Client] Action=%s 请求网关 %s 失败: %v", action, c.BaseURL, err)
 		return nil, fmt.Errorf("请求专有云接口失败: %w", err)
 	}
 	defer resp.Body.Close()
@@ -91,35 +132,57 @@ func (c *UCloudClient) Post(formData map[string]string) (map[string]interface{},
 
 	var result map[string]interface{}
 	if err := json.Unmarshal(bodyBytes, &result); err != nil {
-		return nil, fmt.Errorf("解析 JSON 失败: %w, 原始输出: %s", err, string(bodyBytes))
+		log.Printf("[UCloud-Client] Action=%s 解析响应失败, 原始文本: %s", action, string(bodyBytes))
+		return nil, fmt.Errorf("解析 JSON 失败: %w, 响应内容: %s", err, string(bodyBytes))
 	}
 
 	if retCode, ok := result["RetCode"].(float64); ok && retCode != 0 {
 		msg, _ := result["Message"].(string)
+		log.Printf("[UCloud-Client] Action=%s 云平台返回错误码 %d: %s", action, int(retCode), msg)
 		return nil, fmt.Errorf("云平台返回错误码 %d: %s", int(retCode), msg)
 	}
 
 	return result, nil
 }
 
-// UCloudRegion 专有云地域/可用区信息
-type UCloudRegion struct {
-	RegionName string `json:"region"`
-	Zone       string `json:"zone"`
+// helper: 尝试从 map 中提取切片
+func getSliceFromMap(m map[string]interface{}, keys ...string) []interface{} {
+	for _, k := range keys {
+		if v, ok := m[k].([]interface{}); ok && len(v) > 0 {
+			return v
+		}
+	}
+	return nil
+}
+
+// helper: 尝试从 map 中提取字符串
+func getStringFromMap(m map[string]interface{}, keys ...string) string {
+	for _, k := range keys {
+		if v, ok := m[k].(string); ok && strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// RegionZoneItem 专有云地域与可用区
+type RegionZoneItem struct {
+	Region string
+	Zone   string
 }
 
 // GetRegions 获取地域列表
 func (c *UCloudClient) GetRegions() ([]CloudRegion, error) {
-	data, err := c.Post(map[string]string{
+	data, err := c.DoRequest(map[string]string{
 		"Action": "GetRegion",
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	regionsRaw, ok := data["Regions"].([]interface{})
-	if !ok {
-		return nil, fmt.Errorf("响应缺少 Regions 字段")
+	regionsRaw := getSliceFromMap(data, "Regions", "RegionSet", "Data", "regions")
+	if len(regionsRaw) == 0 {
+		return nil, fmt.Errorf("响应缺少有效 Regions 字段: %+v", data)
 	}
 
 	seen := make(map[string]bool)
@@ -129,8 +192,8 @@ func (c *UCloudClient) GetRegions() ([]CloudRegion, error) {
 		if !ok {
 			continue
 		}
-		rName, _ := rMap["Region"].(string)
-		zoneName, _ := rMap["Zone"].(string)
+		rName := getStringFromMap(rMap, "Region", "RegionId", "RegionName", "region")
+		zoneName := getStringFromMap(rMap, "Zone", "ZoneId", "ZoneName", "zone")
 		if rName == "" || seen[rName] {
 			continue
 		}
@@ -147,17 +210,55 @@ func (c *UCloudClient) GetRegions() ([]CloudRegion, error) {
 	return regions, nil
 }
 
-// GetProjects 获取项目列表
-func (c *UCloudClient) GetProjects() ([]map[string]string, error) {
-	data, err := c.Post(map[string]string{
-		"Action": "GetProjectList",
+// GetRegionZones 获取所有地域与可用区组合
+func (c *UCloudClient) GetRegionZones() ([]RegionZoneItem, error) {
+	data, err := c.DoRequest(map[string]string{
+		"Action": "GetRegion",
 	})
 	if err != nil {
+		log.Printf("[UCloud-Client] 获取地域列表失败: %v", err)
 		return nil, err
 	}
 
-	projectsRaw, ok := data["ProjectSet"].([]interface{})
-	if !ok {
+	regionsRaw := getSliceFromMap(data, "Regions", "RegionSet", "Data", "regions")
+	if len(regionsRaw) == 0 {
+		return nil, fmt.Errorf("响应缺少 Regions/RegionSet 字段")
+	}
+
+	seenPair := make(map[string]bool)
+	var items []RegionZoneItem
+	for _, item := range regionsRaw {
+		rMap, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		rName := getStringFromMap(rMap, "Region", "RegionId", "RegionName", "region")
+		zName := getStringFromMap(rMap, "Zone", "ZoneId", "ZoneName", "zone")
+		pairKey := rName + "|" + zName
+		if rName != "" && !seenPair[pairKey] {
+			seenPair[pairKey] = true
+			items = append(items, RegionZoneItem{
+				Region: rName,
+				Zone:   zName,
+			})
+		}
+	}
+	log.Printf("[UCloud-Client] 成功获取地域/可用区组合数量: %d", len(items))
+	return items, nil
+}
+
+// GetProjects 获取项目列表
+func (c *UCloudClient) GetProjects() ([]map[string]string, error) {
+	data, err := c.DoRequest(map[string]string{
+		"Action": "GetProjectList",
+	})
+	if err != nil {
+		log.Printf("[UCloud-Client] 获取项目列表失败 (非致命，将使用默认项目): %v", err)
+		return nil, err
+	}
+
+	projectsRaw := getSliceFromMap(data, "ProjectSet", "Projects", "ProjectList", "Data", "projects")
+	if len(projectsRaw) == 0 {
 		return nil, nil
 	}
 
@@ -167,8 +268,8 @@ func (c *UCloudClient) GetProjects() ([]map[string]string, error) {
 		if !ok {
 			continue
 		}
-		pID, _ := pMap["ProjectId"].(string)
-		pName, _ := pMap["ProjectName"].(string)
+		pID := getStringFromMap(pMap, "ProjectId", "ProjectID", "Id", "id")
+		pName := getStringFromMap(pMap, "ProjectName", "Name", "name")
 		if pID != "" {
 			projects = append(projects, map[string]string{
 				"projectId":   pID,
@@ -176,11 +277,17 @@ func (c *UCloudClient) GetProjects() ([]map[string]string, error) {
 			})
 		}
 	}
+	log.Printf("[UCloud-Client] 成功获取项目数量: %d", len(projects))
 	return projects, nil
 }
 
 // DescribeAllUHosts 分页获取指定地域/项目下的所有云主机
 func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInstance, error) {
+	return c.DescribeUHostsWithZone(region, "", projectID)
+}
+
+// DescribeUHostsWithZone 支持带 Zone 的精细查询
+func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([]CloudInstance, error) {
 	limit := 100
 	offset := 0
 	var allInstances []CloudInstance
@@ -194,13 +301,16 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 		if region != "" {
 			reqData["Region"] = region
 		}
+		if zone != "" {
+			reqData["Zone"] = zone
+		}
 		if projectID != "" {
 			reqData["ProjectId"] = projectID
 		}
 
-		resp, err := c.Post(reqData)
+		resp, err := c.DoRequest(reqData)
 		if err != nil {
-			return nil, err
+			return allInstances, err
 		}
 
 		totalCount := 0
@@ -208,8 +318,8 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 			totalCount = int(tc)
 		}
 
-		uhostSet, ok := resp["UHostSet"].([]interface{})
-		if !ok || len(uhostSet) == 0 {
+		uhostSet := getSliceFromMap(resp, "UHostSet", "HostSet", "Instances", "UHosts")
+		if len(uhostSet) == 0 {
 			break
 		}
 
@@ -219,10 +329,10 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 				continue
 			}
 
-			uHostID, _ := uMap["UHostId"].(string)
-			name, _ := uMap["Name"].(string)
-			state, _ := uMap["State"].(string)
-			osName, _ := uMap["OsName"].(string)
+			uHostID := getStringFromMap(uMap, "UHostId", "InstanceId", "HostId", "uhost_id")
+			name := getStringFromMap(uMap, "Name", "HostName", "InstanceName", "name")
+			state := getStringFromMap(uMap, "State", "Status", "state")
+			osName := getStringFromMap(uMap, "OsName", "OS", "os_name")
 
 			var privateIP, publicIP string
 			if ipSet, ok := uMap["IPSet"].([]interface{}); ok {
@@ -231,12 +341,12 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 					if !ok {
 						continue
 					}
-					ipMode, _ := ipMap["IPMode"].(string)
-					if ipMode != "IPv4" && ipMode != "" {
+					ipMode := getStringFromMap(ipMap, "IPMode", "mode")
+					if ipMode != "" && !strings.EqualFold(ipMode, "IPv4") {
 						continue
 					}
-					ipType, _ := ipMap["Type"].(string)
-					ipAddr, _ := ipMap["IP"].(string)
+					ipType := getStringFromMap(ipMap, "Type", "type")
+					ipAddr := getStringFromMap(ipMap, "IP", "ip")
 
 					if strings.EqualFold(ipType, "Private") {
 						privateIP = ipAddr
@@ -246,14 +356,24 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 				}
 			}
 
-			allInstances = append(allInstances, CloudInstance{
-				InstanceID: uHostID,
-				Name:       name,
-				PrivateIP:  privateIP,
-				PublicIP:   publicIP,
-				Status:     state,
-				OS:         osName,
-			})
+			// 如果没从 IPSet 解析出，兜底尝试单字段
+			if privateIP == "" {
+				privateIP = getStringFromMap(uMap, "PrivateIP", "PrivateIp", "VpcIP", "IP")
+			}
+			if publicIP == "" {
+				publicIP = getStringFromMap(uMap, "PublicIP", "PublicIp", "EIP", "BGP")
+			}
+
+			if uHostID != "" {
+				allInstances = append(allInstances, CloudInstance{
+					InstanceID: uHostID,
+					Name:       name,
+					PrivateIP:  privateIP,
+					PublicIP:   publicIP,
+					Status:     state,
+					OS:         osName,
+				})
+			}
 		}
 
 		offset += limit
@@ -265,153 +385,64 @@ func (c *UCloudClient) DescribeAllUHosts(region, projectID string) ([]CloudInsta
 	return allInstances, nil
 }
 
-// RegionZoneItem 专有云地域与可用区
-type RegionZoneItem struct {
-	Region string
-	Zone   string
-}
-
-// GetRegionZones 获取所有地域与可用区组合
-func (c *UCloudClient) GetRegionZones() ([]RegionZoneItem, error) {
-	data, err := c.Post(map[string]string{
-		"Action": "GetRegion",
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	regionsRaw, ok := data["Regions"].([]interface{})
-	if !ok {
-		return nil, fmt.Errorf("响应缺少 Regions 字段")
-	}
-
-	var items []RegionZoneItem
-	for _, item := range regionsRaw {
-		rMap, ok := item.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		rName, _ := rMap["Region"].(string)
-		zName, _ := rMap["Zone"].(string)
-		if rName != "" {
-			items = append(items, RegionZoneItem{
-				Region: rName,
-				Zone:   zName,
-			})
-		}
-	}
-	return items, nil
-}
-
-// FetchAllUHostsFromCloud 全量多维度扫描云账号下的所有 UHost 实例 (匹配 uapi.py 双重循环架构)
+// FetchAllUHostsFromCloud 全量多维度扫描云账号下的所有 UHost 实例 (匹配专有云多项目与可用区双重循环架构)
 func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
+	log.Printf("[UCloud-Sync] >>> 开始扫描专有云主机: BaseURL=%s, PublicKey=%.8s... <<<", c.BaseURL, c.PublicKey)
+
 	regionZones, err := c.GetRegionZones()
 	if err != nil || len(regionZones) == 0 {
-		// 兜底一个默认地域
+		log.Printf("[UCloud-Sync] 未获取到地域可用区组合 (err: %v)，将尝试默认扫描", err)
 		regionZones = []RegionZoneItem{{Region: "", Zone: ""}}
 	}
 
-	projects, _ := c.GetProjects()
-	if len(projects) == 0 {
+	projects, projErr := c.GetProjects()
+	if projErr != nil || len(projects) == 0 {
+		log.Printf("[UCloud-Sync] 未获取到多项目列表 (err: %v)，将尝试默认项目扫描", projErr)
 		projects = []map[string]string{{"projectId": "", "projectName": "默认项目"}}
 	}
 
 	var allInstances []CloudInstance
 	seenInstanceIDs := make(map[string]bool)
+	var lastErr error
+	scanSuccessCount := 0
 
 	for _, rz := range regionZones {
 		for _, proj := range projects {
 			projectID := proj["projectId"]
-			limit := 100
-			offset := 0
+			projName := proj["projectName"]
 
-			for {
-				reqData := map[string]string{
-					"Action": "DescribeUHostInstance",
-					"Limit":  strconv.Itoa(limit),
-					"Offset": strconv.Itoa(offset),
-				}
-				if rz.Region != "" {
-					reqData["Region"] = rz.Region
-				}
+			// 策略 1: 带 Zone 查询
+			hosts, err := c.DescribeUHostsWithZone(rz.Region, rz.Zone, projectID)
+			if err != nil {
+				lastErr = err
+				// 如果带 Zone 失败，降级为不带 Zone 查询
 				if rz.Zone != "" {
-					reqData["Zone"] = rz.Zone
+					hosts, err = c.DescribeUHostsWithZone(rz.Region, "", projectID)
 				}
-				if projectID != "" {
-					reqData["ProjectId"] = projectID
-				}
+			}
 
-				resp, err := c.Post(reqData)
-				if err != nil {
-					break
-				}
-
-				totalCount := 0
-				if tc, ok := resp["TotalCount"].(float64); ok {
-					totalCount = int(tc)
-				}
-
-				uhostSet, ok := resp["UHostSet"].([]interface{})
-				if !ok || len(uhostSet) == 0 {
-					break
-				}
-
-				for _, item := range uhostSet {
-					uMap, ok := item.(map[string]interface{})
-					if !ok {
-						continue
+			if err == nil {
+				scanSuccessCount++
+				for _, h := range hosts {
+					if !seenInstanceIDs[h.InstanceID] {
+						seenInstanceIDs[h.InstanceID] = true
+						allInstances = append(allInstances, h)
+						log.Printf("[UCloud-Sync] [发现主机] %s (ID:%s, 内网:%s, 外网/EIP:%s, 状态:%s) [地域:%s, 可用区:%s, 项目:%s]",
+							h.Name, h.InstanceID, h.PrivateIP, h.PublicIP, h.Status, rz.Region, rz.Zone, projName)
 					}
-
-					uHostID, _ := uMap["UHostId"].(string)
-					if uHostID == "" || seenInstanceIDs[uHostID] {
-						continue
-					}
-					seenInstanceIDs[uHostID] = true
-
-					name, _ := uMap["Name"].(string)
-					state, _ := uMap["State"].(string)
-					osName, _ := uMap["OsName"].(string)
-
-					var privateIP, publicIP string
-					if ipSet, ok := uMap["IPSet"].([]interface{}); ok {
-						for _, ipItem := range ipSet {
-							ipMap, ok := ipItem.(map[string]interface{})
-							if !ok {
-								continue
-							}
-							ipMode, _ := ipMap["IPMode"].(string)
-							if ipMode != "IPv4" && ipMode != "" {
-								continue
-							}
-							ipType, _ := ipMap["Type"].(string)
-							ipAddr, _ := ipMap["IP"].(string)
-
-							if strings.EqualFold(ipType, "Private") {
-								privateIP = ipAddr
-							} else if strings.EqualFold(ipType, "BGP") || strings.EqualFold(ipType, "Public") {
-								publicIP = ipAddr
-							}
-						}
-					}
-
-					allInstances = append(allInstances, CloudInstance{
-						InstanceID: uHostID,
-						Name:       name,
-						PrivateIP:  privateIP,
-						PublicIP:   publicIP,
-						Status:     state,
-						OS:         osName,
-					})
 				}
-
-				offset += limit
-				if offset >= totalCount || len(uhostSet) < limit {
-					break
-				}
+			} else {
+				lastErr = err
+				log.Printf("[UCloud-Sync] [跳过或异常] 地域=%s 可用区=%s 项目=%s(%s): %v", rz.Region, rz.Zone, projName, projectID, err)
 			}
 		}
 	}
 
+	// 如果双重循环没有找到任何主机且完全没有成功过，返回最后的错误
+	if len(allInstances) == 0 && scanSuccessCount == 0 && lastErr != nil {
+		return nil, fmt.Errorf("专有云接口调用全部失败，最后一次错误: %w", lastErr)
+	}
+
+	log.Printf("[UCloud-Sync] >>> 扫描结束: 共成功匹配并抓取到 %d 台主机实例 <<<", len(allInstances))
 	return allInstances, nil
 }
-

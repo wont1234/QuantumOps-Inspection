@@ -15028,6 +15028,23 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		}
 	}
 
+	// ── 优先级 3.5：通过节点主机名称（去掉 .IP 后缀）在 hosts 资产表中反查 ──
+	baseNodeName := node.Name
+	if dotIdx := strings.Index(node.Name, "."); dotIdx > 0 {
+		baseNodeName = node.Name[:dotIdx]
+	}
+	if baseNodeName != "" {
+		var hostByName struct {
+			IP  string
+			EIP string
+		}
+		if err := h.db.Table("hosts").Select("ip, eip").Where("name = ? OR name LIKE ?", baseNodeName, baseNodeName+"%").Limit(1).Scan(&hostByName).Error; err == nil {
+			if hostByName.IP != "" || hostByName.EIP != "" {
+				return hostByName.IP, hostByName.EIP
+			}
+		}
+	}
+
 	// ── 优先级 4：智能网段纠偏（杜绝把 10.68.* EIP 错挂在内部IP列） ──
 	reIP := regexp.MustCompile(`\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b`)
 	nameMatches := reIP.FindAllString(node.Name, -1)

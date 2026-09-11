@@ -30,6 +30,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -2228,10 +2229,17 @@ func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accoun
 	}
 
 	if account.Provider == "ucloud" {
+		log.Printf("[SyncCloudAccount] 开始同步 UCloud 账号 ID=%d (%s), BaseURL=%s", accountID, account.Name, account.BaseURL)
 		client := NewUCloudClient(account.BaseURL, account.AccessKey, account.SecretKey)
 		instances, err := client.FetchAllUHostsFromCloud()
 		if err != nil {
+			log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 拉取失败: %v", accountID, account.Name, err)
 			return 0, fmt.Errorf("拉取专有云主机失败: %w", err)
+		}
+
+		if len(instances) == 0 {
+			log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 接口请求成功，但云平台返回主机实例数为 0", accountID, account.Name)
+			return 0, fmt.Errorf("云网关连通成功，但该账号名下当前未查询到任何云主机（已遍历可用区与项目）")
 		}
 
 		syncedCount := 0
@@ -2244,23 +2252,41 @@ func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accoun
 				continue
 			}
 
+			// 1. 优先按 CloudInstanceID 查找
 			existHost, err := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, instance.InstanceID)
-			if err == nil && existHost != nil {
+			// 2. 次选按主内网 IP 或 EIP 查找存量主机
+			if err != nil || existHost == nil {
+				if instance.PrivateIP != "" {
+					existHost, _ = hostUseCase.hostRepo.GetByIP(ctx, instance.PrivateIP)
+				}
+				if existHost == nil && instance.PublicIP != "" {
+					existHost, _ = hostUseCase.hostRepo.GetByIP(ctx, instance.PublicIP)
+				}
+			}
+
+			if existHost != nil {
 				existHost.Type = "cloud"
 				existHost.CloudProvider = account.Provider
 				existHost.CloudAccountID = accountID
+				existHost.CloudInstanceID = instance.InstanceID
 				if groupID > 0 {
 					existHost.GroupID = groupID
 				}
-				existHost.Name = instance.Name
+				if instance.Name != "" {
+					existHost.Name = instance.Name
+				}
 				if instance.PrivateIP != "" {
 					existHost.IP = instance.PrivateIP
 				}
 				if instance.PublicIP != "" {
 					existHost.EIP = instance.PublicIP
 				}
+				if instance.OS != "" {
+					existHost.OS = instance.OS
+				}
 				resetAgentState(existHost)
 				_ = hostUseCase.hostRepo.Update(ctx, existHost)
+				log.Printf("[SyncCloudAccount] 更新存量主机: ID=%d, Name=%s, 内网=%s, EIP=%s", existHost.ID, existHost.Name, existHost.IP, existHost.EIP)
 			} else {
 				newHost := &Host{
 					Name:            instance.Name,
@@ -2277,10 +2303,12 @@ func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accoun
 					OS:              instance.OS,
 				}
 				_ = hostUseCase.hostRepo.Create(ctx, newHost)
+				log.Printf("[SyncCloudAccount] 新增云主机: Name=%s, 内网=%s, EIP=%s", newHost.Name, newHost.IP, newHost.EIP)
 			}
 			syncedCount++
 		}
 
+		log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 成功同步入库 %d 台云主机", accountID, account.Name, syncedCount)
 		return syncedCount, nil
 	}
 

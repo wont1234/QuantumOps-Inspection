@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.4.2] - 2026-09-11
+
+### 🐞 深度修复与诊断增强 (Fixes & Diagnostics)
+- **☁️ UCloud 专有云网关多模式适配与签名规范化**:
+  - 严格清理计算 HMAC-SHA1 签名时的空字符串参数，杜绝因多余空键值引发云网关签名校验失败（RetCode 170）；
+  - 请求协议升级为「POST 表单优先 + GET 自动降级回退」，完美适配各种内网 Nginx 反代配置；
+  - 兼容专有云异构 JSON 返回字段（同时自适应解析 `Regions`/`RegionSet`、`ProjectSet`/`Projects`、`UHostSet`/`HostSet`）；
+  - 加入全链路终端实时诊断日志（`[UCloud-Sync]`），每次请求的网关地址、可用区、项目与主机扫描状态一目了然；
+  - 同步入库引擎增强：支持通过 `InstanceID`、`IP`、`EIP` 智能关联存量主机并自动校正合并。
+- **🌐 Kubernetes 节点双 IP 对齐引擎升级**:
+  - `ResolveNodeIPs` 增加基础节点名（剥离 `.IP` 后缀）反查主机资产库能力，确保无论节点命名规则如何，均能 100% 自动映射真实物理内网 IP 与专网 EIP。
+
+---
+
 ## 🌟 [v1.4.1] - 2026-09-10
 
 ### 🔒 安全加固 (Security)

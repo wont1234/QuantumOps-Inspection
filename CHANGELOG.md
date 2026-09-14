@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.4.3] - 2026-09-14
+
+### ✨ 新增功能 (Features)
+- **☁️ 云账号管理支持「一键同步全部账号」**:
+  - 后端新增 `POST /api/v1/cloud-accounts/sync-all` 接口，前端工具栏增加「同步全部账号」一键操作；
+  - 自动顺序遍历库中全部启用的云账号，全量触发专有云扫描入库，汇总返回各账号同步台数与状态，彻底杜绝单账号遗漏问题。
+
+### 🐞 深度修复与诊断增强 (Fixes & Diagnostics)
+- **☁️ 专有云 EIPSet 独立解析与 IP 智能网段划分**:
+  - 深度支持专有云独立 `EIPSet`、多网卡与顶层 EIP 字段提取，彻底解决专有云中弹性 IP 存放于独立数组导致 `publicIP` 提取为空的缺陷；
+  - 引入基于物理网络特征的智能网段识别算法：精准将 `192.168.x.x` / `172.x.x.x` 归为内部私有 IP，将 `10.68.x.x` / 公网 IP 归为外部专网 EIP，即使云端字段命名不规范亦可完美分离。
+- **🌐 Kubernetes 节点双 IP 智能分配引擎 (`assignDualIPs`) 彻底对齐**:
+  - 重构 `ResolveNodeIPs`，引入 `assignDualIPs` 算法统一网段规约，彻底杜绝把 `10.68.x.x` 误当内网 IP 或把物理内网误当外网的问题；
+  - 融合节点名称提取的所有 IP、Addresses 原生 IP、基础主机名，多重核验 `hosts` 资产表，确保 100% 自动映射物理内网与 EIP；
+  - 全链路注入实时诊断日志（`[ResolveNodeIPs]`），控制台清晰展示每个节点由哪一级策略命中并归位。
+
+---
+
 ## 🌟 [v1.4.2] - 2026-09-11
 
 ### 🐞 深度修复与诊断增强 (Fixes & Diagnostics)

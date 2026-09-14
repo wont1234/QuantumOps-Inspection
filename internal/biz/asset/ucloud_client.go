@@ -334,34 +334,79 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 			state := getStringFromMap(uMap, "State", "Status", "state")
 			osName := getStringFromMap(uMap, "OsName", "OS", "os_name")
 
-			var privateIP, publicIP string
+			// 收集所有候选 IP
+			var allCandidateIPs []string
+			addIP := func(ip string) {
+				ip = strings.TrimSpace(ip)
+				if ip != "" && !strings.Contains(ip, ":") { // 只取 IPv4
+					for _, existing := range allCandidateIPs {
+						if existing == ip {
+							return
+						}
+					}
+					allCandidateIPs = append(allCandidateIPs, ip)
+				}
+			}
+
+			// 1. 从 IPSet 提取
 			if ipSet, ok := uMap["IPSet"].([]interface{}); ok {
 				for _, ipItem := range ipSet {
-					ipMap, ok := ipItem.(map[string]interface{})
-					if !ok {
-						continue
-					}
-					ipMode := getStringFromMap(ipMap, "IPMode", "mode")
-					if ipMode != "" && !strings.EqualFold(ipMode, "IPv4") {
-						continue
-					}
-					ipType := getStringFromMap(ipMap, "Type", "type")
-					ipAddr := getStringFromMap(ipMap, "IP", "ip")
-
-					if strings.EqualFold(ipType, "Private") {
-						privateIP = ipAddr
-					} else if strings.EqualFold(ipType, "BGP") || strings.EqualFold(ipType, "Public") {
-						publicIP = ipAddr
+					if ipMap, ok := ipItem.(map[string]interface{}); ok {
+						addIP(getStringFromMap(ipMap, "IP", "ip", "Ip", "Address"))
 					}
 				}
 			}
 
-			// 如果没从 IPSet 解析出，兜底尝试单字段
-			if privateIP == "" {
-				privateIP = getStringFromMap(uMap, "PrivateIP", "PrivateIp", "VpcIP", "IP")
+			// 2. 从 EIPSet 提取（专有云常见的独立弹性 IP 列表）
+			if eipSet := getSliceFromMap(uMap, "EIPSet", "EipSet", "EIPs", "Eips"); len(eipSet) > 0 {
+				for _, eipItem := range eipSet {
+					if eipMap, ok := eipItem.(map[string]interface{}); ok {
+						addIP(getStringFromMap(eipMap, "EIP", "Eip", "IP", "ip", "Ip", "EIPAddr"))
+					} else if eipStr, ok := eipItem.(string); ok {
+						addIP(eipStr)
+					}
+				}
 			}
-			if publicIP == "" {
-				publicIP = getStringFromMap(uMap, "PublicIP", "PublicIp", "EIP", "BGP")
+
+			// 3. 从单字段提取
+			addIP(getStringFromMap(uMap, "PrivateIP", "PrivateIp", "VpcIP", "VPCIP", "IP", "ip"))
+			addIP(getStringFromMap(uMap, "PublicIP", "PublicIp", "EIP", "Eip", "BGP", "ExternalIP"))
+
+			// 4. 网段特征智能分类
+			var privateIP, publicIP string
+			for _, ip := range allCandidateIPs {
+				if strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "172.") || (strings.HasPrefix(ip, "10.") && !strings.HasPrefix(ip, "10.68.")) {
+					if privateIP == "" {
+						privateIP = ip
+					}
+				} else if strings.HasPrefix(ip, "10.68.") || !strings.HasPrefix(ip, "10.") {
+					if publicIP == "" {
+						publicIP = ip
+					}
+				}
+			}
+
+			// 如果只有 1 个 IP 且还没分类
+			if len(allCandidateIPs) == 1 {
+				singleIP := allCandidateIPs[0]
+				if strings.HasPrefix(singleIP, "10.68.") {
+					publicIP = singleIP
+				} else {
+					privateIP = singleIP
+				}
+			} else if len(allCandidateIPs) > 1 {
+				// 如果分类后仍有缺失，按顺序兜底填充
+				if privateIP == "" && len(allCandidateIPs) > 0 {
+					privateIP = allCandidateIPs[0]
+				}
+				if publicIP == "" && len(allCandidateIPs) > 1 {
+					for _, ip := range allCandidateIPs {
+						if ip != privateIP {
+							publicIP = ip
+							break
+						}
+					}
+				}
 			}
 
 			if uHostID != "" {

@@ -889,6 +889,49 @@ func (s *HostService) SyncCloudAccount(c *gin.Context) {
 	})
 }
 
+// SyncAllCloudAccounts 一键同步所有启用的云账号主机
+// @Summary 一键全量同步所有云账号主机
+// @Description 遍历所有已启用的云账号，全量拉取主机资产并入库
+// @Tags 资产管理-云账号
+// @Accept json
+// @Produce json
+// @Security Bearer
+// @Success 200 {object} response.Response "全部同步完成"
+// @Router /api/v1/cloud-accounts/sync-all [post]
+func (s *HostService) SyncAllCloudAccounts(c *gin.Context) {
+	accounts, err := s.cloudUseCase.GetAll(c.Request.Context())
+	if err != nil {
+		response.ErrorCode(c, http.StatusInternalServerError, "获取云账号列表失败: "+err.Error())
+		return
+	}
+
+	totalSynced := 0
+	accountResults := make([]gin.H, 0)
+	for _, acc := range accounts {
+		synced, err := s.cloudUseCase.SyncCloudAccountHosts(c.Request.Context(), acc.ID, 0, s.hostUseCase)
+		status := "成功"
+		errMsg := ""
+		if err != nil {
+			status = "失败"
+			errMsg = err.Error()
+		} else {
+			totalSynced += synced
+		}
+		accountResults = append(accountResults, gin.H{
+			"id":     acc.ID,
+			"name":   acc.Name,
+			"synced": synced,
+			"status": status,
+			"error":  errMsg,
+		})
+	}
+
+	response.SuccessWithMessage(c, fmt.Sprintf("全部云账号同步完成，共抓取入库 %d 台云主机", totalSynced), gin.H{
+		"totalSynced": totalSynced,
+		"accounts":    accountResults,
+	})
+}
+
 // ImportCloudAccountsFromExcel 批量导入云平台账号 (Excel)
 // @Summary 批量导入云账号
 // @Description 上传包含平台地址、账号、密码、状态、备注、公钥、私钥的 Excel 文件批量导入云账号

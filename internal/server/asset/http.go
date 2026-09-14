@@ -147,6 +147,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.RouterGroup) {
 		cloudAccounts.PUT("/:id", s.hostService.UpdateCloudAccount)
 		cloudAccounts.DELETE("/:id", s.hostService.DeleteCloudAccount)
 		cloudAccounts.POST("/:id/sync", s.hostService.SyncCloudAccount)
+		cloudAccounts.POST("/sync-all", s.hostService.SyncAllCloudAccounts)
 		cloudAccounts.POST("/import", s.hostService.ImportFromCloud)
 		cloudAccounts.POST("/import-excel", s.hostService.ImportCloudAccountsFromExcel)
 	}

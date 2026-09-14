@@ -162,6 +162,11 @@ export const syncCloudAccount = (id: number) => {
   return request.post(`/api/v1/cloud-accounts/${id}/sync`)
 }
 
+// 一键全量同步所有云账号主机
+export const syncAllCloudAccounts = () => {
+  return request.post<{ totalSynced: number; accounts: any[]; message: string }>('/api/v1/cloud-accounts/sync-all')
+}
+
 // 批量导入云账号 (Excel)
 export const importCloudAccountsExcel = (file: File) => {
   const formData = new FormData()

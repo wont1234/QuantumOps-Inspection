@@ -12,6 +12,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <el-button @click="handleSyncAllAccounts" :loading="syncAllLoading" class="black-button">
+          <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
+          同步全部账号
+        </el-button>
         <el-button @click="showExcelImportDialog = true" class="black-button">
           <el-icon style="margin-right: 6px;"><Upload /></el-icon>
           导入账号 (Excel)
@@ -408,12 +412,14 @@ import {
   getCloudInstances,
   getCloudRegions,
   syncCloudAccount,
+  syncAllCloudAccounts,
   importCloudAccountsExcel
 } from '@/api/host'
 import { getGroupTree } from '@/api/assetGroup'
 
 const loading = ref(false)
 const syncingId = ref<number | null>(null)
+const syncAllLoading = ref(false)
 const accountList = ref<any[]>([])
 
 // 批量导入账号 Excel 相关
@@ -562,6 +568,20 @@ const handleSyncAccount = async (row: any) => {
     ElMessage.error(`同步失败: ${error.response?.data?.message || error.message}`)
   } finally {
     syncingId.value = null
+  }
+}
+
+// 一键同步所有云账号
+const handleSyncAllAccounts = async () => {
+  try {
+    syncAllLoading.value = true
+    const res: any = await syncAllCloudAccounts()
+    ElMessage.success(res?.message || '全部账号主机同步完成')
+    loadAccountList()
+  } catch (error: any) {
+    ElMessage.error(`全量同步失败: ${error.response?.data?.message || error.message}`)
+  } finally {
+    syncAllLoading.value = false
   }
 }
 

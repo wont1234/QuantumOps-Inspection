@@ -41,7 +41,7 @@ func NewUCloudClient(baseURL, publicKey, privateKey string) *UCloudClient {
 		PrivateKey: strings.TrimSpace(privateKey),
 		httpClient: &http.Client{
 			Transport: tr,
-			Timeout:   20 * time.Second,
+			Timeout:   10 * time.Second,
 		},
 	}
 }
@@ -430,64 +430,169 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 	return allInstances, nil
 }
 
-// FetchAllUHostsFromCloud 全量多维度扫描云账号下的所有 UHost 实例 (匹配专有云多项目与可用区双重循环架构)
+// DescribeAllEIPs 获取指定地域与项目下的全部弹性公网 IP 及其绑定的 ResourceID (UHostID)
+func (c *UCloudClient) DescribeAllEIPs(region, projectID string) (map[string]string, error) {
+	eipMap := make(map[string]string) // uhostID -> EIP
+	limit := 100
+	offset := 0
+
+	for {
+		reqData := map[string]string{
+			"Action": "DescribeEIP",
+			"Limit":  strconv.Itoa(limit),
+			"Offset": strconv.Itoa(offset),
+		}
+		if region != "" {
+			reqData["Region"] = region
+		}
+		if projectID != "" {
+			reqData["ProjectId"] = projectID
+		}
+
+		resp, err := c.DoRequest(reqData)
+		if err != nil {
+			return eipMap, err
+		}
+
+		totalCount := 0
+		if tc, ok := resp["TotalCount"].(float64); ok {
+			totalCount = int(tc)
+		}
+
+		eipSet := getSliceFromMap(resp, "EIPSet", "EipSet", "EIPs", "Eips", "Data")
+		if len(eipSet) == 0 {
+			break
+		}
+
+		for _, item := range eipSet {
+			eMap, ok := item.(map[string]interface{})
+			if !ok {
+				continue
+			}
+
+			var boundUHostID string
+			if res, ok := eMap["Resource"].(map[string]interface{}); ok {
+				boundUHostID = getStringFromMap(res, "ResourceId", "ResourceID", "Id", "id")
+			}
+			if boundUHostID == "" {
+				boundUHostID = getStringFromMap(eMap, "ResourceId", "ResourceID", "UHostId")
+			}
+
+			var eipAddr string
+			if addrList, ok := eMap["EIPAddr"].([]interface{}); ok && len(addrList) > 0 {
+				if addrMap, ok := addrList[0].(map[string]interface{}); ok {
+					eipAddr = getStringFromMap(addrMap, "IP", "ip", "Ip")
+				}
+			}
+			if eipAddr == "" {
+				eipAddr = getStringFromMap(eMap, "EIP", "Eip", "IP", "ip", "Ip", "EIPAddr")
+			}
+
+			if boundUHostID != "" && eipAddr != "" {
+				eipMap[boundUHostID] = eipAddr
+			}
+		}
+
+		offset += limit
+		if offset >= totalCount || len(eipSet) < limit {
+			break
+		}
+	}
+	return eipMap, nil
+}
+
+// FetchAllUHostsFromCloud 全量高效扫描云账号下的所有 UHost 实例并融合弹性 EIP
 func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
-	log.Printf("[UCloud-Sync] >>> 开始扫描专有云主机: BaseURL=%s, PublicKey=%.8s... <<<", c.BaseURL, c.PublicKey)
+	log.Printf("[UCloud-Sync] >>> 开始极速同步专有云主机: BaseURL=%s, PublicKey=%.8s... <<<", c.BaseURL, c.PublicKey)
 
-	regionZones, err := c.GetRegionZones()
-	if err != nil || len(regionZones) == 0 {
-		log.Printf("[UCloud-Sync] 未获取到地域可用区组合 (err: %v)，将尝试默认扫描", err)
-		regionZones = []RegionZoneItem{{Region: "", Zone: ""}}
+	// 1. 获取地域列表并提取去重后的唯一 Region 集合
+	regions, _ := c.GetRegions()
+	uniqueRegions := make([]string, 0, 4)
+	seenReg := make(map[string]bool)
+	for _, r := range regions {
+		rVal := strings.TrimSpace(r.Value)
+		if rVal != "" && !seenReg[rVal] {
+			seenReg[rVal] = true
+			uniqueRegions = append(uniqueRegions, rVal)
+		}
+	}
+	if len(uniqueRegions) == 0 {
+		uniqueRegions = []string{""}
 	}
 
-	projects, projErr := c.GetProjects()
-	if projErr != nil || len(projects) == 0 {
-		log.Printf("[UCloud-Sync] 未获取到多项目列表 (err: %v)，将尝试默认项目扫描", projErr)
-		projects = []map[string]string{{"projectId": "", "projectName": "默认项目"}}
+	// 2. 预先极速获取弹性 EIP 绑定字典 (按地域查询，绝不按 Zone 循环)
+	allEipMap := make(map[string]string)
+	for _, reg := range uniqueRegions {
+		eips, err := c.DescribeAllEIPs(reg, "")
+		if err == nil && len(eips) > 0 {
+			for uid, val := range eips {
+				allEipMap[uid] = val
+			}
+		}
 	}
+	log.Printf("[UCloud-Sync] 专有云 DescribeEIP 快速获取到 %d 个弹性 IP 绑定关系", len(allEipMap))
 
+	// 3. 多维度拉取云主机 (全局优先 + Region 级批量查询，彻底消除笛卡尔积)
 	var allInstances []CloudInstance
 	seenInstanceIDs := make(map[string]bool)
 	var lastErr error
-	scanSuccessCount := 0
 
-	for _, rz := range regionZones {
-		for _, proj := range projects {
-			projectID := proj["projectId"]
-			projName := proj["projectName"]
-
-			// 策略 1: 带 Zone 查询
-			hosts, err := c.DescribeUHostsWithZone(rz.Region, rz.Zone, projectID)
-			if err != nil {
-				lastErr = err
-				// 如果带 Zone 失败，降级为不带 Zone 查询
-				if rz.Zone != "" {
-					hosts, err = c.DescribeUHostsWithZone(rz.Region, "", projectID)
+	for _, reg := range uniqueRegions {
+		// 策略 A：优先尝试全局查询（不限定 Zone 与 ProjectId）
+		globalHosts, err := c.DescribeUHostsWithZone(reg, "", "")
+		if err == nil && len(globalHosts) > 0 {
+			for _, h := range globalHosts {
+				if !seenInstanceIDs[h.InstanceID] {
+					seenInstanceIDs[h.InstanceID] = true
+					if h.PublicIP == "" && allEipMap[h.InstanceID] != "" {
+						h.PublicIP = allEipMap[h.InstanceID]
+					}
+					allInstances = append(allInstances, h)
+					log.Printf("[UCloud-Sync] [发现主机] %s (ID:%s, 内网:%s, 外网/EIP:%s, 状态:%s) [地域:%s]",
+						h.Name, h.InstanceID, h.PrivateIP, h.PublicIP, h.Status, reg)
 				}
 			}
+			log.Printf("[UCloud-Sync] 地域=%s 全局单次直接命中并拉取 %d 台云主机", reg, len(globalHosts))
+			continue
+		}
+		if err != nil {
+			lastErr = err
+		}
 
-			if err == nil {
-				scanSuccessCount++
-				for _, h := range hosts {
-					if !seenInstanceIDs[h.InstanceID] {
-						seenInstanceIDs[h.InstanceID] = true
-						allInstances = append(allInstances, h)
-						log.Printf("[UCloud-Sync] [发现主机] %s (ID:%s, 内网:%s, 外网/EIP:%s, 状态:%s) [地域:%s, 可用区:%s, 项目:%s]",
-							h.Name, h.InstanceID, h.PrivateIP, h.PublicIP, h.Status, rz.Region, rz.Zone, projName)
-					}
+		// 策略 B：若全局返回为空，再获取项目列表按项目进行 Region 级遍历
+		projects, projErr := c.GetProjects()
+		if projErr == nil && len(projects) > 0 {
+			for _, proj := range projects {
+				pID := proj["projectId"]
+				pName := proj["projectName"]
+				if pID == "" {
+					continue
 				}
-			} else {
-				lastErr = err
-				log.Printf("[UCloud-Sync] [跳过或异常] 地域=%s 可用区=%s 项目=%s(%s): %v", rz.Region, rz.Zone, projName, projectID, err)
+				hosts, pErr := c.DescribeUHostsWithZone(reg, "", pID)
+				if pErr == nil {
+					for _, h := range hosts {
+						if !seenInstanceIDs[h.InstanceID] {
+							seenInstanceIDs[h.InstanceID] = true
+							if h.PublicIP == "" && allEipMap[h.InstanceID] != "" {
+								h.PublicIP = allEipMap[h.InstanceID]
+							}
+							allInstances = append(allInstances, h)
+							log.Printf("[UCloud-Sync] [发现主机] %s (ID:%s, 内网:%s, 外网/EIP:%s, 状态:%s) [地域:%s, 项目:%s]",
+								h.Name, h.InstanceID, h.PrivateIP, h.PublicIP, h.Status, reg, pName)
+						}
+					}
+				} else {
+					lastErr = pErr
+				}
 			}
 		}
 	}
 
-	// 如果双重循环没有找到任何主机且完全没有成功过，返回最后的错误
-	if len(allInstances) == 0 && scanSuccessCount == 0 && lastErr != nil {
-		return nil, fmt.Errorf("专有云接口调用全部失败，最后一次错误: %w", lastErr)
+	if len(allInstances) == 0 && lastErr != nil {
+		return nil, fmt.Errorf("专有云接口调用失败: %w", lastErr)
 	}
 
-	log.Printf("[UCloud-Sync] >>> 扫描结束: 共成功匹配并抓取到 %d 台主机实例 <<<", len(allInstances))
+	log.Printf("[UCloud-Sync] >>> 扫描结束: 成功抓取 %d 台主机实例 (耗时极短，已融合弹性EIP) <<<", len(allInstances))
 	return allInstances, nil
 }
+

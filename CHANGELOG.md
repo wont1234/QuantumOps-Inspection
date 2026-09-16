@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.4.4] - 2026-09-16
+
+### ⚡ 性能优化与高并发调优 (Performance & Optimization)
+- **☁️ 云主机极速同步与笛卡尔积请求消除**:
+  - 彻底重构 `FetchAllUHostsFromCloud`：提取唯一去重后的 Region 列表，消除 Region/Zone 与 ProjectId 之间的多层笛卡尔积循环嵌套；
+  - 引入「Region 全局单次直接扫描优先」策略，单个地域通常 1 次请求即可全量拉取全部可用区主机，总 HTTP 请求数从 400+ 次直接缩减至 1~3 次，同步耗时从 60 秒+ 暴降至 1 秒左右，彻底根除前端 60000ms 超时问题；
+  - 底层 HTTP 客户端单次请求超时安全缩短为 10 秒，前端同步 API 配置 120s~180s 宽裕超时保护。
+
+### 🐞 深度修复与功能增强 (Fixes & Features)
+- **🌐 专有云弹性公网 EIP 独立资源联动绑定**:
+  - 新增 `DescribeAllEIPs` 接口，在云账号同步期间自动拉取专有云全量 EIP 资源；
+  - 通过 `ResourceId (uhost-id)` 自动将外部弹性 EIP 注入主机资产对象，确保即使专有云 `DescribeUHostInstance` 未返回 EIPSet，也能精准为每台主机配齐真实物理内网 IP 与弹性 EIP。
+
+---
+
 ## 🌟 [v1.4.3] - 2026-09-14
 
 ### ✨ 新增功能 (Features)

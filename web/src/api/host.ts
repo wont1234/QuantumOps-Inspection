@@ -157,14 +157,18 @@ export const deleteHostFile = (hostId: number, path: string) => {
   return request.delete(`/api/v1/hosts/${hostId}/files`, { data: { path } })
 }
 
-// 一键同步云账号主机
+// 一键同步云账号主机 (设置 120s 充裕超时)
 export const syncCloudAccount = (id: number) => {
-  return request.post(`/api/v1/cloud-accounts/${id}/sync`)
+  return request.post(`/api/v1/cloud-accounts/${id}/sync`, {}, { timeout: 120000 })
 }
 
-// 一键全量同步所有云账号主机
+// 一键全量同步所有云账号主机 (设置 180s 充裕超时)
 export const syncAllCloudAccounts = () => {
-  return request.post<{ totalSynced: number; accounts: any[]; message: string }>('/api/v1/cloud-accounts/sync-all')
+  return request.post<{ totalSynced: number; accounts: any[]; message: string }>(
+    '/api/v1/cloud-accounts/sync-all',
+    {},
+    { timeout: 180000 }
+  )
 }
 
 // 批量导入云账号 (Excel)

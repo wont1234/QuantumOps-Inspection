@@ -14964,7 +14964,7 @@ type ClusterNodeSummary struct {
 	ExternalIP   string `json:"externalIP"`
 }
 
-// assignDualIPs 智能网段归位算法：无论输入来源如何，自动将 192.168.*/172.* 分配给内部IP，10.68.*/公网IP 分配给外部EIP
+// assignDualIPs 智能网段归位算法：无论输入来源如何，自动将 192.168.*/172.* 分配给内部IP，10.68.*/10.110.*/公网IP 分配给外部EIP
 func assignDualIPs(ip1, ip2, rawInternal, rawExternal, nameIP string) (internalIP, externalIP string) {
 	all := make([]string, 0, 5)
 	add := func(s string) {
@@ -14985,11 +14985,21 @@ func assignDualIPs(ip1, ip2, rawInternal, rawExternal, nameIP string) (internalI
 	add(nameIP)
 
 	for _, ip := range all {
-		if strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "172.") || (strings.HasPrefix(ip, "10.") && !strings.HasPrefix(ip, "10.68.")) {
+		if strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "172.") {
 			if internalIP == "" {
 				internalIP = ip
 			}
-		} else if strings.HasPrefix(ip, "10.68.") || !strings.HasPrefix(ip, "10.") {
+		} else if strings.HasPrefix(ip, "10.68.") || strings.HasPrefix(ip, "10.110.") {
+			if externalIP == "" {
+				externalIP = ip
+			}
+		} else if strings.HasPrefix(ip, "10.") {
+			// 其余 10.* 段优先分配给内部内网
+			if internalIP == "" {
+				internalIP = ip
+			}
+		} else {
+			// 公网 IP 归为外部 EIP
 			if externalIP == "" {
 				externalIP = ip
 			}
@@ -14998,7 +15008,7 @@ func assignDualIPs(ip1, ip2, rawInternal, rawExternal, nameIP string) (internalI
 
 	// 兜底补全
 	if internalIP == "" && externalIP == "" && len(all) > 0 {
-		if strings.HasPrefix(all[0], "10.68.") {
+		if strings.HasPrefix(all[0], "10.68.") || strings.HasPrefix(all[0], "10.110.") {
 			externalIP = all[0]
 		} else {
 			internalIP = all[0]
@@ -15019,7 +15029,44 @@ func assignDualIPs(ip1, ip2, rawInternal, rawExternal, nameIP string) (internalI
 		}
 	}
 
+	// 杜绝同一个 IP 赋值给两边
+	if internalIP != "" && internalIP == externalIP {
+		if strings.HasPrefix(internalIP, "10.68.") || strings.HasPrefix(internalIP, "10.110.") {
+			internalIP = ""
+		} else {
+			externalIP = ""
+		}
+	}
+
 	return internalIP, externalIP
+}
+
+// extractNodeNameTailIP 从节点名称末尾提取合法 IPv4 地址（如 node0081.192.168.129.198 -> 192.168.129.198）
+func extractNodeNameTailIP(name string) string {
+	parts := strings.Split(name, ".")
+	if len(parts) >= 4 {
+		candidate := strings.Join(parts[len(parts)-4:], ".")
+		subparts := strings.Split(candidate, ".")
+		if len(subparts) == 4 {
+			valid := true
+			for _, s := range subparts {
+				n, err := strconv.Atoi(s)
+				if err != nil || n < 0 || n > 255 {
+					valid = false
+					break
+				}
+			}
+			if valid {
+				return candidate
+			}
+		}
+	}
+	reIP := regexp.MustCompile(`\b((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})\b`)
+	matches := reIP.FindAllString(name, -1)
+	if len(matches) > 0 {
+		return matches[len(matches)-1]
+	}
+	return ""
 }
 
 // ResolveNodeIPs 免注解智能对齐节点内网 IP 与 EIP
@@ -15029,7 +15076,7 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		return "", ""
 	}
 
-	// 1. 提取 Node 自身上报的所有原生 IP 与名称 IP
+	// 1. 提取 Node 自身上报的所有原生 IP 与名称末尾 IP
 	var rawInternalIP, rawExternalIP string
 	for _, addr := range node.Status.Addresses {
 		if addr.Type == v1.NodeInternalIP {
@@ -15039,12 +15086,7 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		}
 	}
 
-	reIP := regexp.MustCompile(`\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b`)
-	nameMatches := reIP.FindAllString(node.Name, -1)
-	var nameIP string
-	if len(nameMatches) > 0 {
-		nameIP = nameMatches[len(nameMatches)-1]
-	}
+	nameIP := extractNodeNameTailIP(node.Name)
 
 	checkIPs := make([]string, 0, 4)
 	addCheckIP := func(ip string) {
@@ -15074,8 +15116,8 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 			EIP string
 		}
 		if err := h.db.Table("hosts").Select("ip, eip").Where("cloud_instance_id = ?", uhostID).Limit(1).Scan(&host).Error; err == nil {
-			if host.IP != "" || host.EIP != "" {
-				iIP, eIP := assignDualIPs(host.IP, host.EIP, rawInternalIP, rawExternalIP, nameIP)
+			iIP, eIP := assignDualIPs(host.IP, host.EIP, rawInternalIP, rawExternalIP, nameIP)
+			if iIP != "" && eIP != "" {
 				log.Printf("[ResolveNodeIPs] 节点 %s 命中 UhostID=%s: 内部IP=%s, 外部IP=%s", node.Name, uhostID, iIP, eIP)
 				return iIP, eIP
 			}
@@ -15089,48 +15131,71 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		query = query.Where("cluster_name = ?", clusterName)
 	}
 	if err := query.Order("id desc").First(&mapping).Error; err == nil {
-		if mapping.InternalIP != "" || mapping.ExternalIP != "" {
-			iIP, eIP := assignDualIPs(mapping.InternalIP, mapping.ExternalIP, rawInternalIP, rawExternalIP, nameIP)
+		iIP, eIP := assignDualIPs(mapping.InternalIP, mapping.ExternalIP, rawInternalIP, rawExternalIP, nameIP)
+		if iIP != "" && eIP != "" {
 			log.Printf("[ResolveNodeIPs] 节点 %s 命中映射表: 内部IP=%s, 外部IP=%s", node.Name, iIP, eIP)
 			return iIP, eIP
 		}
 	}
 
-	// ── 优先级 3：通过 checkIPs 在 hosts 资产表中反查 ──
+	// ── 优先级 3：通过 checkIPs 在 hosts 资产表中反查（杜绝单边直接截断，必须能补齐双 IP 才 return）──
 	if len(checkIPs) > 0 {
-		var host struct {
-			IP  string
-			EIP string
+		var candidateHosts []struct {
+			IP   string
+			EIP  string
+			Name string
 		}
-		if err := h.db.Table("hosts").Select("ip, eip").Where("ip IN (?) OR eip IN (?)", checkIPs, checkIPs).Limit(1).Scan(&host).Error; err == nil {
-			if host.IP != "" || host.EIP != "" {
-				iIP, eIP := assignDualIPs(host.IP, host.EIP, rawInternalIP, rawExternalIP, nameIP)
-				log.Printf("[ResolveNodeIPs] 节点 %s 命中 IP反查(checkIPs=%v): host.IP=%s, host.EIP=%s -> 内部IP=%s, 外部IP=%s",
-					node.Name, checkIPs, host.IP, host.EIP, iIP, eIP)
-				return iIP, eIP
+		if err := h.db.Table("hosts").Select("ip, eip, name").Where("ip IN (?) OR eip IN (?)", checkIPs, checkIPs).Find(&candidateHosts).Error; err == nil && len(candidateHosts) > 0 {
+			// 3.1 优先寻找完整双 IP 记录
+			for _, ch := range candidateHosts {
+				iIP, eIP := assignDualIPs(ch.IP, ch.EIP, rawInternalIP, rawExternalIP, nameIP)
+				if iIP != "" && eIP != "" {
+					log.Printf("[ResolveNodeIPs] 节点 %s 命中 IP反查(完整双IP): 内部IP=%s, 外部IP=%s", node.Name, iIP, eIP)
+					return iIP, eIP
+				}
 			}
 		}
 	}
 
 	// ── 优先级 3.5：通过节点主机名称（去掉 .IP 后缀）在 hosts 资产表中反查 ──
 	if baseNodeName != "" {
-		var hostByName struct {
-			IP  string
-			EIP string
+		var candidateHosts []struct {
+			IP   string
+			EIP  string
+			Name string
 		}
-		if err := h.db.Table("hosts").Select("ip, eip").Where("name = ? OR name LIKE ?", baseNodeName, baseNodeName+"%").Limit(1).Scan(&hostByName).Error; err == nil {
-			if hostByName.IP != "" || hostByName.EIP != "" {
-				iIP, eIP := assignDualIPs(hostByName.IP, hostByName.EIP, rawInternalIP, rawExternalIP, nameIP)
-				log.Printf("[ResolveNodeIPs] 节点 %s 命中 名称反查(baseName=%s): host.IP=%s, host.EIP=%s -> 内部IP=%s, 外部IP=%s",
-					node.Name, baseNodeName, hostByName.IP, hostByName.EIP, iIP, eIP)
+		if err := h.db.Table("hosts").Select("ip, eip, name").Where("name = ? OR name LIKE ?", baseNodeName, "%"+baseNodeName+"%").Limit(10).Scan(&candidateHosts).Error; err == nil {
+			for _, ch := range candidateHosts {
+				iIP, eIP := assignDualIPs(ch.IP, ch.EIP, rawInternalIP, rawExternalIP, nameIP)
+				if iIP != "" && eIP != "" {
+					log.Printf("[ResolveNodeIPs] 节点 %s 命中 名称反查(baseName=%s): 内部IP=%s, 外部IP=%s", node.Name, baseNodeName, iIP, eIP)
+					return iIP, eIP
+				}
+			}
+		}
+	}
+
+	// ── 优先级 3.8：内置权威离线对照表保底（覆盖 638 台专有云主机与物理内网/EIP的完整对照）──
+	for _, cip := range checkIPs {
+		if refInternal, refExternal := LookupReferenceNodeIP(cip, node.Name); refInternal != "" && refExternal != "" {
+			iIP, eIP := assignDualIPs(refInternal, refExternal, rawInternalIP, rawExternalIP, nameIP)
+			if iIP != "" && eIP != "" {
+				log.Printf("[ResolveNodeIPs] 节点 %s 命中 内置权威对照库(cip=%s): 内部IP=%s, 外部IP=%s", node.Name, cip, iIP, eIP)
 				return iIP, eIP
 			}
+		}
+	}
+	if refInternal, refExternal := LookupReferenceNodeIP("", node.Name); refInternal != "" && refExternal != "" {
+		iIP, eIP := assignDualIPs(refInternal, refExternal, rawInternalIP, rawExternalIP, nameIP)
+		if iIP != "" && eIP != "" {
+			log.Printf("[ResolveNodeIPs] 节点 %s 命中 内置权威对照库(名称匹配): 内部IP=%s, 外部IP=%s", node.Name, iIP, eIP)
+			return iIP, eIP
 		}
 	}
 
 	// ── 优先级 4：智能网段纠偏兜底 ──
 	iIP, eIP := assignDualIPs("", "", rawInternalIP, rawExternalIP, nameIP)
-	log.Printf("[ResolveNodeIPs] 节点 %s 未在资产库匹配到记录(checkIPs=%v, baseName=%s) -> 网段纠偏输出: 内部IP=%s, 外部IP=%s",
+	log.Printf("[ResolveNodeIPs] 节点 %s 未能完全匹配双 IP(checkIPs=%v, baseName=%s) -> 网段规约输出: 内部IP=%s, 外部IP=%s",
 		node.Name, checkIPs, baseNodeName, iIP, eIP)
 	return iIP, eIP
 }

@@ -348,38 +348,91 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 				}
 			}
 
-			// 1. 从 IPSet 提取
+			var privateIP, publicIP string
+
+			// 1. 优先从 IPSet 根据专有云原生 Type 精准提取
+			// 规范：Type=="Private" 为物理内网 IP；Type=="BGP"/"Public"/"External" 为弹性外网/专网 EIP
 			if ipSet, ok := uMap["IPSet"].([]interface{}); ok {
 				for _, ipItem := range ipSet {
 					if ipMap, ok := ipItem.(map[string]interface{}); ok {
-						addIP(getStringFromMap(ipMap, "IP", "ip", "Ip", "Address"))
+						ip := getStringFromMap(ipMap, "IP", "ip", "Ip", "Address")
+						ipType := strings.ToLower(getStringFromMap(ipMap, "Type", "type"))
+						ipMode := getStringFromMap(ipMap, "IPMode", "ipMode")
+						if ipMode != "" && ipMode != "IPv4" {
+							continue
+						}
+						if ip == "" || strings.Contains(ip, ":") {
+							continue
+						}
+						addIP(ip)
+						if ipType == "private" {
+							if privateIP == "" {
+								privateIP = ip
+							}
+						} else if ipType == "bgp" || ipType == "public" || ipType == "external" {
+							if publicIP == "" {
+								publicIP = ip
+							}
+						}
 					}
 				}
 			}
 
-			// 2. 从 EIPSet 提取（专有云常见的独立弹性 IP 列表）
+			// 2. 从 EIPSet 提取独立弹性 IP
 			if eipSet := getSliceFromMap(uMap, "EIPSet", "EipSet", "EIPs", "Eips"); len(eipSet) > 0 {
 				for _, eipItem := range eipSet {
+					var eip string
 					if eipMap, ok := eipItem.(map[string]interface{}); ok {
-						addIP(getStringFromMap(eipMap, "EIP", "Eip", "IP", "ip", "Ip", "EIPAddr"))
+						eip = getStringFromMap(eipMap, "EIP", "Eip", "IP", "ip", "Ip", "EIPAddr")
 					} else if eipStr, ok := eipItem.(string); ok {
-						addIP(eipStr)
+						eip = eipStr
+					}
+					if eip != "" && !strings.Contains(eip, ":") {
+						addIP(eip)
+						if publicIP == "" {
+							publicIP = eip
+						}
 					}
 				}
 			}
 
 			// 3. 从单字段提取
-			addIP(getStringFromMap(uMap, "PrivateIP", "PrivateIp", "VpcIP", "VPCIP", "IP", "ip"))
-			addIP(getStringFromMap(uMap, "PublicIP", "PublicIp", "EIP", "Eip", "BGP", "ExternalIP"))
+			if priv := getStringFromMap(uMap, "PrivateIP", "PrivateIp", "VpcIP", "VPCIP"); priv != "" {
+				addIP(priv)
+				if privateIP == "" {
+					privateIP = priv
+				}
+			}
+			if pub := getStringFromMap(uMap, "PublicIP", "PublicIp", "EIP", "Eip", "BGP", "ExternalIP"); pub != "" {
+				addIP(pub)
+				if publicIP == "" {
+					publicIP = pub
+				}
+			}
 
-			// 4. 网段特征智能分类
-			var privateIP, publicIP string
+			// 4. 网段特征智能兜底分类（解决部分只给了单 IP 列表未带明确 Type 的情况）
+			// 规约：
+			// - 物理内网：192.168.*, 172.16-31.*, 10.x (除 10.68.* 与 10.110.* 之外)
+			// - 弹性 EIP：10.68.* (GDC 专网 EIP), 10.110.* (龙兴工厂专网 EIP), 以及公网 IP
 			for _, ip := range allCandidateIPs {
-				if strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "172.") || (strings.HasPrefix(ip, "10.") && !strings.HasPrefix(ip, "10.68.")) {
+				if ip == privateIP || ip == publicIP {
+					continue
+				}
+				if strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "172.") {
 					if privateIP == "" {
 						privateIP = ip
 					}
-				} else if strings.HasPrefix(ip, "10.68.") || !strings.HasPrefix(ip, "10.") {
+				} else if strings.HasPrefix(ip, "10.68.") || strings.HasPrefix(ip, "10.110.") {
+					if publicIP == "" {
+						publicIP = ip
+					}
+				} else if strings.HasPrefix(ip, "10.") {
+					// 其余 10.* 段优先补给内网
+					if privateIP == "" {
+						privateIP = ip
+					}
+				} else {
+					// 公网 IP
 					if publicIP == "" {
 						publicIP = ip
 					}
@@ -389,15 +442,24 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 			// 如果只有 1 个 IP 且还没分类
 			if len(allCandidateIPs) == 1 {
 				singleIP := allCandidateIPs[0]
-				if strings.HasPrefix(singleIP, "10.68.") {
-					publicIP = singleIP
+				if strings.HasPrefix(singleIP, "10.68.") || strings.HasPrefix(singleIP, "10.110.") {
+					if publicIP == "" {
+						publicIP = singleIP
+					}
 				} else {
-					privateIP = singleIP
+					if privateIP == "" {
+						privateIP = singleIP
+					}
 				}
 			} else if len(allCandidateIPs) > 1 {
-				// 如果分类后仍有缺失，按顺序兜底填充
+				// 如果分类后仍有缺失，按候选列表兜底补充
 				if privateIP == "" && len(allCandidateIPs) > 0 {
-					privateIP = allCandidateIPs[0]
+					for _, ip := range allCandidateIPs {
+						if ip != publicIP {
+							privateIP = ip
+							break
+						}
+					}
 				}
 				if publicIP == "" && len(allCandidateIPs) > 1 {
 					for _, ip := range allCandidateIPs {

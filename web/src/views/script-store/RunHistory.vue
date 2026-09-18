@@ -129,9 +129,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="duration" label="耗时" width="100">
+        <el-table-column prop="duration" label="耗时" width="120">
           <template #default="{ row }">
-            {{ row.duration }} ms
+            <el-tooltip :content="`${row.duration} ms`" placement="top">
+              <span>{{ formatDuration(row.duration) }}</span>
+            </el-tooltip>
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="执行时间" width="170">
@@ -714,6 +716,16 @@ function formatTime(isoStr: string) {
   if (!isoStr) return '-'
   const d = new Date(isoStr)
   return d.toLocaleString('zh-CN', { hour12: false })
+}
+
+function formatDuration(ms: number) {
+  if (!ms || ms <= 0) return '0 ms'
+  if (ms < 1000) return `${ms} ms`
+  const totalSecs = ms / 1000
+  if (totalSecs < 60) return `${totalSecs.toFixed(1)} 秒`
+  const mins = Math.floor(totalSecs / 60)
+  const remSecs = Math.floor(totalSecs % 60)
+  return remSecs > 0 ? `${mins}分${remSecs}秒` : `${mins}分钟`
 }
 
 function formatSize(bytes: number) {

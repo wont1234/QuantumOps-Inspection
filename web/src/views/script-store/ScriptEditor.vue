@@ -71,7 +71,24 @@
                 </el-col>
                 <el-col :span="12">
                   <el-form-item label="超时时间 (秒)">
-                    <el-input-number v-model="form.timeout" :min="5" :max="600" style="width: 100%" />
+                    <el-input-number
+                      v-model="form.timeout"
+                      :min="5"
+                      :max="86400"
+                      :step="30"
+                      style="width: 100%"
+                    />
+                    <div class="timeout-hint">
+                      <span>⏱️ 换算：<b>{{ formatTimeoutHint(form.timeout) }}</b> (上限 86400秒/24小时)</span>
+                    </div>
+                    <div class="timeout-presets">
+                      <span class="preset-label">快捷：</span>
+                      <el-button link type="primary" size="small" @click="form.timeout = 60">1分钟</el-button>
+                      <el-button link type="primary" size="small" @click="form.timeout = 300">5分钟</el-button>
+                      <el-button link type="primary" size="small" @click="form.timeout = 600">10分钟</el-button>
+                      <el-button link type="primary" size="small" @click="form.timeout = 1800">30分钟</el-button>
+                      <el-button link type="primary" size="small" @click="form.timeout = 3600">1小时</el-button>
+                    </div>
                   </el-form-item>
                 </el-col>
               </el-row>
@@ -265,6 +282,19 @@ async function loadScript() {
   }
 }
 
+function formatTimeoutHint(seconds: number) {
+  if (!seconds || seconds <= 0) return '默认 60 秒 (1 分钟)'
+  if (seconds < 60) return `${seconds} 秒`
+  if (seconds < 3600) {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return secs > 0 ? `${mins} 分 ${secs} 秒` : `${mins} 分钟`
+  }
+  const hours = Math.floor(seconds / 3600)
+  const remMins = Math.floor((seconds % 3600) / 60)
+  return remMins > 0 ? `${hours} 小时 ${remMins} 分钟` : `${hours} 小时`
+}
+
 onMounted(loadScript)
 </script>
 
@@ -343,6 +373,26 @@ onMounted(loadScript)
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.timeout-hint {
+  font-size: 12px;
+  color: var(--el-color-primary);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.timeout-presets {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.preset-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .right-panel {

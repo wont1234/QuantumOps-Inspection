@@ -119,7 +119,7 @@
             </div>
             <div class="info-row">
               <span class="info-label">超时时间</span>
-              <span class="info-value">{{ script?.timeout || 60 }} 秒</span>
+              <span class="info-value">{{ formatTimeoutText(script?.timeout || 60) }}</span>
             </div>
             <div class="info-row">
               <span class="info-label">状态</span>
@@ -151,7 +151,9 @@
           </div>
           <div v-else-if="lastDuration > 0" class="duration-box">
             <el-icon><Timer /></el-icon>
-            耗时：{{ lastDuration }} ms
+            <el-tooltip :content="`${lastDuration} ms`" placement="top">
+              <span>耗时：{{ formatDuration(lastDuration) }}</span>
+            </el-tooltip>
           </div>
           <div v-else class="duration-box text-muted">尚未执行</div>
         </el-card>
@@ -560,6 +562,29 @@ function addLine(type: string, content: string) {
 function copyOutput() {
   const text = outputLines.value.map(l => l.content).join('')
   navigator.clipboard.writeText(text).then(() => ElMessage.success('已复制到剪贴板'))
+}
+
+function formatTimeoutText(seconds: number) {
+  if (!seconds || seconds <= 0) return '60 秒 (1分钟)'
+  if (seconds < 60) return `${seconds} 秒`
+  if (seconds < 3600) {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return secs > 0 ? `${seconds} 秒 (${mins}分${secs}秒)` : `${seconds} 秒 (${mins}分钟)`
+  }
+  const hours = Math.floor(seconds / 3600)
+  const remMins = Math.floor((seconds % 3600) / 60)
+  return remMins > 0 ? `${seconds} 秒 (${hours}小时${remMins}分)` : `${seconds} 秒 (${hours}小时)`
+}
+
+function formatDuration(ms: number) {
+  if (!ms || ms <= 0) return '0 ms'
+  if (ms < 1000) return `${ms} ms`
+  const totalSecs = ms / 1000
+  if (totalSecs < 60) return `${totalSecs.toFixed(1)} 秒`
+  const mins = Math.floor(totalSecs / 60)
+  const remSecs = Math.floor(totalSecs % 60)
+  return `${mins} 分 ${remSecs} 秒`
 }
 
 // 下载产物

@@ -101,7 +101,7 @@
         <div class="card-meta">
           <span class="meta-item">
             <el-icon><Timer /></el-icon>
-            {{ script.timeout || 60 }}s 超时
+            {{ formatTimeoutText(script.timeout || 60) }} 超时
           </span>
           <span class="meta-item">{{ formatTime(script.createdAt) }}</span>
         </div>
@@ -278,6 +278,19 @@ function categoryType(cat: string): 'primary' | 'success' | 'warning' | 'danger'
 function formatTime(t: string) {
   if (!t) return ''
   return t.replace('T', ' ').substring(0, 16)
+}
+
+function formatTimeoutText(seconds: number) {
+  if (!seconds || seconds <= 0) return '60s'
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return secs > 0 ? `${mins}分${secs}秒` : `${mins}分钟`
+  }
+  const hours = Math.floor(seconds / 3600)
+  const remMins = Math.floor((seconds % 3600) / 60)
+  return remMins > 0 ? `${hours}小时${remMins}分` : `${hours}小时`
 }
 
 onMounted(fetchScripts)

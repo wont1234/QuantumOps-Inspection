@@ -11,9 +11,10 @@
 | 模块类别 | Linux 服务器实际路径 | 说明 / 验证命令 |
 | :--- | :--- | :--- |
 | **后端二进制** | `/opt/opshub/bin/opshub` | systemd 服务主程序 (`systemctl cat opshub`) |
-| **前端静态网页** | `/usr/share/nginx/html/` | Nginx 默认 Web 静态资源根目录 (`grep -rn "root" /etc/nginx/`) |
+| **前端静态网页** | **`/opt/opshub/web/dist`** | Nginx `root` 实际指向路径（`nginx -T \| grep root` 可确认） |
 | **配置文件** | `/etc/opshub/config.yaml` | 后端核心配置文件 |
 | **强制覆盖技巧** | `\cp -rf` 或 `/bin/cp -rf` | Linux root 默认开启 `alias cp='cp -i'`，加 `\` 可**跳过频繁的 yes 确认** |
+| **路径确认命令** | `nginx -T 2>/dev/null \| grep -E "root\|alias"` | 查看 Nginx 实际 Web 根目录，**路径因服务器配置而异，部署前必查** |
 
 ---
 
@@ -72,9 +73,13 @@ systemctl status opshub --no-pager
 #### 步骤 B：Linux 服务器替换
 将 `web/dist` 打包为 `dist.zip`（或直接将 `dist` 目录内所有文件）上传至服务器 `/tmp/`，在 Linux 终端执行：
 ```bash
-# 1. 解压并强制覆盖到 Nginx 静态目录 (/usr/share/nginx/html/)
+# 【第一步】确认你的 Nginx 真实 Web 根目录（路径因服务器配置而异！）
+nginx -T 2>/dev/null | grep -E "root|alias"
+# 本项目实际路径为：/opt/opshub/web/dist
+
+# 1. 解压并强制覆盖到 Nginx 实际 root 路径
 unzip -o /tmp/dist.zip -d /tmp/dist_temp
-\cp -rf /tmp/dist_temp/dist/* /usr/share/nginx/html/ 2>/dev/null || \cp -rf /tmp/dist_temp/* /usr/share/nginx/html/
+\cp -rf /tmp/dist_temp/dist/* /opt/opshub/web/dist/ 2>/dev/null || \cp -rf /tmp/dist_temp/* /opt/opshub/web/dist/
 rm -rf /tmp/dist_temp
 
 # 2. 重载 Nginx（无需重启 opshub 后端服务）
@@ -107,9 +112,9 @@ systemctl stop opshub
 chmod +x /tmp/release-pack/opshub
 \cp -f /tmp/release-pack/opshub /opt/opshub/bin/opshub
 
-# 3. 覆盖前端静态资源到 Nginx 目录（双目录保险）
-\cp -rf /tmp/release-pack/web-dist/* /usr/share/nginx/html/ 2>/dev/null
-\cp -rf /tmp/release-pack/web-dist/* /usr/local/nginx/html/ 2>/dev/null
+# 3. 覆盖前端静态资源到 Nginx 实际 root 路径
+# ⚠️ 注意：路径以 `nginx -T | grep root` 输出为准，本项目实际为 /opt/opshub/web/dist
+\cp -rf /tmp/release-pack/web-dist/* /opt/opshub/web/dist/
 
 # 4. 启动后端并重载 Nginx
 systemctl start opshub

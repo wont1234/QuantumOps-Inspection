@@ -133,6 +133,12 @@ export interface NodeInfo {
   memoryCapacity: string
   cpuUsed: number
   memoryUsed: number
+  cpuPercent?: number
+  memoryPercent?: number
+  alertLevel?: 'normal' | 'warning' | 'critical'
+  clusterId?: number
+  clusterName?: string
+  clusterAlias?: string
   podCount: number
   podCapacity: number
   schedulable: boolean

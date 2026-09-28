@@ -97,14 +97,17 @@ func (w *NodeWatcher) Stop() {
 }
 
 type detectedNodeInfo struct {
-	Cluster      string
-	NodeIP       string
-	Instance     string
-	Job          string
-	Status       int // 1: online, 0: offline
-	DataSourceID uint
-	Reason       string
-	ReasonDetail string
+	Cluster       string
+	NodeIP        string
+	Instance      string
+	Job           string
+	Status        int // 1: online, 0: offline
+	DataSourceID  uint
+	Reason        string
+	ReasonDetail  string
+	CPUPercent    float64
+	MemoryPercent float64
+	AlertLevel    string // "normal", "warning", "critical"
 }
 
 func (w *NodeWatcher) checkAllNodes() {
@@ -199,6 +202,20 @@ func (w *NodeWatcher) checkAllNodes() {
 			fmt.Printf("[NodeWatcher] Node RECOVERED: %s (%s)\n", current.NodeIP, current.Cluster)
 			w.recordRecoveryEvent(current, now)
 		}
+
+		// 资源水位梯度告警检测与实时 WebSocket 广播 (≥75% 警告, ≥85% 严重)
+		if current.AlertLevel == "critical" || current.AlertLevel == "warning" {
+			BroadcastAlertWS(gin.H{
+				"type":          "node_resource_alert",
+				"cluster":       current.Cluster,
+				"nodeIP":        current.NodeIP,
+				"instance":      current.Instance,
+				"cpuPercent":    current.CPUPercent,
+				"memoryPercent": current.MemoryPercent,
+				"alertLevel":    current.AlertLevel,
+				"message":       fmt.Sprintf("集群 [%s] 节点 [%s] 资源超限！CPU: %.1f%%, 内存: %.1f%% (告警等级: %s)", current.Cluster, current.NodeIP, current.CPUPercent, current.MemoryPercent, current.AlertLevel),
+			})
+		}
 	}
 }
 
@@ -228,7 +245,41 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 		}
 	}
 
-	// 2. 查询节点 Ready 状态 (Ready=1为在线, 0为离线)
+	// 2. 查询各节点当前 CPU 使用率 (若有 Prometheus / NodeExporter 指标)
+	cpuUsageMap := make(map[string]float64)
+	if cpuResp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{
+		"query": `(1 - (avg by (instance, node) (rate(node_cpu_seconds_total{mode="idle"}[2m])))) * 100`,
+	}, nil); err == nil {
+		for _, s := range extractPromSeriesFromResponse(cpuResp) {
+			target := s.metric["node"]
+			if target == "" {
+				target = s.metric["instance"]
+			}
+			ip := extractBareIP(target)
+			if ip != "" && s.value > 0 {
+				cpuUsageMap[ip] = s.value
+			}
+		}
+	}
+
+	// 3. 查询各节点当前内存使用率 (若有 Prometheus / NodeExporter 指标)
+	memUsageMap := make(map[string]float64)
+	if memResp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{
+		"query": `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100`,
+	}, nil); err == nil {
+		for _, s := range extractPromSeriesFromResponse(memResp) {
+			target := s.metric["node"]
+			if target == "" {
+				target = s.metric["instance"]
+			}
+			ip := extractBareIP(target)
+			if ip != "" && s.value > 0 {
+				memUsageMap[ip] = s.value
+			}
+		}
+	}
+
+	// 4. 查询节点 Ready 状态 (Ready=1为在线, 0为离线)
 	var nodes []detectedNodeInfo
 	queries := []struct {
 		query       string
@@ -309,17 +360,29 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 				}
 			}
 
+			cpuVal := cpuUsageMap[nodeIP]
+			memVal := memUsageMap[nodeIP]
+			alertLevel := "normal"
+			if cpuVal >= 85.0 || memVal >= 85.0 {
+				alertLevel = "critical"
+			} else if cpuVal >= 75.0 || memVal >= 75.0 {
+				alertLevel = "warning"
+			}
+
 			key := fmt.Sprintf("%s|%s", clusterName, nodeIP)
 			if existing, ok := tempMap[key]; !ok || status == 1 || existing.Status == 0 {
 				tempMap[key] = detectedNodeInfo{
-					Cluster:      clusterName,
-					NodeIP:       nodeIP,
-					Instance:     rawInstance,
-					Job:          displayJob,
-					Status:       status,
-					DataSourceID: ds.ID,
-					Reason:       reason,
-					ReasonDetail: reasonDetail,
+					Cluster:       clusterName,
+					NodeIP:        nodeIP,
+					Instance:      rawInstance,
+					Job:           displayJob,
+					Status:        status,
+					DataSourceID:  ds.ID,
+					Reason:        reason,
+					ReasonDetail:  reasonDetail,
+					CPUPercent:    cpuVal,
+					MemoryPercent: memVal,
+					AlertLevel:    alertLevel,
 				}
 			}
 		}

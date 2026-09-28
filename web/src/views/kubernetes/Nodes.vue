@@ -20,6 +20,24 @@
           <div class="stat-value">{{ readyNodeCount }}</div>
         </div>
       </div>
+      <div class="stat-card stat-clickable" :class="{ 'stat-active': searchAlertLevel === 'warning' }" @click="toggleAlertFilter('warning')">
+        <div class="stat-icon stat-icon-yellow">
+          <el-icon><WarnTriangleFilled /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">⚠️ 预警节点 (≥75%)</div>
+          <div class="stat-value" style="color: #d97706;">{{ warningNodeCount }}</div>
+        </div>
+      </div>
+      <div class="stat-card stat-clickable" :class="{ 'stat-active': searchAlertLevel === 'critical' }" @click="toggleAlertFilter('critical')">
+        <div class="stat-icon stat-icon-red">
+          <el-icon><Warning /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">🚨 严重超标 (≥85%)</div>
+          <div class="stat-value" style="color: #dc2626;">{{ criticalNodeCount }}</div>
+        </div>
+      </div>
       <div class="stat-card">
         <div class="stat-icon stat-orange">
           <el-icon><Odometer /></el-icon>
@@ -72,10 +90,12 @@
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           刷新
         </el-button>
-        <el-button class="black-button" @click="handleExportAllNodes" :loading="exportingAll">
-          <el-icon style="margin-right: 6px;"><Download /></el-icon>
-          全量导出 (Excel)
-        </el-button>
+        <el-tooltip content="导出包含各集群资源水位汇总 (Sheet 1) 及全量节点监控明细 (Sheet 2) 的专业报表" placement="top">
+          <el-button class="black-button" @click="handleExportAllNodes" :loading="exportingAll">
+            <el-icon style="margin-right: 6px;"><Download /></el-icon>
+            全量导出双Sheet (Excel)
+          </el-button>
+        </el-tooltip>
         <el-button class="black-button" @click="showImportDialog = true">
           <el-icon style="margin-right: 6px;"><Upload /></el-icon>
           导入集群信息
@@ -99,6 +119,23 @@
             <el-icon class="search-icon"><Search /></el-icon>
           </template>
         </el-input>
+
+        <el-select
+          v-model="searchAlertLevel"
+          placeholder="资源水位告警"
+          clearable
+          @change="handleSearch"
+          class="filter-select"
+          style="min-width: 165px;"
+        >
+          <template #prefix>
+            <el-icon class="search-icon"><WarnTriangleFilled /></el-icon>
+          </template>
+          <el-option label="全部告警状态" value="" />
+          <el-option label="🚨 严重告警 (≥85%)" value="critical" />
+          <el-option label="⚠️ 资源预警 (≥75%)" value="warning" />
+          <el-option label="🟢 负载正常 (<75%)" value="normal" />
+        </el-select>
 
         <el-select
           v-model="searchStatus"
@@ -306,6 +343,14 @@
         </template>
       </el-table-column>
 
+      <el-table-column v-if="selectedClusterId === 0" label="所属集群" min-width="140">
+        <template #default="{ row }">
+          <el-tag size="small" type="info" effect="plain" style="font-weight: 500;">
+            {{ row.clusterAlias || row.clusterName || '-' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+
       <el-table-column label="状态" min-width="90" align="center">
         <template #default="{ row }">
           <el-tag
@@ -357,25 +402,82 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="CPU" min-width="130">
+      <el-table-column label="CPU 实测使用率" min-width="170">
         <template #default="{ row }">
-          <div class="resource-cell">
+          <div class="resource-cell" style="width: 100%;">
             <div class="resource-icon resource-icon-cpu">
               <el-icon :size="14"><Cpu /></el-icon>
             </div>
-            <span class="resource-value">{{ formatCPUWithUsage(row) }}</span>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                <span class="resource-value">{{ formatCPUWithUsage(row) }}</span>
+                <span :style="{ fontWeight: '600', color: getAlertColor(row.cpuPercent) }">
+                  {{ (row.cpuPercent || 0).toFixed(1) }}%
+                </span>
+              </div>
+              <el-progress
+                :percentage="Math.min(100, Math.round(row.cpuPercent || 0))"
+                :status="getProgressStatus(row.cpuPercent)"
+                :stroke-width="5"
+                :show-text="false"
+              />
+            </div>
           </div>
         </template>
       </el-table-column>
 
-      <el-table-column label="内存" min-width="130">
+      <el-table-column label="内存实测使用率" min-width="170">
         <template #default="{ row }">
-          <div class="resource-cell">
+          <div class="resource-cell" style="width: 100%;">
             <div class="resource-icon resource-icon-memory">
               <el-icon :size="14"><Coin /></el-icon>
             </div>
-            <span class="resource-value">{{ formatMemoryWithUsage(row) }}</span>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                <span class="resource-value">{{ formatMemoryWithUsage(row) }}</span>
+                <span :style="{ fontWeight: '600', color: getAlertColor(row.memoryPercent) }">
+                  {{ (row.memoryPercent || 0).toFixed(1) }}%
+                </span>
+              </div>
+              <el-progress
+                :percentage="Math.min(100, Math.round(row.memoryPercent || 0))"
+                :status="getProgressStatus(row.memoryPercent)"
+                :stroke-width="5"
+                :show-text="false"
+              />
+            </div>
           </div>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="告警梯度" min-width="115" align="center">
+        <template #default="{ row }">
+          <el-tag
+            v-if="row.alertLevel === 'critical'"
+            type="danger"
+            effect="dark"
+            size="small"
+            style="font-weight: 600;"
+          >
+            🚨 严重 (≥85%)
+          </el-tag>
+          <el-tag
+            v-else-if="row.alertLevel === 'warning'"
+            type="warning"
+            effect="dark"
+            size="small"
+            style="font-weight: 600;"
+          >
+            ⚠️ 预警 (≥75%)
+          </el-tag>
+          <el-tag
+            v-else
+            type="success"
+            effect="plain"
+            size="small"
+          >
+            🟢 正常
+          </el-tag>
         </template>
       </el-table-column>
 
@@ -1221,12 +1323,12 @@ const handleExportAllNodes = async () => {
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `all_clusters_nodes_${new Date().toISOString().slice(0, 10)}.xlsx`
+    link.download = `集群资源水位与节点监控明细报表_${new Date().toISOString().slice(0, 10)}.xlsx`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
-    ElMessage.success('全量集群节点导出成功')
+    ElMessage.success('全量集群双Sheet监控报表导出成功')
   } catch (error: any) {
     ElMessage.error(`导出失败: ${error.message || '网络错误'}`)
   } finally {
@@ -1265,6 +1367,7 @@ const batchTaintForm = ref({
 const searchName = ref('')
 const searchStatus = ref('')
 const searchRole = ref('')
+const searchAlertLevel = ref('')
 
 // 分页状态
 const currentPage = ref(1)
@@ -1399,6 +1502,10 @@ const filteredNodeList = computed(() => {
     result = result.filter(node => node.roles === searchRole.value)
   }
 
+  if (searchAlertLevel.value) {
+    result = result.filter(node => node.alertLevel === searchAlertLevel.value)
+  }
+
   return result
 })
 
@@ -1413,6 +1520,41 @@ const paginatedNodeList = computed(() => {
 const readyNodeCount = computed(() => {
   return nodeList.value.filter(node => node.status === 'Ready').length
 })
+
+const warningNodeCount = computed(() => {
+  return nodeList.value.filter(node => node.alertLevel === 'warning').length
+})
+
+const criticalNodeCount = computed(() => {
+  return nodeList.value.filter(node => node.alertLevel === 'critical').length
+})
+
+const toggleAlertFilter = (level: string) => {
+  if (searchAlertLevel.value === level) {
+    searchAlertLevel.value = ''
+  } else {
+    searchAlertLevel.value = level
+  }
+  currentPage.value = 1
+}
+
+const getAlertColor = (percent?: number) => {
+  if (!percent) return '#67c23a'
+  if (percent >= 85) return '#f56c6c'
+  if (percent >= 75) return '#e6a23c'
+  return '#67c23a'
+}
+
+const getProgressStatus = (percent?: number) => {
+  if (!percent) return 'success'
+  if (percent >= 85) return 'exception'
+  if (percent >= 75) return 'warning'
+  return 'success'
+}
+
+const getActiveClusterId = (node?: NodeInfo | null) => {
+  return node?.clusterId || selectedClusterId.value || 0
+}
 
 const totalPodCount = computed(() => {
   const usedPods = nodeList.value.reduce((sum, node) => sum + (node.podCount || 0), 0)
@@ -1705,10 +1847,12 @@ const showNodeMonitor = async (row: NodeInfo) => {
 }
 
 const loadSelectedNodeMetrics = async () => {
-  if (!selectedNode.value || !selectedClusterId.value) return
+  if (!selectedNode.value) return
+  const cid = selectedNode.value.clusterId || selectedClusterId.value
+  if (!cid) return
   monitorLoading.value = true
   try {
-    const metrics = await getNodeMetrics(selectedClusterId.value, selectedNode.value.name)
+    const metrics = await getNodeMetrics(cid, selectedNode.value.name)
     monitorMetrics.value = metrics
     appendMonitorHistory(metrics)
     await nextTick()
@@ -1907,15 +2051,16 @@ ${labelsStr}
 
 // 跳转到节点详情页
 const goToNodeDetail = (row: NodeInfo) => {
-  const cluster = clusterList.value.find(c => c.id === selectedClusterId.value)
+  const targetClusterId = row.clusterId || selectedClusterId.value
+  const cluster = clusterList.value.find(c => c.id === targetClusterId)
   router.push({
     name: 'K8sNodeDetail',
     params: {
-      clusterId: selectedClusterId.value,
+      clusterId: targetClusterId,
       nodeName: row.name
     },
     query: {
-      clusterName: cluster?.alias || cluster?.name
+      clusterName: cluster?.alias || cluster?.name || row.clusterAlias || row.clusterName
     }
   })
 }
@@ -2211,10 +2356,14 @@ const handleSizeChange = (size: number) => {
 const loadClusters = async () => {
   try {
     const data = await getClusterList()
-    clusterList.value = data || []
+    const activeClusters = data || []
+    clusterList.value = [
+      { id: 0, name: 'all', alias: '🌐 全部集群 (跨集群汇总)', status: 1 } as Cluster,
+      ...activeClusters
+    ]
     if (clusterList.value.length > 0) {
       const savedClusterId = localStorage.getItem('nodes_selected_cluster_id')
-      if (savedClusterId) {
+      if (savedClusterId !== null && savedClusterId !== undefined) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
         selectedClusterId.value = exists ? savedId : clusterList.value[0].id
@@ -2230,7 +2379,7 @@ const loadClusters = async () => {
 
 // 切换集群
 const handleClusterChange = async () => {
-  if (selectedClusterId.value) {
+  if (selectedClusterId.value !== undefined && selectedClusterId.value !== null) {
     localStorage.setItem('nodes_selected_cluster_id', selectedClusterId.value.toString())
   }
   // 切换集群时重置分页
@@ -2240,7 +2389,7 @@ const handleClusterChange = async () => {
 
 // 加载节点列表
 const loadNodes = async () => {
-  if (!selectedClusterId.value) return
+  if (selectedClusterId.value === undefined || selectedClusterId.value === null) return
 
   loading.value = true
   try {
@@ -3103,8 +3252,8 @@ onUnmounted(() => {
 /* 统计卡片 */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
   margin-bottom: 12px;
 }
 
@@ -3112,11 +3261,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 20px;
+  padding: 16px 20px;
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
   transition: all 0.3s ease;
+  position: relative;
 }
 
 .stat-card:hover {
@@ -3124,19 +3274,27 @@ onUnmounted(() => {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
+.stat-clickable {
+  cursor: pointer;
+}
+
+.stat-active {
+  box-shadow: 0 0 0 2px #d4af37, 0 4px 20px rgba(212, 175, 55, 0.2);
+}
+
 .stat-icon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32px;
+  font-size: 28px;
   flex-shrink: 0;
 }
 
 .stat-icon .el-icon {
-  font-size: 32px;
+  font-size: 28px;
   color: inherit;
 }
 
@@ -3150,6 +3308,18 @@ onUnmounted(() => {
   background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
   color: #d4af37;
   border: 1px solid #d4af37;
+}
+
+.stat-icon-yellow {
+  background: linear-gradient(135deg, #78350f 0%, #b45309 100%);
+  color: #fef3c7;
+  border: 1px solid #f59e0b;
+}
+
+.stat-icon-red {
+  background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%);
+  color: #fee2e2;
+  border: 1px solid #ef4444;
 }
 
 .stat-orange {

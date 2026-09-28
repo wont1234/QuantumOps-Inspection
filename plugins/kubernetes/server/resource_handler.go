@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -37,6 +38,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -156,6 +158,12 @@ type NodeInfo struct {
 	PodCIDR        string          `json:"podCIDR"`        // Pod CIDR
 	ProviderID     string          `json:"providerID"`     // Provider ID
 	Conditions     []NodeCondition `json:"conditions"`     // 节点条件
+	ClusterID      uint            `json:"clusterId,omitempty"`
+	ClusterName    string          `json:"clusterName,omitempty"`
+	ClusterAlias   string          `json:"clusterAlias,omitempty"`
+	CPUPercent     float64         `json:"cpuPercent"`     // CPU使用率(0-100)
+	MemoryPercent  float64         `json:"memoryPercent"`  // 内存使用率(0-100)
+	AlertLevel     string          `json:"alertLevel"`     // 告警评级: normal / warning / critical
 }
 
 // TaintInfo 污点信息
@@ -354,14 +362,6 @@ type NodePodMetricInfo struct {
 // @Router /plugins/kubernetes/resources/nodes [get]
 func (h *ResourceHandler) ListNodes(c *gin.Context) {
 	clusterIDStr := c.Query("clusterId")
-	clusterID, err := strconv.ParseUint(clusterIDStr, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    400,
-			"message": "无效的集群ID",
-		})
-		return
-	}
 
 	// 获取当前登录用户 ID
 	userIDVal, exists := c.Get("user_id")
@@ -382,36 +382,123 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 		return
 	}
 
-	// 使用用户的凭据获取 clientset（实现权限隔离）
-	clientset, err := h.clusterService.GetClientsetForUser(c.Request.Context(), uint(clusterID), currentUserID)
-	if err != nil {
-		if h.handleGetClientsetError(c, err) {
+	// 支持跨集群全量聚合（clusterId 为 0 或 "all" 或空）
+	if clusterIDStr == "0" || clusterIDStr == "all" {
+		var clusters []models.Cluster
+		if err := h.db.Find(&clusters).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "获取集群列表失败: " + err.Error(),
+			})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "获取集群连接失败: " + err.Error(),
+
+		var allNodes []NodeInfo
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+
+		for _, cluster := range clusters {
+			if cluster.Status == models.ClusterStatusDisabled {
+				continue
+			}
+			wg.Add(1)
+			go func(cl models.Cluster) {
+				defer wg.Done()
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+
+				clNodes, err := h.getNodesForCluster(ctx, cl, currentUserID)
+				if err == nil && len(clNodes) > 0 {
+					mu.Lock()
+					allNodes = append(allNodes, clNodes...)
+					mu.Unlock()
+				}
+			}(cluster)
+		}
+		wg.Wait()
+
+		// 排序：优先按告警等级（critical -> warning -> normal），同等级按集群与节点名称
+		sort.Slice(allNodes, func(i, j int) bool {
+			levelScore := func(lvl string) int {
+				switch lvl {
+				case "critical":
+					return 3
+				case "warning":
+					return 2
+				default:
+					return 1
+				}
+			}
+			si, sj := levelScore(allNodes[i].AlertLevel), levelScore(allNodes[j].AlertLevel)
+			if si != sj {
+				return si > sj
+			}
+			if allNodes[i].ClusterName != allNodes[j].ClusterName {
+				return allNodes[i].ClusterName < allNodes[j].ClusterName
+			}
+			return allNodes[i].Name < allNodes[j].Name
+		})
+
+		c.JSON(http.StatusOK, gin.H{
+			"code":    0,
+			"message": "success",
+			"data":    allNodes,
 		})
 		return
 	}
 
-	nodes, err := clientset.CoreV1().Nodes().List(c.Request.Context(), metav1.ListOptions{})
+	clusterID, err := strconv.ParseUint(clusterIDStr, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "无效的集群ID",
+		})
+		return
+	}
+
+	var targetCluster models.Cluster
+	if err := h.db.First(&targetCluster, clusterID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    404,
+			"message": "集群不存在",
+		})
+		return
+	}
+
+	nodes, err := h.getNodesForCluster(c.Request.Context(), targetCluster, currentUserID)
 	if err != nil {
 		HandleK8sError(c, err, "节点")
 		return
 	}
 
-	// 获取metrics clientset
-	metricsClient, err := h.clusterService.GetCachedMetricsClientset(c.Request.Context(), uint(clusterID))
-	if err != nil {
-		// 继续执行，只是没有metrics数据
-		metricsClient = nil
+	c.JSON(http.StatusOK, gin.H{
+		"code":    0,
+		"message": "success",
+		"data":    nodes,
+	})
+}
+
+// getNodesForCluster 获取指定集群的全部节点详细信息（含实际 CPU / 内存指标与使用率及梯度告警计算）
+func (h *ResourceHandler) getNodesForCluster(ctx context.Context, cluster models.Cluster, currentUserID uint) ([]NodeInfo, error) {
+	// 使用用户的凭据获取 clientset（实现权限隔离，降级为管理员缓存连接）
+	clientset, err := h.clusterService.GetClientsetForUser(ctx, cluster.ID, currentUserID)
+	if err != nil || clientset == nil {
+		clientset, err = h.clusterService.GetCachedClientset(ctx, cluster.ID)
+		if err != nil || clientset == nil {
+			return nil, fmt.Errorf("获取集群连接失败: %v", err)
+		}
 	}
 
-	// 批量获取所有节点的metrics
+	nodes, err := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, err
+	}
+
+	// 获取 metrics clientset (metrics-server)
+	metricsClient, _ := h.clusterService.GetCachedMetricsClientset(ctx, cluster.ID)
 	nodeMetricsMap := make(map[string]*v1beta1.NodeMetrics)
 	if metricsClient != nil {
-		allNodeMetrics, err := metricsClient.MetricsV1beta1().NodeMetricses().List(c.Request.Context(), metav1.ListOptions{})
+		allNodeMetrics, err := metricsClient.MetricsV1beta1().NodeMetricses().List(ctx, metav1.ListOptions{})
 		if err == nil {
 			for _, nm := range allNodeMetrics.Items {
 				nodeMetricsMap[nm.Name] = &nm
@@ -419,10 +506,10 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 		}
 	}
 
-	// 获取所有Pod以计算每个节点的Pod数量
-	pods, err := clientset.CoreV1().Pods("").List(c.Request.Context(), metav1.ListOptions{})
+	// 获取所有 Pod 以计算每个节点的 Pod 数量
+	pods, _ := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
 	podCountMap := make(map[string]int)
-	if err == nil {
+	if pods != nil {
 		for _, pod := range pods.Items {
 			if pod.Spec.NodeName != "" {
 				podCountMap[pod.Spec.NodeName]++
@@ -430,21 +517,20 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 		}
 	}
 
+	realClusterName, clusterDisplayName, _ := ResolveClusterMeta(cluster.Name, cluster.Alias)
+
 	nodeInfos := make([]NodeInfo, 0, len(nodes.Items))
 	for _, node := range nodes.Items {
-		// 确保 labels 不为 nil
 		labels := node.Labels
 		if labels == nil {
 			labels = make(map[string]string)
 		}
 
-		// 确保 annotations 不为 nil
 		annotations := node.Annotations
 		if annotations == nil {
 			annotations = make(map[string]string)
 		}
 
-		// 获取 Pod CIDR
 		podCIDR := ""
 		if len(node.Spec.PodCIDRs) > 0 {
 			podCIDR = node.Spec.PodCIDRs[0]
@@ -462,6 +548,11 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			Annotations:      annotations,
 			PodCIDR:          podCIDR,
 			ProviderID:       node.Spec.ProviderID,
+			ClusterID:        cluster.ID,
+			ClusterName:      realClusterName,
+			ClusterAlias:     clusterDisplayName,
+			Status:           "NotReady",
+			AlertLevel:       "normal",
 		}
 
 		// 获取节点状态
@@ -469,15 +560,13 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			if condition.Type == v1.NodeReady {
 				if condition.Status == v1.ConditionTrue {
 					nodeInfo.Status = "Ready"
-				} else {
-					nodeInfo.Status = "NotReady"
 				}
 				break
 			}
 		}
 
-		// 获取IP地址（通过智能免注解引擎对齐 InternalIP 和 ExternalIP）
-		internalIP, externalIP := h.ResolveNodeIPs(&node, "", "")
+		// 获取 IP 地址
+		internalIP, externalIP := h.ResolveNodeIPs(&node, cluster.Name, cluster.Alias)
 		nodeInfo.InternalIP = internalIP
 		nodeInfo.ExternalIP = externalIP
 
@@ -493,32 +582,25 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			nodeInfo.Roles = "worker"
 		}
 
-		// 获取CPU和内存容量
-		cpuCapacity := node.Status.Capacity.Cpu().String()
-		memoryCapacity := node.Status.Capacity.Memory().String()
-		nodeInfo.CPUCapacity = cpuCapacity
-		nodeInfo.MemoryCapacity = memoryCapacity
+		// 获取 CPU 和内存容量
+		nodeInfo.CPUCapacity = node.Status.Capacity.Cpu().String()
+		nodeInfo.MemoryCapacity = node.Status.Capacity.Memory().String()
 
-		// 获取Pod容量（优先使用Allocatable，如果为0则使用Capacity，如果还是0则使用默认值110）
+		// 获取 Pod 容量
 		podCapacity := node.Status.Allocatable.Pods()
 		podCapacityValue := int(podCapacity.Value())
 		if podCapacityValue == 0 {
 			podCapacity = node.Status.Capacity.Pods()
 			podCapacityValue = int(podCapacity.Value())
 		}
-		// 如果还是0，使用默认值110（Kubernetes默认的Pod数量限制）
 		if podCapacityValue == 0 {
 			podCapacityValue = 110
 		}
 		nodeInfo.PodCapacity = podCapacityValue
-
-		// 获取Pod数量
 		nodeInfo.PodCount = podCountMap[node.Name]
 
-		// 判断是否可调度
 		nodeInfo.Schedulable = !node.Spec.Unschedulable
 
-		// 获取污点数量和详情
 		nodeInfo.TaintCount = len(node.Spec.Taints)
 		nodeInfo.Taints = make([]TaintInfo, 0, len(node.Spec.Taints))
 		for _, taint := range node.Spec.Taints {
@@ -529,7 +611,6 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			})
 		}
 
-		// 填充Conditions
 		nodeInfo.Conditions = make([]NodeCondition, 0, len(node.Status.Conditions))
 		for _, cond := range node.Status.Conditions {
 			nodeInfo.Conditions = append(nodeInfo.Conditions, NodeCondition{
@@ -542,20 +623,36 @@ func (h *ResourceHandler) ListNodes(c *gin.Context) {
 			})
 		}
 
-		// 填充CPU和内存使用量
+		// 填充 CPU 和内存实际使用量
 		if nodeMetrics, ok := nodeMetricsMap[node.Name]; ok {
 			nodeInfo.CPUUsed = nodeMetrics.Usage.Cpu().MilliValue()
 			nodeInfo.MemoryUsed = nodeMetrics.Usage.Memory().Value()
 		}
 
+		// 实际使用率计算
+		totalMilliCPU := node.Status.Capacity.Cpu().MilliValue()
+		if totalMilliCPU > 0 && nodeInfo.CPUUsed > 0 {
+			nodeInfo.CPUPercent = math.Round((float64(nodeInfo.CPUUsed)/float64(totalMilliCPU)*100)*10) / 10
+		}
+
+		totalMemBytes := node.Status.Capacity.Memory().Value()
+		if totalMemBytes > 0 && nodeInfo.MemoryUsed > 0 {
+			nodeInfo.MemoryPercent = math.Round((float64(nodeInfo.MemoryUsed)/float64(totalMemBytes)*100)*10) / 10
+		}
+
+		// 梯度告警评级 (>=85% Critical 严重, >=75% Warning 警告, Normal 正常)
+		if nodeInfo.CPUPercent >= 85.0 || nodeInfo.MemoryPercent >= 85.0 {
+			nodeInfo.AlertLevel = "critical"
+		} else if nodeInfo.CPUPercent >= 75.0 || nodeInfo.MemoryPercent >= 75.0 {
+			nodeInfo.AlertLevel = "warning"
+		} else {
+			nodeInfo.AlertLevel = "normal"
+		}
+
 		nodeInfos = append(nodeInfos, nodeInfo)
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"code":    0,
-		"message": "success",
-		"data":    nodeInfos,
-	})
+	return nodeInfos, nil
 }
 
 // GetNodeMetrics 获取节点指标
@@ -14954,20 +15051,50 @@ func (h *ResourceHandler) CreateSecretFromYAML(c *gin.Context) {
 // 跨集群节点信息导出
 // ─────────────────────────────────────────────────────────────
 
-// ClusterNodeSummary 跨集群节点汇总行（对齐运维平台标准定义）
+// ClusterNodeSummary 跨集群节点汇总行（对齐运维平台标准定义，包含实时指标与梯度告警）
 type ClusterNodeSummary struct {
-	NodeName           string `json:"nodeName"`           // 节点名称
-	NodeRole           string `json:"nodeRole"`           // 节点角色 (master / node)
-	ClusterName        string `json:"clusterName"`        // 集群实际全称 (如 cacn-gdc-manage-p-1)
-	ClusterDisplayName string `json:"clusterDisplayName"` // 集群业务显示名称 (如 GDC-内网普密开发测试环境管控集群)
-	Env                string `json:"env"`                // 所属环境 (如 cacn-test)
-	IP                 string `json:"ip"`                 // 内部 IP (物理/私网)
-	EIP                string `json:"eip"`                // 外部 IP (弹性公网/专网EIP)
+	NodeName           string  `json:"nodeName"`           // 节点名称
+	NodeRole           string  `json:"nodeRole"`           // 节点角色 (master / node)
+	ClusterName        string  `json:"clusterName"`        // 集群实际全称 (如 cacn-gdc-manage-p-1)
+	ClusterDisplayName string  `json:"clusterDisplayName"` // 集群业务显示名称 (如 GDC-内网普密开发测试环境管控集群)
+	Env                string  `json:"env"`                // 所属环境 (如 cacn-test)
+	IP                 string  `json:"ip"`                 // 内部 IP (物理/私网)
+	EIP                string  `json:"eip"`                // 外部 IP (弹性公网/专网EIP)
+	Status             string  `json:"status"`             // 节点运行状态 (Ready / NotReady)
+	CPUCapacity        float64 `json:"cpuCapacity"`        // CPU总配额 (核)
+	CPUUsed            float64 `json:"cpuUsed"`            // CPU实测已用 (核)
+	CPUPercent         float64 `json:"cpuPercent"`         // CPU使用率 (%)
+	CPUAlert           string  `json:"cpuAlert"`           // CPU告警状态
+	MemoryCapacity     float64 `json:"memoryCapacity"`     // 内存总配额 (GB)
+	MemoryUsed         float64 `json:"memoryUsed"`         // 内存实测已用 (GB)
+	MemoryPercent      float64 `json:"memoryPercent"`      // 内存使用率 (%)
+	MemoryAlert        string  `json:"memoryAlert"`        // 内存告警状态
+	OverallAlert       string  `json:"overallAlert"`       // 综合告警评级
+	AlertLevel         string  `json:"alertLevel"`         // normal / warning / critical
 
 	// 兼容字段
 	ClusterAlias string `json:"clusterAlias"`
 	InternalIP   string `json:"internalIP"`
 	ExternalIP   string `json:"externalIP"`
+}
+
+// ClusterResourceSummary 各集群资源水位汇总行（用于 Excel 第一 Sheet 汇总）
+type ClusterResourceSummary struct {
+	ClusterName        string  `json:"clusterName"`        // 集群标识
+	ClusterDisplayName string  `json:"clusterDisplayName"` // 集群业务名称
+	Env                string  `json:"env"`                // 所属环境
+	TotalNodes         int     `json:"totalNodes"`         // 节点总数
+	ReadyNodes         int     `json:"readyNodes"`         // 正常运行节点数
+	NotReadyNodes      int     `json:"notReadyNodes"`      // 异常/离线节点数
+	TotalCPUCores      float64 `json:"totalCpuCores"`      // CPU总配额 (核)
+	UsedCPUCores       float64 `json:"usedCpuCores"`       // CPU实测已用 (核)
+	AvgCPUPercent      float64 `json:"avgCpuPercent"`      // CPU平均使用率 (%)
+	TotalMemGB         float64 `json:"totalMemGB"`         // 内存总配额 (GB)
+	UsedMemGB          float64 `json:"usedMemGB"`          // 内存实测已用 (GB)
+	AvgMemPercent      float64 `json:"avgMemPercent"`      // 内存平均使用率 (%)
+	WarningNodes       int     `json:"warningNodes"`       // 警告节点数 (≥75% 且 <85%)
+	CriticalNodes      int     `json:"criticalNodes"`      // 严重高载节点数 (≥85%)
+	HealthStatus       string  `json:"healthStatus"`       // 综合健康度评级
 }
 
 // ClusterMetaInfo 集群权威元数据（实际全称、显示名称、所属环境）
@@ -15552,6 +15679,18 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 // @Failure 403 {object} map[string]interface{} "仅限管理员"
 // @Failure 500 {object} map[string]interface{} "服务器错误"
 // @Router /plugins/kubernetes/resources/nodes/export/all-clusters [get]
+// ExportAllClustersNodes 导出所有集群节点资源监控审计报表（管理员专用，包含集群汇总大盘与节点明细双 Sheet）
+// @Summary 导出全部集群节点资源监控审计报表
+// @Description 遍历所有已接入集群，汇总各集群资源水位（总核数/已用/使用率/超标数）及全部节点 CPU/内存实测指标与 75%/85% 梯度告警评级，以多 Sheet Excel 文件形式下载
+// @Tags Kubernetes/节点管理
+// @Accept json
+// @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Security Bearer
+// @Success 200 {file} binary "Excel 文件"
+// @Failure 401 {object} map[string]interface{} "未授权"
+// @Failure 403 {object} map[string]interface{} "仅限管理员"
+// @Failure 500 {object} map[string]interface{} "服务器错误"
+// @Router /plugins/kubernetes/resources/nodes/export/all-clusters [get]
 func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 	// ── 权限校验：仅管理员可访问 ──
 	if !RequireAdmin(c, h.db) {
@@ -15569,6 +15708,7 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 	}
 
 	var rows []ClusterNodeSummary
+	var clusterSummaries []ClusterResourceSummary
 
 	for _, cluster := range clusters {
 		// 跳过不可用集群，避免长时间超时
@@ -15593,6 +15733,27 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 
 		realClusterName, clusterDisplayName, clusterEnv := ResolveClusterMeta(cluster.Name, cluster.Alias)
 
+		// 获取 metrics clientset (metrics-server)
+		metricsClient, _ := h.clusterService.GetCachedMetricsClientset(c.Request.Context(), cluster.ID)
+		nodeMetricsMap := make(map[string]*v1beta1.NodeMetrics)
+		if metricsClient != nil {
+			mCtx, mCancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+			allMetrics, err := metricsClient.MetricsV1beta1().NodeMetricses().List(mCtx, metav1.ListOptions{})
+			mCancel()
+			if err == nil {
+				for _, nm := range allMetrics.Items {
+					nodeMetricsMap[nm.Name] = &nm
+				}
+			}
+		}
+
+		// 集群汇总初始化
+		summary := ClusterResourceSummary{
+			ClusterName:        realClusterName,
+			ClusterDisplayName: clusterDisplayName,
+			Env:                clusterEnv,
+		}
+
 		for _, node := range nodes.Items {
 			// 判断节点角色（与原平台标准高度一致：master 为 master，其余均为 node）
 			nodeRole := "node"
@@ -15605,6 +15766,87 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			// 通过免注解智能引擎对齐内网 IP 与 EIP
 			internalIP, externalIP := h.ResolveNodeIPs(&node, cluster.Name, cluster.Alias)
 
+			// 获取节点状态
+			isReady := false
+			for _, cond := range node.Status.Conditions {
+				if cond.Type == v1.NodeReady && cond.Status == v1.ConditionTrue {
+					isReady = true
+					break
+				}
+			}
+			nodeStatus := "NotReady"
+			if isReady {
+				nodeStatus = "Ready"
+			}
+
+			// 计算实测资源与容量
+			totalMilliCPU := node.Status.Capacity.Cpu().MilliValue()
+			totalMemBytes := node.Status.Capacity.Memory().Value()
+			cpuUsedMilli := int64(0)
+			memUsedBytes := int64(0)
+
+			if nm, ok := nodeMetricsMap[node.Name]; ok {
+				cpuUsedMilli = nm.Usage.Cpu().MilliValue()
+				memUsedBytes = nm.Usage.Memory().Value()
+			}
+
+			cpuCapCores := math.Round(float64(totalMilliCPU)/1000.0*10) / 10
+			cpuUsedCores := math.Round(float64(cpuUsedMilli)/1000.0*10) / 10
+			cpuPercent := float64(0)
+			if totalMilliCPU > 0 && cpuUsedMilli > 0 {
+				cpuPercent = math.Round((float64(cpuUsedMilli)/float64(totalMilliCPU)*100)*10) / 10
+			}
+
+			memCapGB := math.Round(float64(totalMemBytes)/(1024*1024*1024)*10) / 10
+			memUsedGB := math.Round(float64(memUsedBytes)/(1024*1024*1024)*10) / 10
+			memPercent := float64(0)
+			if totalMemBytes > 0 && memUsedBytes > 0 {
+				memPercent = math.Round((float64(memUsedBytes)/float64(totalMemBytes)*100)*10) / 10
+			}
+
+			// 梯度告警评级
+			cpuAlert := "🟢 正常"
+			if cpuPercent >= 85.0 {
+				cpuAlert = "🚨 严重 (≥85%)"
+			} else if cpuPercent >= 75.0 {
+				cpuAlert = "⚠️ 警告 (≥75%)"
+			}
+
+			memAlert := "🟢 正常"
+			if memPercent >= 85.0 {
+				memAlert = "🚨 严重 (≥85%)"
+			} else if memPercent >= 75.0 {
+				memAlert = "⚠️ 警告 (≥75%)"
+			}
+
+			overallAlert := "🟢 正常"
+			alertLevel := "normal"
+			if cpuPercent >= 85.0 || memPercent >= 85.0 {
+				overallAlert = "🚨 严重超标 (≥85%)"
+				alertLevel = "critical"
+			} else if cpuPercent >= 75.0 || memPercent >= 75.0 {
+				overallAlert = "⚠️ 资源预警 (≥75%)"
+				alertLevel = "warning"
+			}
+
+			// 累加集群汇总
+			summary.TotalNodes++
+			if isReady {
+				summary.ReadyNodes++
+			} else {
+				summary.NotReadyNodes++
+			}
+			summary.TotalCPUCores += cpuCapCores
+			summary.UsedCPUCores += cpuUsedCores
+			summary.TotalMemGB += memCapGB
+			summary.UsedMemGB += memUsedGB
+
+			if alertLevel == "critical" {
+				summary.CriticalNodes++
+			} else if alertLevel == "warning" {
+				summary.WarningNodes++
+			}
+
 			rows = append(rows, ClusterNodeSummary{
 				NodeName:           node.Name,
 				NodeRole:           nodeRole,
@@ -15613,11 +15855,44 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 				Env:                clusterEnv,
 				IP:                 internalIP,
 				EIP:                externalIP,
+				Status:             nodeStatus,
+				CPUCapacity:        cpuCapCores,
+				CPUUsed:            cpuUsedCores,
+				CPUPercent:         cpuPercent,
+				CPUAlert:           cpuAlert,
+				MemoryCapacity:     memCapGB,
+				MemoryUsed:         memUsedGB,
+				MemoryPercent:      memPercent,
+				MemoryAlert:        memAlert,
+				OverallAlert:       overallAlert,
+				AlertLevel:         alertLevel,
 				ClusterAlias:       clusterDisplayName,
 				InternalIP:         internalIP,
 				ExternalIP:         externalIP,
 			})
 		}
+
+		// 计算集群汇总平均值
+		summary.TotalCPUCores = math.Round(summary.TotalCPUCores*10) / 10
+		summary.UsedCPUCores = math.Round(summary.UsedCPUCores*10) / 10
+		summary.TotalMemGB = math.Round(summary.TotalMemGB*10) / 10
+		summary.UsedMemGB = math.Round(summary.UsedMemGB*10) / 10
+
+		if summary.TotalCPUCores > 0 {
+			summary.AvgCPUPercent = math.Round((summary.UsedCPUCores/summary.TotalCPUCores*100)*10) / 10
+		}
+		if summary.TotalMemGB > 0 {
+			summary.AvgMemPercent = math.Round((summary.UsedMemGB/summary.TotalMemGB*100)*10) / 10
+		}
+		if summary.CriticalNodes > 0 {
+			summary.HealthStatus = fmt.Sprintf("🚨 %d 节点严重高载", summary.CriticalNodes)
+		} else if summary.WarningNodes > 0 {
+			summary.HealthStatus = fmt.Sprintf("⚠️ %d 节点预警", summary.WarningNodes)
+		} else {
+			summary.HealthStatus = "🟢 健康运行"
+		}
+
+		clusterSummaries = append(clusterSummaries, summary)
 	}
 
 	// ── 汇总当前在线节点并自动使用权威基准补充未纳管或连接失败的集群节点 ──
@@ -15640,6 +15915,17 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 				Env:                clusterEnv,
 				IP:                 internalIP,
 				EIP:                externalIP,
+				Status:             "未联机",
+				CPUCapacity:        0,
+				CPUUsed:            0,
+				CPUPercent:         0,
+				CPUAlert:           "-",
+				MemoryCapacity:     0,
+				MemoryUsed:         0,
+				MemoryPercent:      0,
+				MemoryAlert:        "-",
+				OverallAlert:       "离线基准",
+				AlertLevel:         "normal",
 				ClusterAlias:       clusterDisplayName,
 				InternalIP:         internalIP,
 				ExternalIP:         externalIP,
@@ -15648,120 +15934,334 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 		}
 	}
 
-	// ── 生成 Excel ──
+	// ── 生成专业多 Sheet Excel ──
 	f := excelize.NewFile()
 	defer f.Close()
 
-	sheet := "节点信息"
-	f.SetSheetName("Sheet1", sheet)
-
-	// 表头样式（蓝色背景 + 白色加粗字体）
+	// 样式定义
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{
-			Bold:  true,
-			Color: "FFFFFF",
-			Size:  11,
-		},
-		Fill: excelize.Fill{
-			Type:    "pattern",
-			Color:   []string{"2B6CB0"},
-			Pattern: 1,
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-			WrapText:   true,
-		},
+		Font: &excelize.Font{Bold: true, Color: "FFFFFF", Size: 11},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"1E3A8A"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{
-			{Type: "left", Color: "CCCCCC", Style: 1},
-			{Type: "right", Color: "CCCCCC", Style: 1},
-			{Type: "top", Color: "CCCCCC", Style: 1},
-			{Type: "bottom", Color: "CCCCCC", Style: 1},
+			{Type: "left", Color: "D1D5DB", Style: 1},
+			{Type: "right", Color: "D1D5DB", Style: 1},
+			{Type: "top", Color: "D1D5DB", Style: 1},
+			{Type: "bottom", Color: "D1D5DB", Style: 1},
 		},
 	})
 
-	// 数据行样式（白色底）
+	totalRowStyle, _ := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true, Color: "1E3A8A", Size: 11},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"E0E7FF"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "9CA3AF", Style: 1},
+			{Type: "right", Color: "9CA3AF", Style: 1},
+			{Type: "top", Color: "9CA3AF", Style: 1},
+			{Type: "bottom", Color: "1E3A8A", Style: 2},
+		},
+	})
+
 	dataStyle, _ := f.NewStyle(&excelize.Style{
-		Alignment: &excelize.Alignment{
-			Vertical: "center",
-		},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
-			{Type: "left", Color: "CCCCCC", Style: 1},
-			{Type: "right", Color: "CCCCCC", Style: 1},
-			{Type: "top", Color: "CCCCCC", Style: 1},
-			{Type: "bottom", Color: "CCCCCC", Style: 1},
+			{Type: "left", Color: "E5E7EB", Style: 1},
+			{Type: "right", Color: "E5E7EB", Style: 1},
+			{Type: "top", Color: "E5E7EB", Style: 1},
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
 		},
 	})
 
-	// 数据行样式（交替浅蓝底）
 	dataStyleAlt, _ := f.NewStyle(&excelize.Style{
-		Fill: excelize.Fill{
-			Type:    "pattern",
-			Color:   []string{"EBF4FF"},
-			Pattern: 1,
-		},
-		Alignment: &excelize.Alignment{
-			Vertical: "center",
-		},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"F8FAFC"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
-			{Type: "left", Color: "CCCCCC", Style: 1},
-			{Type: "right", Color: "CCCCCC", Style: 1},
-			{Type: "top", Color: "CCCCCC", Style: 1},
-			{Type: "bottom", Color: "CCCCCC", Style: 1},
+			{Type: "left", Color: "E5E7EB", Style: 1},
+			{Type: "right", Color: "E5E7EB", Style: 1},
+			{Type: "top", Color: "E5E7EB", Style: 1},
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
 		},
 	})
 
-	// 写入表头（与原 Python 平台完全对齐的 7 列规范）
-	headers := []string{"节点名称", "节点角色", "集群名称", "集群显示名称", "环境", "IP", "EIP"}
-	cols := []string{"A", "B", "C", "D", "E", "F", "G"}
-	for i, hdr := range headers {
-		cell := cols[i] + "1"
-		f.SetCellValue(sheet, cell, hdr)
-		f.SetCellStyle(sheet, cell, cell, headerStyle)
+	warningCellStyle, _ := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true, Color: "92400E", Size: 10},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"FEF3C7"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "E5E7EB", Style: 1},
+			{Type: "right", Color: "E5E7EB", Style: 1},
+			{Type: "top", Color: "E5E7EB", Style: 1},
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
+		},
+	})
+
+	criticalCellStyle, _ := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true, Color: "B91C1C", Size: 10},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"FEE2E2"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "E5E7EB", Style: 1},
+			{Type: "right", Color: "E5E7EB", Style: 1},
+			{Type: "top", Color: "E5E7EB", Style: 1},
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
+		},
+	})
+
+	// ─────────────────────────────────────────────
+	// Sheet 1: 集群资源水位汇总 (第一 Sheet)
+	// ─────────────────────────────────────────────
+	sheetSummary := "集群资源水位汇总"
+	f.SetSheetName("Sheet1", sheetSummary)
+
+	summaryHeaders := []string{
+		"集群名称", "集群业务显示名", "所属环境",
+		"节点总数", "正常就绪", "异常/离线",
+		"CPU总配额 (核)", "CPU实测已用 (核)", "CPU平均使用率",
+		"内存总配额 (GB)", "内存实测已用 (GB)", "内存平均使用率",
+		"⚠️警告节点 (≥75%)", "🚨严重告警 (≥85%)", "集群健康评级",
+	}
+	summaryCols := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"}
+
+	for i, hdr := range summaryHeaders {
+		cell := summaryCols[i] + "1"
+		f.SetCellValue(sheetSummary, cell, hdr)
+		f.SetCellStyle(sheetSummary, cell, cell, headerStyle)
 	}
 
-	// 写入数据行
-	for i, row := range rows {
+	totalAllNodes := 0
+	totalAllReady := 0
+	totalAllNotReady := 0
+	totalAllCPUCores := 0.0
+	totalAllCPUUsed := 0.0
+	totalAllMemGB := 0.0
+	totalAllMemUsed := 0.0
+	totalAllWarning := 0
+	totalAllCritical := 0
+
+	for i, cs := range clusterSummaries {
 		rowNum := i + 2
 		rowStr := strconv.Itoa(rowNum)
-		values := []string{
-			row.NodeName,
-			row.NodeRole,
-			row.ClusterName,
-			row.ClusterDisplayName,
-			row.Env,
-			row.IP,
-			row.EIP,
-		}
 		style := dataStyle
 		if rowNum%2 == 0 {
 			style = dataStyleAlt
 		}
-		for j, val := range values {
-			cell := cols[j] + rowStr
-			f.SetCellValue(sheet, cell, val)
-			f.SetCellStyle(sheet, cell, cell, style)
+
+		totalAllNodes += cs.TotalNodes
+		totalAllReady += cs.ReadyNodes
+		totalAllNotReady += cs.NotReadyNodes
+		totalAllCPUCores += cs.TotalCPUCores
+		totalAllCPUUsed += cs.UsedCPUCores
+		totalAllMemGB += cs.TotalMemGB
+		totalAllMemUsed += cs.UsedMemGB
+		totalAllWarning += cs.WarningNodes
+		totalAllCritical += cs.CriticalNodes
+
+		vals := []string{
+			cs.ClusterName,
+			cs.ClusterDisplayName,
+			cs.Env,
+			strconv.Itoa(cs.TotalNodes),
+			strconv.Itoa(cs.ReadyNodes),
+			strconv.Itoa(cs.NotReadyNodes),
+			fmt.Sprintf("%.1f", cs.TotalCPUCores),
+			fmt.Sprintf("%.1f", cs.UsedCPUCores),
+			fmt.Sprintf("%.1f%%", cs.AvgCPUPercent),
+			fmt.Sprintf("%.1f", cs.TotalMemGB),
+			fmt.Sprintf("%.1f", cs.UsedMemGB),
+			fmt.Sprintf("%.1f%%", cs.AvgMemPercent),
+			strconv.Itoa(cs.WarningNodes),
+			strconv.Itoa(cs.CriticalNodes),
+			cs.HealthStatus,
+		}
+
+		for j, val := range vals {
+			cell := summaryCols[j] + rowStr
+			f.SetCellValue(sheetSummary, cell, val)
+			cellStyle := style
+
+			// 针对性染色
+			if j == 8 { // CPU使用率
+				if cs.AvgCPUPercent >= 85.0 {
+					cellStyle = criticalCellStyle
+				} else if cs.AvgCPUPercent >= 75.0 {
+					cellStyle = warningCellStyle
+				}
+			} else if j == 11 { // 内存使用率
+				if cs.AvgMemPercent >= 85.0 {
+					cellStyle = criticalCellStyle
+				} else if cs.AvgMemPercent >= 75.0 {
+					cellStyle = warningCellStyle
+				}
+			} else if j == 12 && cs.WarningNodes > 0 { // 警告节点
+				cellStyle = warningCellStyle
+			} else if j == 13 && cs.CriticalNodes > 0 { // 严重节点
+				cellStyle = criticalCellStyle
+			}
+
+			f.SetCellStyle(sheetSummary, cell, cell, cellStyle)
 		}
 	}
 
-	// 设置列宽
-	colWidths := map[string]float64{
-		"A": 36, "B": 12, "C": 28, "D": 38, "E": 14, "F": 18, "G": 18,
+	// 汇总行
+	totRowNum := len(clusterSummaries) + 2
+	totRowStr := strconv.Itoa(totRowNum)
+	overallAvgCPU := float64(0)
+	if totalAllCPUCores > 0 {
+		overallAvgCPU = math.Round((totalAllCPUUsed/totalAllCPUCores*100)*10) / 10
 	}
-	for col, width := range colWidths {
-		f.SetColWidth(sheet, col, col, width)
+	overallAvgMem := float64(0)
+	if totalAllMemGB > 0 {
+		overallAvgMem = math.Round((totalAllMemUsed/totalAllMemGB*100)*10) / 10
 	}
-	// 表头行高
-	f.SetRowHeight(sheet, 1, 24)
+	platformHealth := "🟢 全平台健康正常"
+	if totalAllCritical > 0 {
+		platformHealth = fmt.Sprintf("🚨 存在 %d 个高载节点", totalAllCritical)
+	} else if totalAllWarning > 0 {
+		platformHealth = fmt.Sprintf("⚠️ 存在 %d 个预警节点", totalAllWarning)
+	}
 
-	// 冻结首行
-	f.SetPanes(sheet, &excelize.Panes{
+	totVals := []string{
+		"【全平台总计】",
+		fmt.Sprintf("纳管集群: %d 个", len(clusterSummaries)),
+		"-",
+		strconv.Itoa(totalAllNodes),
+		strconv.Itoa(totalAllReady),
+		strconv.Itoa(totalAllNotReady),
+		fmt.Sprintf("%.1f", totalAllCPUCores),
+		fmt.Sprintf("%.1f", totalAllCPUUsed),
+		fmt.Sprintf("%.1f%%", overallAvgCPU),
+		fmt.Sprintf("%.1f", totalAllMemGB),
+		fmt.Sprintf("%.1f", totalAllMemUsed),
+		fmt.Sprintf("%.1f%%", overallAvgMem),
+		strconv.Itoa(totalAllWarning),
+		strconv.Itoa(totalAllCritical),
+		platformHealth,
+	}
+	for j, val := range totVals {
+		cell := summaryCols[j] + totRowStr
+		f.SetCellValue(sheetSummary, cell, val)
+		f.SetCellStyle(sheetSummary, cell, cell, totalRowStyle)
+	}
+
+	f.SetRowHeight(sheetSummary, 1, 26)
+	f.SetRowHeight(sheetSummary, totRowNum, 24)
+	colWidths1 := map[string]float64{
+		"A": 26, "B": 36, "C": 14, "D": 12, "E": 12, "F": 12,
+		"G": 16, "H": 16, "I": 16, "J": 16, "K": 16, "L": 16,
+		"M": 18, "N": 18, "O": 22,
+	}
+	for col, width := range colWidths1 {
+		f.SetColWidth(sheetSummary, col, col, width)
+	}
+	f.SetPanes(sheetSummary, &excelize.Panes{
 		Freeze:      true,
 		XSplit:      0,
 		YSplit:      1,
 		TopLeftCell: "A2",
 		ActivePane:  "bottomLeft",
 	})
+
+	// ─────────────────────────────────────────────
+	// Sheet 2: 全部节点监控明细 (第二 Sheet)
+	// ─────────────────────────────────────────────
+	sheetDetail := "全部节点监控明细"
+	f.NewSheet(sheetDetail)
+
+	detailHeaders := []string{
+		"所属集群", "集群显示名称", "环境", "节点名称",
+		"内部 IP", "外部 EIP", "节点角色", "运行状态",
+		"CPU配额 (核)", "CPU实测已用 (核)", "CPU使用率", "CPU告警状态",
+		"内存配额 (GB)", "内存实测已用 (GB)", "内存使用率", "内存告警状态",
+		"综合告警评级",
+	}
+	detailCols := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"}
+
+	for i, hdr := range detailHeaders {
+		cell := detailCols[i] + "1"
+		f.SetCellValue(sheetDetail, cell, hdr)
+		f.SetCellStyle(sheetDetail, cell, cell, headerStyle)
+	}
+
+	for i, row := range rows {
+		rowNum := i + 2
+		rowStr := strconv.Itoa(rowNum)
+		style := dataStyle
+		if rowNum%2 == 0 {
+			style = dataStyleAlt
+		}
+
+		vals := []string{
+			row.ClusterName,
+			row.ClusterDisplayName,
+			row.Env,
+			row.NodeName,
+			row.IP,
+			row.EIP,
+			row.NodeRole,
+			row.Status,
+			fmt.Sprintf("%.1f", row.CPUCapacity),
+			fmt.Sprintf("%.1f", row.CPUUsed),
+			fmt.Sprintf("%.1f%%", row.CPUPercent),
+			row.CPUAlert,
+			fmt.Sprintf("%.1f", row.MemoryCapacity),
+			fmt.Sprintf("%.1f", row.MemoryUsed),
+			fmt.Sprintf("%.1f%%", row.MemoryPercent),
+			row.MemoryAlert,
+			row.OverallAlert,
+		}
+
+		for j, val := range vals {
+			cell := detailCols[j] + rowStr
+			f.SetCellValue(sheetDetail, cell, val)
+			cellStyle := style
+
+			// 单元格染色逻辑
+			if j == 10 || j == 11 { // CPU 使用率与告警状态
+				if row.CPUPercent >= 85.0 {
+					cellStyle = criticalCellStyle
+				} else if row.CPUPercent >= 75.0 {
+					cellStyle = warningCellStyle
+				}
+			} else if j == 14 || j == 15 { // 内存使用率与告警状态
+				if row.MemoryPercent >= 85.0 {
+					cellStyle = criticalCellStyle
+				} else if row.MemoryPercent >= 75.0 {
+					cellStyle = warningCellStyle
+				}
+			} else if j == 16 { // 综合告警评级
+				if row.AlertLevel == "critical" {
+					cellStyle = criticalCellStyle
+				} else if row.AlertLevel == "warning" {
+					cellStyle = warningCellStyle
+				}
+			}
+
+			f.SetCellStyle(sheetDetail, cell, cell, cellStyle)
+		}
+	}
+
+	f.SetRowHeight(sheetDetail, 1, 26)
+	colWidths2 := map[string]float64{
+		"A": 24, "B": 34, "C": 14, "D": 34,
+		"E": 18, "F": 18, "G": 12, "H": 12,
+		"I": 14, "J": 16, "K": 14, "L": 18,
+		"M": 15, "N": 16, "O": 14, "P": 18,
+		"Q": 20,
+	}
+	for col, width := range colWidths2 {
+		f.SetColWidth(sheetDetail, col, col, width)
+	}
+	f.SetPanes(sheetDetail, &excelize.Panes{
+		Freeze:      true,
+		XSplit:      0,
+		YSplit:      1,
+		TopLeftCell: "A2",
+		ActivePane:  "bottomLeft",
+	})
+
+	// 默认激活第一 Sheet (集群资源水位汇总)
+	f.SetActiveSheet(0)
 
 	// 输出到内存 buffer 并响应
 	var buf bytes.Buffer
@@ -15773,7 +16273,7 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 		return
 	}
 
-	fileName := fmt.Sprintf("cluster_nodes_%s.xlsx", time.Now().Format("20060102_150405"))
+	fileName := fmt.Sprintf("cluster_nodes_resource_report_%s.xlsx", time.Now().Format("20060102_150405"))
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
 	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	c.Header("Content-Length", strconv.Itoa(buf.Len()))

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.4.7] - 2026-09-28
+
+### 📊 节点导出规范全面对齐原维护平台标准 (Node Export Format Alignment)
+- **📋 标准 7 列导出架构升级**:
+  - 全量集群节点导出（Excel）全面对齐原平台标准，输出为规范的 7 列：`节点名称`、`节点角色`、`集群名称`、`集群显示名称`、`环境`、`IP`、`EIP`；
+  - **集群真实全称与显示名称分离**：集群名称输出为真实全称（如 `cacn-gdc-manage-p-1`），显示名称独立成列（如 `GDC-内网普密开发测试环境管控集群`），环境独立成列（如 `cacn-test`、`cacn-pro`、`lxgc-test`、`lxgc-pro` 等）；
+  - **节点角色值对齐**：控制面/主控节点统一标识为 `master`，工作节点统一标识为 `node`；
+  - **自适应导入增强**：节点批量导入（`ImportClusterNodes`）自适应兼容 7 列标准版与 6 列兼容版表头，智能提取环境与别名。
+
+---
+
 ## 🌟 [v1.4.6] - 2026-09-18
 
 ### ⚡ 脚本执行库超时上限突破与长任务支持 (Timeout Expansion & Long-Running Tasks)

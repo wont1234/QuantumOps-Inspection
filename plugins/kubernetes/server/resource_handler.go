@@ -14954,14 +14954,138 @@ func (h *ResourceHandler) CreateSecretFromYAML(c *gin.Context) {
 // 跨集群节点信息导出
 // ─────────────────────────────────────────────────────────────
 
-// ClusterNodeSummary 跨集群节点汇总行
+// ClusterNodeSummary 跨集群节点汇总行（对齐运维平台标准定义）
 type ClusterNodeSummary struct {
-	NodeName     string `json:"nodeName"`
-	NodeRole     string `json:"nodeRole"`
-	ClusterName  string `json:"clusterName"`
+	NodeName           string `json:"nodeName"`           // 节点名称
+	NodeRole           string `json:"nodeRole"`           // 节点角色 (master / node)
+	ClusterName        string `json:"clusterName"`        // 集群实际全称 (如 cacn-gdc-manage-p-1)
+	ClusterDisplayName string `json:"clusterDisplayName"` // 集群业务显示名称 (如 GDC-内网普密开发测试环境管控集群)
+	Env                string `json:"env"`                // 所属环境 (如 cacn-test)
+	IP                 string `json:"ip"`                 // 内部 IP (物理/私网)
+	EIP                string `json:"eip"`                // 外部 IP (弹性公网/专网EIP)
+
+	// 兼容字段
 	ClusterAlias string `json:"clusterAlias"`
 	InternalIP   string `json:"internalIP"`
 	ExternalIP   string `json:"externalIP"`
+}
+
+// ClusterMetaInfo 集群权威元数据（实际全称、显示名称、所属环境）
+type ClusterMetaInfo struct {
+	RealName    string // 实际全称 (如 cacn-gdc-manage-p-1)
+	DisplayName string // 业务显示名称 (如 GDC-内网普密开发测试环境管控集群)
+	Env         string // 所属环境 (如 cacn-test)
+}
+
+// canonicalClusterMeta 权威集群元数据字典 (源自 olympus-portal 平台标准定义)
+var canonicalClusterMeta = map[string]ClusterMetaInfo{
+	"cacn-gdc-manage-p-1":           {"cacn-gdc-manage-p-1", "GDC-内网普密开发测试环境管控集群", "cacn-test"},
+	"cacn-gdc-service-p-1":          {"cacn-gdc-service-p-1", "GDC-内网普密开发测试环境业务集群", "cacn-test"},
+	"cacn-gdc-devops-p-1":           {"cacn-gdc-devops-p-1", "GDC-内网普密开发测试环境devops集群", "cacn-test"},
+	"cacn-gdc-middleware-p-1":      {"cacn-gdc-middleware-p-1", "GDC-内网普密开发测试环境中间件集群", "cacn-test"},
+	"cacn-gdc-external-service-p-1": {"cacn-gdc-external-service-p-1", "GDC-外网普密开发测试环境业务集群", "cacn-test"},
+	"cacn-gdc-manage-p-2":           {"cacn-gdc-manage-p-2", "GDC-内网普密生产环境管控集群", "cacn-pro"},
+	"cacn-gdc-middleware-p-2":      {"cacn-gdc-middleware-p-2", "GDC-内网普密生产环境中间件集群", "cacn-pro"},
+	"cacn-gdc-base-p-1":            {"cacn-gdc-base-p-1", "GDC-内网普密生产环境业务集群", "cacn-pro"},
+	"cacn-gdc-dmz-ilb-p-1":         {"cacn-gdc-dmz-ilb-p-1", "GDC-内网普密生产环境DMZ集群", "cacn-pro"},
+	"cacn-gdc-external-manage-p-1": {"cacn-gdc-external-manage-p-1", "cacn-gdc-external-manage-p-1", "pm"},
+	"cacn-gdc-external-bpit-p-1":   {"cacn-gdc-external-bpit-p-1", "cacn-gdc-external-bpit-p-1", "pm"},
+	"cacn-lx-manage-t-1":           {"cacn-lx-manage-t-1", "龙兴工厂-内网普密开发测试环境管控集群", "lxgc-test"},
+	"cacn-lx-middleware-t-2":       {"cacn-lx-middleware-t-2", "龙兴工厂-内网普密开发测试环境中间件集群", "lxgc-test"},
+	"cacn-lx-service-t-1":          {"cacn-lx-service-t-1", "龙兴工厂-内网普密开发测试环境业务集群", "lxgc-test"},
+	"cacn-lx-dbs-t-1":              {"cacn-lx-dbs-t-1", "龙兴工厂-内网普密开发测试环境数据库集群", "lxgc-test"},
+	"cacn-lx-manage-p-1":           {"cacn-lx-manage-p-1", "龙兴工厂-内网普密生产环境管控集群", "lxgc-pro"},
+	"cacn-lx-dbs-p-1":              {"cacn-lx-dbs-p-1", "龙兴工厂-内网普密生产环境数据库集群", "lxgc-pro"},
+	"cacn-lx-service-p-1":          {"cacn-lx-service-p-1", "龙兴工厂-内网普密生产环境业务集群", "lxgc-pro"},
+	"cacn-lx-middleware-p-1":       {"cacn-lx-middleware-p-1", "龙兴工厂-内网普密生产环境中间件集群", "lxgc-pro"},
+}
+
+// resolveClusterMeta 智能归一化解析集群元数据（实际全称、显示名称、环境）
+func resolveClusterMeta(name, alias string) (realName, displayName, env string) {
+	name = strings.TrimSpace(name)
+	alias = strings.TrimSpace(alias)
+
+	// 1. 直接全称匹配
+	if meta, ok := canonicalClusterMeta[name]; ok {
+		disp := meta.DisplayName
+		if alias != "" && !strings.EqualFold(alias, name) {
+			disp = alias
+		}
+		return meta.RealName, disp, meta.Env
+	}
+
+	// 2. 常见别名映射到标准 Key
+	nameLower := strings.ToLower(name)
+	aliasMap := map[string]string{
+		"gdc-manage-p-1":           "cacn-gdc-manage-p-1",
+		"gdc-service-p-1":          "cacn-gdc-service-p-1",
+		"gdc-devops-p-1":           "cacn-gdc-devops-p-1",
+		"gdc-middleware-t":         "cacn-gdc-middleware-p-1",
+		"gdc-external-service-p-1": "cacn-gdc-external-service-p-1",
+		"gdc-manage-p-2":           "cacn-gdc-manage-p-2",
+		"gdc-middleware-p-2":       "cacn-gdc-middleware-p-2",
+		"gdc-base-p-1":             "cacn-gdc-base-p-1",
+		"gdc-dmz-ilb-p-1":          "cacn-gdc-dmz-ilb-p-1",
+		"gdc-external-manage-p-1":  "cacn-gdc-external-manage-p-1",
+		"gdc-external-bpit-p-1":    "cacn-gdc-external-bpit-p-1",
+		"lxgc-manage-t-1":          "cacn-lx-manage-t-1",
+		"lxgc-middleware-t-1":      "cacn-lx-middleware-t-2",
+		"lxgc-service-t-1":         "cacn-lx-service-t-1",
+		"lxgc-dbs-t-1":             "cacn-lx-dbs-t-1",
+		"lxgc-mange-p-1":           "cacn-lx-manage-p-1",
+		"lxgc-manage-p-1":          "cacn-lx-manage-p-1",
+		"lxgc-dbs-p-1":             "cacn-lx-dbs-p-1",
+		"lxgc-service-p-1":         "cacn-lx-service-p-1",
+		"lxgc-middleware-p-1":      "cacn-lx-middleware-p-1",
+	}
+
+	if targetKey, ok := aliasMap[nameLower]; ok {
+		if meta, ok := canonicalClusterMeta[targetKey]; ok {
+			disp := meta.DisplayName
+			if alias != "" && !strings.EqualFold(alias, name) {
+				disp = alias
+			}
+			return meta.RealName, disp, meta.Env
+		}
+	}
+
+	// 3. 补全 cacn- 前缀匹配
+	if !strings.HasPrefix(nameLower, "cacn-") {
+		if meta, ok := canonicalClusterMeta["cacn-"+nameLower]; ok {
+			disp := meta.DisplayName
+			if alias != "" && !strings.EqualFold(alias, name) {
+				disp = alias
+			}
+			return meta.RealName, disp, meta.Env
+		}
+	}
+
+	// 4. 兜底回退
+	realName = name
+	displayName = alias
+	if displayName == "" {
+		displayName = name
+	}
+	// 智能推导环境
+	switch {
+	case strings.Contains(nameLower, "lxgc") || strings.Contains(nameLower, "lx"):
+		if strings.Contains(nameLower, "-p-") || strings.Contains(alias, "生产") {
+			env = "lxgc-pro"
+		} else {
+			env = "lxgc-test"
+		}
+	case strings.Contains(nameLower, "gdc"):
+		if strings.Contains(nameLower, "-p-2") || strings.Contains(nameLower, "base-p-1") || strings.Contains(alias, "生产") {
+			env = "cacn-pro"
+		} else {
+			env = "cacn-test"
+		}
+	case strings.Contains(nameLower, "external") || strings.Contains(nameLower, "bpit"):
+		env = "pm"
+	default:
+		env = "default"
+	}
+	return realName, displayName, env
 }
 
 // assignDualIPs 智能网段归位算法：无论输入来源如何，自动将 192.168.*/172.* 分配给内部IP，10.68.*/10.110.*/公网IP 分配给外部EIP
@@ -15260,9 +15384,9 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 		return
 	}
 
-	// 识别表头列索引
+	// 识别表头列索引（兼容 7 列标准版与 6 列兼容版）
 	headers := rows[0]
-	nodeNameIdx, roleIdx, clusterNameIdx, clusterAliasIdx, internalIPIdx, externalIPIdx := -1, -1, -1, -1, -1, -1
+	nodeNameIdx, roleIdx, clusterNameIdx, clusterAliasIdx, envIdx, internalIPIdx, externalIPIdx := -1, -1, -1, -1, -1, -1, -1
 	for idx, hName := range headers {
 		trimmed := strings.TrimSpace(hName)
 		switch {
@@ -15272,8 +15396,10 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 			roleIdx = idx
 		case strings.Contains(trimmed, "集群名称") || strings.EqualFold(trimmed, "cluster"):
 			clusterNameIdx = idx
-		case strings.Contains(trimmed, "集群显示") || strings.Contains(trimmed, "环境") || strings.EqualFold(trimmed, "env"):
+		case strings.Contains(trimmed, "显示") || strings.Contains(trimmed, "别名"):
 			clusterAliasIdx = idx
+		case strings.Contains(trimmed, "环境") || strings.EqualFold(trimmed, "env"):
+			envIdx = idx
 		case strings.Contains(trimmed, "内部") || strings.Contains(trimmed, "内网") || strings.Contains(trimmed, "物理") || strings.Contains(trimmed, "私有") || strings.EqualFold(trimmed, "ip") || strings.EqualFold(trimmed, "internalip") || strings.EqualFold(trimmed, "privateip"):
 			internalIPIdx = idx
 		case strings.Contains(trimmed, "外部") || strings.Contains(trimmed, "EIP") || strings.Contains(trimmed, "公网") || strings.Contains(trimmed, "浮动") || strings.EqualFold(trimmed, "eip") || strings.EqualFold(trimmed, "externalip") || strings.EqualFold(trimmed, "publicip"):
@@ -15281,24 +15407,43 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 		}
 	}
 
-	// 若未精准识别，默认按前6列：0节点名, 1角色, 2集群名, 3集群别名, 4内网IP, 5EIP
-	if nodeNameIdx == -1 {
+	// 若为标准 7 列格式（节点名称, 节点角色, 集群名称, 集群显示名称, 环境, IP, EIP）
+	if len(headers) >= 7 && internalIPIdx == -1 && externalIPIdx == -1 {
 		nodeNameIdx = 0
-	}
-	if roleIdx == -1 && len(headers) > 1 {
 		roleIdx = 1
-	}
-	if clusterNameIdx == -1 && len(headers) > 2 {
 		clusterNameIdx = 2
-	}
-	if clusterAliasIdx == -1 && len(headers) > 3 {
 		clusterAliasIdx = 3
-	}
-	if internalIPIdx == -1 && len(headers) > 4 {
-		internalIPIdx = 4
-	}
-	if externalIPIdx == -1 && len(headers) > 5 {
-		externalIPIdx = 5
+		envIdx = 4
+		internalIPIdx = 5
+		externalIPIdx = 6
+	} else {
+		// 回退推断
+		if nodeNameIdx == -1 {
+			nodeNameIdx = 0
+		}
+		if roleIdx == -1 && len(headers) > 1 {
+			roleIdx = 1
+		}
+		if clusterNameIdx == -1 && len(headers) > 2 {
+			clusterNameIdx = 2
+		}
+		if clusterAliasIdx == -1 && len(headers) > 3 {
+			clusterAliasIdx = 3
+		}
+		if internalIPIdx == -1 {
+			if len(headers) >= 7 {
+				internalIPIdx = 5
+			} else if len(headers) > 4 {
+				internalIPIdx = 4
+			}
+		}
+		if externalIPIdx == -1 {
+			if len(headers) >= 7 {
+				externalIPIdx = 6
+			} else if len(headers) > 5 {
+				externalIPIdx = 5
+			}
+		}
 	}
 
 	successCount := 0
@@ -15319,6 +15464,14 @@ func (h *ResourceHandler) ImportClusterNodes(c *gin.Context) {
 		nodeRole := getVal(roleIdx)
 		clusterName := getVal(clusterNameIdx)
 		clusterAlias := getVal(clusterAliasIdx)
+		envVal := getVal(envIdx)
+		if envVal != "" {
+			if clusterAlias != "" && !strings.Contains(clusterAlias, envVal) {
+				clusterAlias = clusterAlias + " (" + envVal + ")"
+			} else if clusterAlias == "" {
+				clusterAlias = envVal
+			}
+		}
 		internalIP := getVal(internalIPIdx)
 		externalIP := getVal(externalIPIdx)
 
@@ -15414,30 +15567,31 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			continue
 		}
 
-		clusterAlias := cluster.Alias
-		if clusterAlias == "" {
-			clusterAlias = cluster.Name
-		}
+		realClusterName, clusterDisplayName, clusterEnv := resolveClusterMeta(cluster.Name, cluster.Alias)
 
 		for _, node := range nodes.Items {
-			// 判断节点角色
-			nodeRole := "worker"
+			// 判断节点角色（与原平台标准高度一致：master 为 master，其余均为 node）
+			nodeRole := "node"
 			if _, ok := node.Labels["node-role.kubernetes.io/master"]; ok {
 				nodeRole = "master"
 			} else if _, ok := node.Labels["node-role.kubernetes.io/control-plane"]; ok {
-				nodeRole = "control-plane"
+				nodeRole = "master"
 			}
 
 			// 通过免注解智能引擎对齐内网 IP 与 EIP
-			internalIP, externalIP := h.ResolveNodeIPs(&node, cluster.Name, clusterAlias)
+			internalIP, externalIP := h.ResolveNodeIPs(&node, cluster.Name, cluster.Alias)
 
 			rows = append(rows, ClusterNodeSummary{
-				NodeName:     node.Name,
-				NodeRole:     nodeRole,
-				ClusterName:  cluster.Name,
-				ClusterAlias: clusterAlias,
-				InternalIP:   internalIP,
-				ExternalIP:   externalIP,
+				NodeName:           node.Name,
+				NodeRole:           nodeRole,
+				ClusterName:        realClusterName,
+				ClusterDisplayName: clusterDisplayName,
+				Env:                clusterEnv,
+				IP:                 internalIP,
+				EIP:                externalIP,
+				ClusterAlias:       clusterDisplayName,
+				InternalIP:         internalIP,
+				ExternalIP:         externalIP,
 			})
 		}
 	}
@@ -15505,9 +15659,9 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 		},
 	})
 
-	// 写入表头
-	headers := []string{"节点名称", "节点角色", "集群名称", "集群显示名/环境", "内部IP（内网）", "外部IP（EIP）"}
-	cols := []string{"A", "B", "C", "D", "E", "F"}
+	// 写入表头（与原 Python 平台完全对齐的 7 列规范）
+	headers := []string{"节点名称", "节点角色", "集群名称", "集群显示名称", "环境", "IP", "EIP"}
+	cols := []string{"A", "B", "C", "D", "E", "F", "G"}
 	for i, hdr := range headers {
 		cell := cols[i] + "1"
 		f.SetCellValue(sheet, cell, hdr)
@@ -15522,9 +15676,10 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			row.NodeName,
 			row.NodeRole,
 			row.ClusterName,
-			row.ClusterAlias,
-			row.InternalIP,
-			row.ExternalIP,
+			row.ClusterDisplayName,
+			row.Env,
+			row.IP,
+			row.EIP,
 		}
 		style := dataStyle
 		if rowNum%2 == 0 {
@@ -15539,13 +15694,13 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 
 	// 设置列宽
 	colWidths := map[string]float64{
-		"A": 32, "B": 14, "C": 28, "D": 22, "E": 18, "F": 18,
+		"A": 36, "B": 12, "C": 28, "D": 38, "E": 14, "F": 18, "G": 18,
 	}
 	for col, width := range colWidths {
 		f.SetColWidth(sheet, col, col, width)
 	}
 	// 表头行高
-	f.SetRowHeight(sheet, 1, 22)
+	f.SetRowHeight(sheet, 1, 24)
 
 	// 冻结首行
 	f.SetPanes(sheet, &excelize.Panes{

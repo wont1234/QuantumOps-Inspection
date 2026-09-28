@@ -14979,57 +14979,60 @@ type ClusterMetaInfo struct {
 
 // canonicalClusterMeta 权威集群元数据字典 (源自 olympus-portal 平台标准定义)
 var canonicalClusterMeta = map[string]ClusterMetaInfo{
-	"cacn-gdc-manage-p-1":           {"cacn-gdc-manage-p-1", "GDC-内网普密开发测试环境管控集群", "cacn-test"},
-	"cacn-gdc-service-p-1":          {"cacn-gdc-service-p-1", "GDC-内网普密开发测试环境业务集群", "cacn-test"},
-	"cacn-gdc-devops-p-1":           {"cacn-gdc-devops-p-1", "GDC-内网普密开发测试环境devops集群", "cacn-test"},
-	"cacn-gdc-middleware-p-1":      {"cacn-gdc-middleware-p-1", "GDC-内网普密开发测试环境中间件集群", "cacn-test"},
-	"cacn-gdc-external-service-p-1": {"cacn-gdc-external-service-p-1", "GDC-外网普密开发测试环境业务集群", "cacn-test"},
-	"cacn-gdc-manage-p-2":           {"cacn-gdc-manage-p-2", "GDC-内网普密生产环境管控集群", "cacn-pro"},
-	"cacn-gdc-middleware-p-2":      {"cacn-gdc-middleware-p-2", "GDC-内网普密生产环境中间件集群", "cacn-pro"},
+	"cacn-dbs-p-1":                  {"cacn-dbs-p-1", "GDC-内网普密生产环境DBS集群", "cacn-pro"},
 	"cacn-gdc-base-p-1":            {"cacn-gdc-base-p-1", "GDC-内网普密生产环境业务集群", "cacn-pro"},
+	"cacn-gdc-devops-p-1":           {"cacn-gdc-devops-p-1", "GDC-内网普密开发测试环境devops集群", "cacn-test"},
 	"cacn-gdc-dmz-ilb-p-1":         {"cacn-gdc-dmz-ilb-p-1", "GDC-内网普密生产环境DMZ集群", "cacn-pro"},
-	"cacn-gdc-external-manage-p-1": {"cacn-gdc-external-manage-p-1", "cacn-gdc-external-manage-p-1", "pm"},
-	"cacn-gdc-external-bpit-p-1":   {"cacn-gdc-external-bpit-p-1", "cacn-gdc-external-bpit-p-1", "pm"},
-	"cacn-lx-manage-t-1":           {"cacn-lx-manage-t-1", "龙兴工厂-内网普密开发测试环境管控集群", "lxgc-test"},
-	"cacn-lx-middleware-t-2":       {"cacn-lx-middleware-t-2", "龙兴工厂-内网普密开发测试环境中间件集群", "lxgc-test"},
-	"cacn-lx-service-t-1":          {"cacn-lx-service-t-1", "龙兴工厂-内网普密开发测试环境业务集群", "lxgc-test"},
+	"cacn-gdc-external-bpit-p-1":   {"cacn-gdc-external-bpit-p-1", "GDC-外网普密生产环境业务集群", "cacn-pro"},
+	"cacn-gdc-external-service-p-1": {"cacn-gdc-external-service-p-1", "GDC-外网普密开发测试环境业务集群", "cacn-test"},
+	"cacn-gdc-manage-p-1":           {"cacn-gdc-manage-p-1", "GDC-内网普密开发测试环境管控集群", "cacn-test"},
+	"cacn-gdc-manage-p-2":           {"cacn-gdc-manage-p-2", "GDC-内网普密生产环境管控集群", "cacn-pro"},
+	"cacn-gdc-middleware-p-1":      {"cacn-gdc-middleware-p-1", "GDC-内网普密开发测试环境中间件集群", "cacn-test"},
+	"cacn-gdc-middleware-p-2":      {"cacn-gdc-middleware-p-2", "GDC-内网普密生产环境中间件集群", "cacn-pro"},
+	"cacn-gdc-service-p-1":          {"cacn-gdc-service-p-1", "GDC-内网普密开发测试环境业务集群", "cacn-test"},
+	"cacn-lx-dbs-p-1":              {"cacn-lx-dbs-p-1", "龙兴工厂-内网普密生产环境数据库集群", "lxgc-pro"},
 	"cacn-lx-dbs-t-1":              {"cacn-lx-dbs-t-1", "龙兴工厂-内网普密开发测试环境数据库集群", "lxgc-test"},
 	"cacn-lx-manage-p-1":           {"cacn-lx-manage-p-1", "龙兴工厂-内网普密生产环境管控集群", "lxgc-pro"},
-	"cacn-lx-dbs-p-1":              {"cacn-lx-dbs-p-1", "龙兴工厂-内网普密生产环境数据库集群", "lxgc-pro"},
-	"cacn-lx-service-p-1":          {"cacn-lx-service-p-1", "龙兴工厂-内网普密生产环境业务集群", "lxgc-pro"},
+	"cacn-lx-manage-t-1":           {"cacn-lx-manage-t-1", "龙兴工厂-内网普密开发测试环境管控集群", "lxgc-test"},
 	"cacn-lx-middleware-p-1":       {"cacn-lx-middleware-p-1", "龙兴工厂-内网普密生产环境中间件集群", "lxgc-pro"},
+	"cacn-lx-middleware-t-2":       {"cacn-lx-middleware-t-2", "龙兴工厂-内网普密开发测试环境中间件集群", "lxgc-test"},
+	"cacn-lx-service-p-1":          {"cacn-lx-service-p-1", "龙兴工厂-内网普密生产环境业务集群", "lxgc-pro"},
+	"cacn-lx-service-t-1":          {"cacn-lx-service-t-1", "龙兴工厂-内网普密开发测试环境业务集群", "lxgc-test"},
 }
 
-// resolveClusterMeta 智能归一化解析集群元数据（实际全称、显示名称、环境）
-func resolveClusterMeta(name, alias string) (realName, displayName, env string) {
+// ResolveClusterMeta 智能归一化解析集群元数据（实际全称、显示名称、环境）
+// 强制以 olympus-portal 平台 19 个权威集群标准定义为最高准则
+func ResolveClusterMeta(name, alias string) (realName, displayName, env string) {
 	name = strings.TrimSpace(name)
 	alias = strings.TrimSpace(alias)
 
-	// 1. 直接全称匹配
+	// 1. 直接全称匹配（绝对优先级，绝不被库内脏别名覆盖）
 	if meta, ok := canonicalClusterMeta[name]; ok {
-		disp := meta.DisplayName
-		if alias != "" && !strings.EqualFold(alias, name) {
-			disp = alias
-		}
-		return meta.RealName, disp, meta.Env
+		return meta.RealName, meta.DisplayName, meta.Env
 	}
 
-	// 2. 常见别名映射到标准 Key
+	// 2. 常见别名与历史变体映射到标准 Key
 	nameLower := strings.ToLower(name)
 	aliasMap := map[string]string{
+		"dbs-p-1":                  "cacn-dbs-p-1",
+		"gdc-dbs-p-1":              "cacn-dbs-p-1",
+		"cacn-dbs-p-1":            "cacn-dbs-p-1",
 		"gdc-manage-p-1":           "cacn-gdc-manage-p-1",
 		"gdc-service-p-1":          "cacn-gdc-service-p-1",
 		"gdc-devops-p-1":           "cacn-gdc-devops-p-1",
 		"gdc-middleware-t":         "cacn-gdc-middleware-p-1",
+		"gdc-middleware-p-1":       "cacn-gdc-middleware-p-1",
 		"gdc-external-service-p-1": "cacn-gdc-external-service-p-1",
 		"gdc-manage-p-2":           "cacn-gdc-manage-p-2",
 		"gdc-middleware-p-2":       "cacn-gdc-middleware-p-2",
 		"gdc-base-p-1":             "cacn-gdc-base-p-1",
 		"gdc-dmz-ilb-p-1":          "cacn-gdc-dmz-ilb-p-1",
-		"gdc-external-manage-p-1":  "cacn-gdc-external-manage-p-1",
+		"dmz-ilb-p-1":              "cacn-gdc-dmz-ilb-p-1",
+		"gdc-external-manage-p-1":  "cacn-gdc-manage-p-1",
 		"gdc-external-bpit-p-1":    "cacn-gdc-external-bpit-p-1",
 		"lxgc-manage-t-1":          "cacn-lx-manage-t-1",
 		"lxgc-middleware-t-1":      "cacn-lx-middleware-t-2",
+		"lxgc-middleware-t-2":      "cacn-lx-middleware-t-2",
 		"lxgc-service-t-1":         "cacn-lx-service-t-1",
 		"lxgc-dbs-t-1":             "cacn-lx-dbs-t-1",
 		"lxgc-mange-p-1":           "cacn-lx-manage-p-1",
@@ -15041,26 +15044,36 @@ func resolveClusterMeta(name, alias string) (realName, displayName, env string) 
 
 	if targetKey, ok := aliasMap[nameLower]; ok {
 		if meta, ok := canonicalClusterMeta[targetKey]; ok {
-			disp := meta.DisplayName
-			if alias != "" && !strings.EqualFold(alias, name) {
-				disp = alias
-			}
-			return meta.RealName, disp, meta.Env
+			return meta.RealName, meta.DisplayName, meta.Env
 		}
 	}
 
 	// 3. 补全 cacn- 前缀匹配
 	if !strings.HasPrefix(nameLower, "cacn-") {
 		if meta, ok := canonicalClusterMeta["cacn-"+nameLower]; ok {
-			disp := meta.DisplayName
-			if alias != "" && !strings.EqualFold(alias, name) {
-				disp = alias
-			}
-			return meta.RealName, disp, meta.Env
+			return meta.RealName, meta.DisplayName, meta.Env
 		}
 	}
 
-	// 4. 兜底回退
+	// 4. 尝试根据 alias 匹配权威字典
+	if alias != "" {
+		aliasLower := strings.ToLower(alias)
+		if targetKey, ok := aliasMap[aliasLower]; ok {
+			if meta, ok := canonicalClusterMeta[targetKey]; ok {
+				return meta.RealName, meta.DisplayName, meta.Env
+			}
+		}
+		if meta, ok := canonicalClusterMeta[alias]; ok {
+			return meta.RealName, meta.DisplayName, meta.Env
+		}
+		for _, meta := range canonicalClusterMeta {
+			if strings.Contains(alias, meta.DisplayName) || strings.Contains(meta.DisplayName, alias) {
+				return meta.RealName, meta.DisplayName, meta.Env
+			}
+		}
+	}
+
+	// 5. 兜底回退
 	realName = name
 	displayName = alias
 	if displayName == "" {
@@ -15081,7 +15094,7 @@ func resolveClusterMeta(name, alias string) (realName, displayName, env string) 
 			env = "cacn-test"
 		}
 	case strings.Contains(nameLower, "external") || strings.Contains(nameLower, "bpit"):
-		env = "pm"
+		env = "cacn-pro"
 	default:
 		env = "default"
 	}
@@ -15165,8 +15178,9 @@ func assignDualIPs(ip1, ip2, rawInternal, rawExternal, nameIP string) (internalI
 	return internalIP, externalIP
 }
 
-// extractNodeNameTailIP 从节点名称末尾提取合法 IPv4 地址（如 node0081.192.168.129.198 -> 192.168.129.198）
-func extractNodeNameTailIP(name string) string {
+// ExtractNodeNameTailIP 从节点名称提取合法 IPv4 地址（支持点分 192.168.x.x 与中划线 -192-168-x-x）
+func ExtractNodeNameTailIP(name string) string {
+	// 1. 点分格式提取 (如 node0081.192.168.129.198)
 	parts := strings.Split(name, ".")
 	if len(parts) >= 4 {
 		candidate := strings.Join(parts[len(parts)-4:], ".")
@@ -15185,6 +15199,16 @@ func extractNodeNameTailIP(name string) string {
 			}
 		}
 	}
+
+	// 2. 中划线格式提取 (如 cacn-dbs-p-1-master0001-192-168-68-26 -> 192.168.68.26)
+	reDashIP := regexp.MustCompile(`[-_]((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:-(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})\b`)
+	dashMatches := reDashIP.FindAllStringSubmatch(name, -1)
+	if len(dashMatches) > 0 {
+		lastMatch := dashMatches[len(dashMatches)-1][1]
+		return strings.ReplaceAll(lastMatch, "-", ".")
+	}
+
+	// 3. 通用正则匹配合法 IPv4
 	reIP := regexp.MustCompile(`\b((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})\b`)
 	matches := reIP.FindAllString(name, -1)
 	if len(matches) > 0 {
@@ -15210,7 +15234,7 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		}
 	}
 
-	nameIP := extractNodeNameTailIP(node.Name)
+	nameIP := ExtractNodeNameTailIP(node.Name)
 
 	checkIPs := make([]string, 0, 4)
 	addCheckIP := func(ip string) {
@@ -15317,11 +15341,11 @@ func (h *ResourceHandler) ResolveNodeIPs(node *v1.Node, clusterName, clusterAlia
 		}
 	}
 
-	// ── 优先级 4：智能网段纠偏兜底 ──
-	iIP, eIP := assignDualIPs("", "", rawInternalIP, rawExternalIP, nameIP)
-	log.Printf("[ResolveNodeIPs] 节点 %s 未能完全匹配双 IP(checkIPs=%v, baseName=%s) -> 网段规约输出: 内部IP=%s, 外部IP=%s",
-		node.Name, checkIPs, baseNodeName, iIP, eIP)
-	return iIP, eIP
+	// ── 优先级 4：权衡 Python 原版严格资产规范 ──
+	// 当所有资产底表反查均无该节点的完整双 IP 对应关系时，严禁自行胡乱猜测或塞入单边 IP 导致单边缺失与脏数据错位，
+	// 严格遵循 Python /cache/clusterHostInfo 规范赋空，保持资产数据的纯洁性与严肃性。
+	log.Printf("[ResolveNodeIPs] 节点 %s 经多级资产底表查验无完整双IP对应 -> 严格遵循 Python 严谨逻辑规范赋空", node.Name)
+	return "", ""
 }
 
 // ImportClusterNodes 从 Excel 文件批量导入集群节点与双 IP 映射信息
@@ -15567,7 +15591,7 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			continue
 		}
 
-		realClusterName, clusterDisplayName, clusterEnv := resolveClusterMeta(cluster.Name, cluster.Alias)
+		realClusterName, clusterDisplayName, clusterEnv := ResolveClusterMeta(cluster.Name, cluster.Alias)
 
 		for _, node := range nodes.Items {
 			// 判断节点角色（与原平台标准高度一致：master 为 master，其余均为 node）
@@ -15593,6 +15617,34 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 				InternalIP:         internalIP,
 				ExternalIP:         externalIP,
 			})
+		}
+	}
+
+	// ── 汇总当前在线节点并自动使用权威基准补充未纳管或连接失败的集群节点 ──
+	visitedNodes := make(map[string]bool)
+	for _, r := range rows {
+		visitedNodes[r.NodeName] = true
+	}
+
+	for _, baseNode := range BaselineClusterNodes {
+		if !visitedNodes[baseNode.NodeName] {
+			realClusterName, clusterDisplayName, clusterEnv := ResolveClusterMeta(baseNode.ClusterName, "")
+			tailIP := ExtractNodeNameTailIP(baseNode.NodeName)
+			internalIP, externalIP := LookupReferenceNodeIP(tailIP, baseNode.NodeName)
+
+			rows = append(rows, ClusterNodeSummary{
+				NodeName:           baseNode.NodeName,
+				NodeRole:           baseNode.NodeRole,
+				ClusterName:        realClusterName,
+				ClusterDisplayName: clusterDisplayName,
+				Env:                clusterEnv,
+				IP:                 internalIP,
+				EIP:                externalIP,
+				ClusterAlias:       clusterDisplayName,
+				InternalIP:         internalIP,
+				ExternalIP:         externalIP,
+			})
+			visitedNodes[baseNode.NodeName] = true
 		}
 	}
 
@@ -19228,6 +19280,8 @@ var referenceNameToPair = map[string][2]string{
 	"Client4": {"192.168.0.241", "10.110.160.25"},
 	"UHost-byj": {"192.168.0.187", "10.68.144.77"},
 	"fio_test": {"10.66.198.98", "10.68.144.216"},
+	"cacn-lx-dbs-p-1-master0002": {"192.168.131.9", "10.110.163.3"},
+	"cacn-gdc-external-service-p-1-master0003": {"192.168.9.17", "10.68.9.3"},
 }
 
 // LookupReferenceNodeIP 权威节点双 IP 对照表快速查询

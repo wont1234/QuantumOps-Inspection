@@ -57,3 +57,7 @@ data/*.db
 data/script-store/runs/
 data/script-store/inputs/
 data/script-store/cache/
+
+# Local temporary files
+scratch/
+opshub.db

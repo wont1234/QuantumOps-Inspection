@@ -926,7 +926,32 @@ const initWebSocket = () => {
           return
         }
 
-        // 2. 常规告警事件实时推送
+        // 2. 节点高载资源水位告警专属推送（前端防抖抑制：同一节点10分钟内不重复弹窗）
+        if (msg.type === 'node_resource_alert') {
+          const alertKey = `${msg.cluster || ''}_${msg.nodeIP || ''}_${msg.alertLevel || ''}`
+          const now = Date.now()
+          if (!(window as any).__nodeAlertToastMap) {
+            ;(window as any).__nodeAlertToastMap = new Map<string, number>()
+          }
+          const toastMap: Map<string, number> = (window as any).__nodeAlertToastMap
+          const lastTime = toastMap.get(alertKey) || 0
+
+          // 仅在首次或距上次提醒超过10分钟时展示友好通知
+          if (now - lastTime >= 10 * 60 * 1000) {
+            toastMap.set(alertKey, now)
+            ElNotification({
+              title: msg.alertLevel === 'critical' ? `【严重超载告警】${msg.cluster || '集群'}` : `【资源预警通知】${msg.cluster || '集群'}`,
+              message: `节点: ${msg.nodeIP}\nCPU: ${msg.cpuPercent ?? 0}%, 内存: ${msg.memoryPercent ?? 0}%\n等级: ${msg.alertLevel === 'critical' ? '🚨 严重 (≥85%)' : '⚠️ 警告 (≥75%)'}`,
+              type: msg.alertLevel === 'critical' ? 'error' : 'warning',
+              duration: 8000,
+              position: 'top-right'
+            })
+          }
+          fetchNodeStatuses()
+          return
+        }
+
+        // 3. 常规业务告警事件实时推送
         ElNotification({
           title: '【告警实时推送】',
           message: msg.ruleName || msg.summary || '收到最新监控告警状态变更',

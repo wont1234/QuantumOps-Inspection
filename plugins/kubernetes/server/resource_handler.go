@@ -15901,9 +15901,38 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 		visitedNodes[r.NodeName] = true
 	}
 
+	// 统计哪些集群已存在于 clusterSummaries
+	summarizedClusters := make(map[string]bool)
+	for _, cs := range clusterSummaries {
+		summarizedClusters[cs.ClusterName] = true
+	}
+
+	// 统计未被平台数据库纳管的基准集群节点
+	type unregMeta struct {
+		realName    string
+		displayName string
+		env         string
+		nodeCount   int
+	}
+	unregClusterMap := make(map[string]*unregMeta)
+
 	for _, baseNode := range BaselineClusterNodes {
+		realClusterName, clusterDisplayName, clusterEnv := ResolveClusterMeta(baseNode.ClusterName, "")
+
+		if !summarizedClusters[realClusterName] {
+			if item, ok := unregClusterMap[realClusterName]; ok {
+				item.nodeCount++
+			} else {
+				unregClusterMap[realClusterName] = &unregMeta{
+					realName:    realClusterName,
+					displayName: clusterDisplayName,
+					env:         clusterEnv,
+					nodeCount:   1,
+				}
+			}
+		}
+
 		if !visitedNodes[baseNode.NodeName] {
-			realClusterName, clusterDisplayName, clusterEnv := ResolveClusterMeta(baseNode.ClusterName, "")
 			tailIP := ExtractNodeNameTailIP(baseNode.NodeName)
 			internalIP, externalIP := LookupReferenceNodeIP(tailIP, baseNode.NodeName)
 
@@ -15924,7 +15953,7 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 				MemoryUsed:         0,
 				MemoryPercent:      0,
 				MemoryAlert:        "-",
-				OverallAlert:       "离线基准",
+				OverallAlert:       "未在平台纳管 (离线基准)",
 				AlertLevel:         "normal",
 				ClusterAlias:       clusterDisplayName,
 				InternalIP:         internalIP,
@@ -15933,6 +15962,50 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			visitedNodes[baseNode.NodeName] = true
 		}
 	}
+
+	// 补充未纳管基准集群至 Sheet 1 汇总列表，确保覆盖平台标准 19 个集群
+	for _, item := range unregClusterMap {
+		clusterSummaries = append(clusterSummaries, ClusterResourceSummary{
+			ClusterName:        item.realName,
+			ClusterDisplayName: item.displayName,
+			Env:                item.env,
+			TotalNodes:         item.nodeCount,
+			ReadyNodes:         0,
+			NotReadyNodes:      item.nodeCount,
+			TotalCPUCores:      0,
+			UsedCPUCores:       0,
+			AvgCPUPercent:      0,
+			TotalMemGB:         0,
+			UsedMemGB:          0,
+			AvgMemPercent:      0,
+			WarningNodes:       0,
+			CriticalNodes:      0,
+			HealthStatus:       "⚪ 未联机 (离线基准，待接入)",
+		})
+	}
+
+	// 对 Sheet 1 的 clusterSummaries 进行规范排序：已联机运行优先，随后按集群名称字典序
+	sort.Slice(clusterSummaries, func(i, j int) bool {
+		isOnlineI := clusterSummaries[i].TotalCPUCores > 0 || clusterSummaries[i].ReadyNodes > 0
+		isOnlineJ := clusterSummaries[j].TotalCPUCores > 0 || clusterSummaries[j].ReadyNodes > 0
+		if isOnlineI != isOnlineJ {
+			return isOnlineI
+		}
+		return clusterSummaries[i].ClusterName < clusterSummaries[j].ClusterName
+	})
+
+	// ── 对全部节点明细进行严格多级排序：所属集群 -> 角色(Master置顶) -> 节点名称 ──
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].ClusterName != rows[j].ClusterName {
+			return rows[i].ClusterName < rows[j].ClusterName
+		}
+		isMasterI := strings.Contains(strings.ToLower(rows[i].NodeRole), "master") || strings.Contains(strings.ToLower(rows[i].NodeRole), "control")
+		isMasterJ := strings.Contains(strings.ToLower(rows[j].NodeRole), "master") || strings.Contains(strings.ToLower(rows[j].NodeRole), "control")
+		if isMasterI != isMasterJ {
+			return isMasterI
+		}
+		return rows[i].NodeName < rows[j].NodeName
+	})
 
 	// ── 生成专业多 Sheet Excel ──
 	f := excelize.NewFile()
@@ -16004,6 +16077,27 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 			{Type: "left", Color: "E5E7EB", Style: 1},
 			{Type: "right", Color: "E5E7EB", Style: 1},
 			{Type: "top", Color: "E5E7EB", Style: 1},
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
+		},
+	})
+
+	clusterDividerStyle, _ := f.NewStyle(&excelize.Style{
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "D1D5DB", Style: 1},
+			{Type: "right", Color: "D1D5DB", Style: 1},
+			{Type: "top", Color: "1E3A8A", Style: 2}, // 深蓝实线粗边框区分不同集群
+			{Type: "bottom", Color: "E5E7EB", Style: 1},
+		},
+	})
+
+	clusterDividerStyleAlt, _ := f.NewStyle(&excelize.Style{
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"F8FAFC"}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+		Border: []excelize.Border{
+			{Type: "left", Color: "D1D5DB", Style: 1},
+			{Type: "right", Color: "D1D5DB", Style: 1},
+			{Type: "top", Color: "1E3A8A", Style: 2}, // 深蓝实线粗边框区分不同集群
 			{Type: "bottom", Color: "E5E7EB", Style: 1},
 		},
 	})
@@ -16123,7 +16217,7 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 
 	totVals := []string{
 		"【全平台总计】",
-		fmt.Sprintf("纳管集群: %d 个", len(clusterSummaries)),
+		fmt.Sprintf("纳管/基准集群: %d 个", len(clusterSummaries)),
 		"-",
 		strconv.Itoa(totalAllNodes),
 		strconv.Itoa(totalAllReady),
@@ -16186,8 +16280,15 @@ func (h *ResourceHandler) ExportAllClustersNodes(c *gin.Context) {
 	for i, row := range rows {
 		rowNum := i + 2
 		rowStr := strconv.Itoa(rowNum)
+		isNewCluster := (i > 0 && row.ClusterName != rows[i-1].ClusterName)
 		style := dataStyle
-		if rowNum%2 == 0 {
+		if isNewCluster {
+			if rowNum%2 == 0 {
+				style = clusterDividerStyleAlt
+			} else {
+				style = clusterDividerStyle
+			}
+		} else if rowNum%2 == 0 {
 			style = dataStyleAlt
 		}
 

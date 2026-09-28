@@ -32,10 +32,16 @@ import (
 	"gorm.io/gorm"
 )
 
+type nodeAlertRecord struct {
+	alertLevel string
+	lastSentAt time.Time
+}
+
 type NodeWatcher struct {
 	db            *gorm.DB
 	dsHandler     *DataSourceHandler
 	lastSnapshot  map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
+	alertHistory  map[string]nodeAlertRecord // key: cluster|nodeIP -> alert record (for deduplication & cooldown)
 	snapshotMu    sync.RWMutex
 	isInitialized bool
 	stopChan      chan struct{}
@@ -60,6 +66,7 @@ func StartNodeWatcher(db *gorm.DB, dsHandler *DataSourceHandler) *NodeWatcher {
 			db:           db,
 			dsHandler:    dsHandler,
 			lastSnapshot: make(map[string]int),
+			alertHistory: make(map[string]nodeAlertRecord),
 			stopChan:     make(chan struct{}),
 		}
 		go globalNodeWatcher.run()
@@ -203,8 +210,30 @@ func (w *NodeWatcher) checkAllNodes() {
 			w.recordRecoveryEvent(current, now)
 		}
 
-		// 资源水位梯度告警检测与实时 WebSocket 广播 (≥75% 警告, ≥85% 严重)
+		// 资源水位梯度告警检测与实时 WebSocket 广播 (≥75% 警告, ≥85% 严重，含 30 分钟防抖与状态机流转控制)
+		alertKey := fmt.Sprintf("%s|%s", current.Cluster, current.NodeIP)
+		w.snapshotMu.Lock()
+		lastRecord, hasLast := w.alertHistory[alertKey]
+		shouldBroadcast := false
+
 		if current.AlertLevel == "critical" || current.AlertLevel == "warning" {
+			// 仅在首次告警、告警等级发生流转变化（例如 warning -> critical 升级，或降级）、或者静默超 30 分钟仍未恢复时广播
+			if !hasLast || lastRecord.alertLevel != current.AlertLevel || time.Since(lastRecord.lastSentAt) >= 30*time.Minute {
+				shouldBroadcast = true
+				w.alertHistory[alertKey] = nodeAlertRecord{
+					alertLevel: current.AlertLevel,
+					lastSentAt: now,
+				}
+			}
+		} else {
+			// 若节点已恢复 normal，且之前存在高载告警记录，则移除告警记录避免持续抑制
+			if hasLast && lastRecord.alertLevel != "normal" {
+				delete(w.alertHistory, alertKey)
+			}
+		}
+		w.snapshotMu.Unlock()
+
+		if shouldBroadcast {
 			BroadcastAlertWS(gin.H{
 				"type":          "node_resource_alert",
 				"cluster":       current.Cluster,
@@ -214,6 +243,7 @@ func (w *NodeWatcher) checkAllNodes() {
 				"memoryPercent": current.MemoryPercent,
 				"alertLevel":    current.AlertLevel,
 				"message":       fmt.Sprintf("集群 [%s] 节点 [%s] 资源超限！CPU: %.1f%%, 内存: %.1f%% (告警等级: %s)", current.Cluster, current.NodeIP, current.CPUPercent, current.MemoryPercent, current.AlertLevel),
+				"timestamp":     now.Unix(),
 			})
 		}
 	}

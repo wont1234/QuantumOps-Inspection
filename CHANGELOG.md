@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.5.0] - 2026-09-28
+
+### 🔕 告警实时推送防抖与静默降噪机制 (Alert Toast Debounce & Silent Suppression)
+- **⚡ 后端状态机与 30 分钟冷却抑制**:
+  - `plugins/monitor` 巡检调度器重构：增加 `alertHistory` 节点告警状态机记录表，追踪每台节点的最新告警等级与最近推送时间戳；
+  - **杜绝周期性泛洪广播**：在 30 秒轮询巡检中，仅当节点「首次超标告警」、「告警级别升级/流转（如 warning -> critical）」或「静默超 30 分钟仍未恢复」时才触发 WebSocket 广播；当节点负载回落至正常时自动重置状态机，彻底铲除每轮巡检反复推送广播的隐患。
+- **🖥️ 前端精准消息路由与多重通知防抖**:
+  - `MonitorDashboard.vue` 拦截 `node_resource_alert` 事件，阻断其流向兜底的全屏 `ElNotification` 弹窗；
+  - 增加前端 10 分钟防抖抑制器，节点大盘数据（卡片负载条与状态指示灯）静默实时刷新，不再用高频 Toast 遮挡运维操作界面。
+
+### 📊 全量节点监控 Excel 报表集群化分组与多级排序 (Cluster-Grouped & Multi-Level Sorted Report)
+- **📑 Sheet 2 节点明细严格多级排序与视觉分割**:
+  - 导出前对 573 个节点执行标准三级排序规则：`所属集群名称` -> `节点角色 (Master/Control-Plane 置顶)` -> `节点名称 (字母序)`；
+  - **集群交界视觉强化**：在相邻集群切换处自动应用深蓝色粗实线上边框（`#1E3A8A`，Border Style 2），彻底解决此前纳管节点与基准节点混杂颠倒的问题，使跨集群节点分布层次分明。
+- **🌐 Sheet 1 全平台 19 个集群 573 节点全景覆盖**:
+  - 自动收录并汇总未录入 KubeConfig 凭据的离线基准集群，状态清晰标示为「`⚪ 未联机 (离线基准，待接入)`」；
+  - 平台总计汇总行准确对齐 19 个集群与 573 个节点资产底表，提供各集群已纳管/待接入的全貌视图。
+
+---
+
 ## 🌟 [v1.4.9] - 2026-09-28
 
 ### 📊 双 Sheet 资源水位与节点监控明细报表导出 (Dual-Sheet Resource Watermark & Node Monitoring Excel)

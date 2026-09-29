@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import { getWebSocketUrl } from '@/utils/websocket'
 
 const BASE_URL = '/api/v1/plugins/kubernetes/arthas'
 const ARTHAS_TIMEOUT = 120000
@@ -203,20 +204,16 @@ export function generateFlameGraph(params: ArthasBaseParams & {
 
 // 创建Arthas WebSocket连接
 export function createArthasWebSocket(params: ArthasBaseParams): WebSocket {
-  const token = localStorage.getItem('token')
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const host = window.location.host
-
-  const queryParams = new URLSearchParams({
-    clusterId: String(params.clusterId),
+  const queryParams: Record<string, any> = {
+    clusterId: params.clusterId,
     namespace: params.namespace,
     pod: params.pod,
     container: params.container,
-    processId: params.processId || '',
-    token: token || ''
-  })
+    processId: params.processId || ''
+  }
 
-  return new WebSocket(`${protocol}//${host}${BASE_URL}/ws?${queryParams.toString()}`)
+  const wsUrl = getWebSocketUrl(`${BASE_URL}/ws`, queryParams)
+  return new WebSocket(wsUrl)
 }
 
 // WebSocket消息类型

@@ -21,8 +21,15 @@
             <el-option label="5分钟" :value="300" />
           </el-select>
         </div>
-        <el-tag :type="wsConnected ? 'success' : 'info'" size="small" effect="dark">
-          {{ wsConnected ? 'WebSocket 推送已连接' : 'WebSocket 未连接' }}
+        <el-tag
+          :type="wsConnected ? 'success' : 'info'"
+          size="small"
+          effect="dark"
+          style="cursor: pointer;"
+          :title="wsConnected ? 'WebSocket 实时推送已连接' : '点击重新连接 WebSocket'"
+          @click="initWebSocket"
+        >
+          {{ wsConnected ? 'WebSocket 推送已连接' : 'WebSocket 未连接 (点击重连)' }}
         </el-tag>
         <div class="hero-clock">
           <span>{{ todayText }}</span>
@@ -433,6 +440,7 @@ import {
   Warning
 } from '@element-plus/icons-vue'
 import { ElMessage, ElNotification } from 'element-plus'
+import { getWebSocketUrl } from '@/utils/websocket'
 import {
   getMonitorAlertEventTrend,
   getMonitorAlertEventStats,
@@ -878,9 +886,16 @@ const formatDuration = (sec?: number) => {
   return `${hours} 小时 ${mins} 分`
 }
 
+let isComponentDestroyed = false
+let reconnectTimer: any = null
+
 const initWebSocket = () => {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const wsUrl = `${protocol}//${window.location.host}/api/v1/plugins/monitor/ws`
+  if (isComponentDestroyed) return
+  if (wsClient && (wsClient.readyState === WebSocket.OPEN || wsClient.readyState === WebSocket.CONNECTING)) {
+    return
+  }
+
+  const wsUrl = getWebSocketUrl('/api/v1/plugins/monitor/ws')
   try {
     wsClient = new WebSocket(wsUrl)
     wsClient.onopen = () => {
@@ -888,7 +903,10 @@ const initWebSocket = () => {
     }
     wsClient.onclose = () => {
       wsConnected.value = false
-      setTimeout(initWebSocket, 5000)
+      if (!isComponentDestroyed) {
+        if (reconnectTimer) clearTimeout(reconnectTimer)
+        reconnectTimer = setTimeout(initWebSocket, 5000)
+      }
     }
     wsClient.onerror = () => {
       wsConnected.value = false
@@ -1006,9 +1024,14 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  isComponentDestroyed = true
   if (clockTimer) clearInterval(clockTimer)
   if (autoRefreshTimer) clearInterval(autoRefreshTimer)
-  if (wsClient) wsClient.close()
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  if (wsClient) {
+    wsClient.close()
+    wsClient = null
+  }
   window.removeEventListener('resize', handleResize)
   trendChart?.dispose()
 })

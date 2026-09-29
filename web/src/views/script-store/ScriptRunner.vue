@@ -20,6 +20,14 @@
           {{ running ? '执行中...' : '开始执行' }}
         </el-button>
         <el-button
+          :icon="VideoPlay"
+          :disabled="running || connecting"
+          title="使用 HTTP 同步通道快速执行（无需 WebSocket）"
+          @click="startRunHTTP"
+        >
+          HTTP执行
+        </el-button>
+        <el-button
           v-if="running"
           type="danger"
           :icon="CircleClose"
@@ -353,7 +361,9 @@ import {
   previewArtifact,
   getArtifactDownloadUrl,
   getAllArtifactsZipUrl,
+  runScriptOnce,
 } from '@/plugins/script-store/api'
+import { getWebSocketUrl } from '@/utils/websocket'
 
 const route = useRoute()
 const router = useRouter()
@@ -457,7 +467,56 @@ function clearUploadedFile(paramName: string) {
   delete uploadedFileNames[paramName]
 }
 
-// 开始执行
+// 通过 HTTP 同步接口快速执行脚本（免 WebSocket 通道）
+async function startRunHTTP() {
+  // 校验必填参数
+  for (const p of params.value) {
+    if (p.required && (paramValues[p.name] === undefined || paramValues[p.name] === '')) {
+      ElMessage.warning(`请填写参数：${p.label || p.name}`)
+      return
+    }
+  }
+
+  outputLines.value = []
+  artifacts.value = []
+  lastStatus.value = ''
+  lastDuration.value = 0
+  lastLogId.value = null
+  running.value = true
+  connecting.value = false
+
+  addLine('start', `🚀 开始通过 HTTP 任务通道执行脚本: ${script.value?.name || scriptId.value}...\n`)
+
+  try {
+    const res: any = await runScriptOnce(scriptId.value, paramValues)
+    running.value = false
+    if (res) {
+      lastStatus.value = res.status || 'success'
+      lastDuration.value = res.duration || 0
+      if (res.logId) lastLogId.value = res.logId
+      if (res.output) {
+        addLine('stdout', res.output)
+      }
+      if (res.error) {
+        addLine('error', res.error)
+      }
+      if (res.artifacts) {
+        try {
+          artifacts.value = typeof res.artifacts === 'string' ? JSON.parse(res.artifacts) : res.artifacts
+        } catch {}
+      }
+      addLine('done', `\n🏁 [HTTP执行完毕] 耗时: ${res.duration || 0}s, 状态: ${res.status || '成功'}\n`)
+      ElMessage.success('脚本执行完成')
+    }
+  } catch (err: any) {
+    running.value = false
+    lastStatus.value = 'failed'
+    addLine('error', `❌ 脚本执行失败: ${err.message || '网络或接口异常'}\n`)
+    ElMessage.error('执行失败: ' + (err.message || '未知错误'))
+  }
+}
+
+// 开始执行（优先 WebSocket 实时流式执行，连接失败自动平滑无缝回退至 HTTP 快速通道）
 function startRun() {
   // 校验必填参数
   for (const p of params.value) {
@@ -474,61 +533,76 @@ function startRun() {
   lastLogId.value = null
   connecting.value = true
 
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const token = localStorage.getItem('token') || ''
-  const wsURL = `${proto}//${window.location.host}/api/v1/plugins/script-store/scripts/${scriptId.value}/run/ws?token=${token}`
+  const wsURL = getWebSocketUrl(`/api/v1/plugins/script-store/scripts/${scriptId.value}/run/ws`)
+  let hasReceivedStart = false
 
-  ws = new WebSocket(wsURL)
+  try {
+    ws = new WebSocket(wsURL)
 
-  ws.onopen = () => {
-    connecting.value = false
-    running.value = true
-    // 发送参数给后端
-    ws!.send(JSON.stringify(paramValues))
-  }
+    ws.onopen = () => {
+      connecting.value = false
+      running.value = true
+      hasReceivedStart = true
+      // 发送参数给后端
+      ws!.send(JSON.stringify(paramValues))
+    }
 
-  ws.onmessage = (event) => {
-    try {
-      const msg = JSON.parse(event.data)
-      if (msg.type === 'end') {
-        running.value = false
-        lastStatus.value = msg.status
-        lastDuration.value = msg.duration
-        if (msg.logId) lastLogId.value = msg.logId
-        ws?.close()
-        ws = null
-      } else if (msg.type === 'start') {
-        addLine('start', msg.content)
-      } else if (msg.type === 'stdout') {
-        addLine('stdout', msg.content)
-      } else if (msg.type === 'stderr') {
-        addLine('stderr', msg.content)
-      } else if (msg.type === 'error') {
-        addLine('error', msg.content)
-      } else if (msg.type === 'done') {
-        addLine('done', msg.content)
-      } else if (msg.type === 'artifacts') {
-        try {
-          artifacts.value = typeof msg.content === 'string' ? JSON.parse(msg.content) : msg.content
-        } catch {}
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data)
+        if (msg.type === 'end') {
+          running.value = false
+          lastStatus.value = msg.status
+          lastDuration.value = msg.duration
+          if (msg.logId) lastLogId.value = msg.logId
+          ws?.close()
+          ws = null
+        } else if (msg.type === 'start') {
+          addLine('start', msg.content)
+        } else if (msg.type === 'stdout') {
+          addLine('stdout', msg.content)
+        } else if (msg.type === 'stderr') {
+          addLine('stderr', msg.content)
+        } else if (msg.type === 'error') {
+          addLine('error', msg.content)
+        } else if (msg.type === 'done') {
+          addLine('done', msg.content)
+        } else if (msg.type === 'artifacts') {
+          try {
+            artifacts.value = typeof msg.content === 'string' ? JSON.parse(msg.content) : msg.content
+          } catch {}
+        }
+      } catch {
+        addLine('stdout', event.data)
       }
-    } catch {
-      addLine('stdout', event.data)
     }
-  }
 
-  ws.onerror = () => {
-    connecting.value = false
-    running.value = false
-    addLine('error', 'WebSocket 连接失败，请检查网络或联系管理员')
-  }
-
-  ws.onclose = () => {
-    connecting.value = false
-    if (running.value) {
-      running.value = false
-      if (!lastStatus.value) lastStatus.value = 'failed'
+    ws.onerror = async () => {
+      connecting.value = false
+      if (!hasReceivedStart) {
+        if (ws) {
+          try { ws.close() } catch {}
+          ws = null
+        }
+        addLine('stderr', '⚠️ WebSocket 通道建立失败，正在自动无缝切换为 HTTP 任务通道执行...\n')
+        await startRunHTTP()
+      } else {
+        running.value = false
+        addLine('error', '⚠️ WebSocket 连接中断\n')
+      }
     }
+
+    ws.onclose = () => {
+      connecting.value = false
+      if (running.value && hasReceivedStart) {
+        running.value = false
+        if (!lastStatus.value) lastStatus.value = 'failed'
+      }
+    }
+  } catch (e: any) {
+    connecting.value = false
+    addLine('stderr', '⚠️ 初始化 WebSocket 出现异常，正在自动无缝切换为 HTTP 任务通道执行...\n')
+    startRunHTTP()
   }
 }
 

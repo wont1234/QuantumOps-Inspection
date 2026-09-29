@@ -88,6 +88,20 @@ func (m *AuthMiddleware) AuthRequired() gin.HandlerFunc {
 		// 如果 header 中没有，尝试从 query 参数获取（用于 WebSocket 连接）
 		if token == "" {
 			token = c.Query("token")
+			if strings.HasPrefix(token, "Bearer ") {
+				token = strings.TrimPrefix(token, "Bearer ")
+			}
+		}
+
+		// 尝试从 Sec-WebSocket-Protocol 提取（适配某些 WebSocket 客户端）
+		if token == "" {
+			wsProtocol := c.GetHeader("Sec-WebSocket-Protocol")
+			if wsProtocol != "" {
+				token = strings.TrimSpace(strings.Split(wsProtocol, ",")[0])
+				if strings.HasPrefix(token, "Bearer ") {
+					token = strings.TrimPrefix(token, "Bearer ")
+				}
+			}
 		}
 
 		// 从 session cookie 获取（用于 OAuth2 SSO 流程）

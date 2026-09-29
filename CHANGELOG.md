@@ -2,7 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
-## 🌟 [v1.5.0] - 2026-09-28
+## 🌟 [v1.5.1] - 2026-09-29
+
+### 🔌 全局 WebSocket 统一连接与鉴权机制修复 (Unified WebSocket & Auth Architecture)
+- **⚡ 监控面板 WebSocket 鉴权补全与环境适配**:
+  - 修复 `MonitorDashboard.vue` 在发起 WebSocket 连接时未携带 Token，导致后端 `AuthRequired` 中间件判定未登录（401 Unauthorized）而中断连接的关键缺陷；
+  - 增加页面离开时清理重连定时器机制，并在顶部状态指示牌上支持「点击重连」便捷交互。
+- **🌐 架构级通用 WebSocket 工具 (`websocket.ts`)**:
+  - 新增 `web/src/utils/websocket.ts` 集中管理 WebSocket URL 构造：自动兼容生产环境（反向代理域与端口保持）与本地开发环境（Vite 5173 端口直连后端 9876，绕过 Vite 开发服务器代理 WebSocket 的握手截断冲突）；
+  - 全面重构 `MonitorDashboard.vue`、`ScriptRunner.vue`、`Hosts.vue`、`Terminal.vue` 与 `arthas.ts`，统一规范全系统 WebSocket 连接行为；
+  - 修正 `Hosts.vue` 中误硬编码 `localhost:9876` 的问题，确保无论在任何部署网络环境下均可正常连接。
+- **🛡️ 后端 RBAC 中间件握手容错升级**:
+  - `internal/service/rbac/middleware.go` 增强 WebSocket Token 解析容错：自动识别并剥离带有 `Bearer ` 前缀的 query 参数，并增加对 `Sec-WebSocket-Protocol` 头部携带 Token 的防御性解析支持。
+
+### 🚀 脚本库执行自动平滑回退至 HTTP 通道 (Script-Store Auto-Fallback Engine)
+- **🔄 握手失败无缝降级**:
+  - `ScriptRunner.vue` 在遇到 WebSocket 连接失败时，不再中断报错，而是自动无缝切换为 HTTP 任务通道 (`runScriptOnce`) 发起执行，完整同步实时输出、状态码、耗时与产物文件；
+- **⚡ 独立 HTTP 执行通道**:
+  - 页面控制台增加「HTTP执行」备用按钮，为运维人员在受限网络环境或公司代理防火墙下提供 100% 的脚本可执行性保障。
+
+---
 
 ### 🔕 告警实时推送防抖与静默降噪机制 (Alert Toast Debounce & Silent Suppression)
 - **⚡ 后端状态机与 30 分钟冷却抑制**:

@@ -18,12 +18,12 @@ export default defineConfig({
     host: "0.0.0.0",
     proxy: {
       '/api/v1/logs': {
-        target: process.env.VITE_LOG_GATEWAY_URL || 'http://localhost:9880',
+        target: process.env.VITE_LOG_GATEWAY_URL || 'http://127.0.0.1:9880',
         changeOrigin: true,
         xfwd: true
       },
       '/api': {
-        target: process.env.VITE_API_BASE_URL || 'http://localhost:9876',
+        target: process.env.VITE_API_BASE_URL || 'http://127.0.0.1:9876',
         changeOrigin: true,
         xfwd: true,
         ws: true,  // 启用 WebSocket 代理
@@ -31,7 +31,7 @@ export default defineConfig({
         cookiePathRewrite: '/'    // 重写 cookie path
       },
       '/oauth2': {
-        target: process.env.VITE_API_BASE_URL || 'http://localhost:9876',
+        target: process.env.VITE_API_BASE_URL || 'http://127.0.0.1:9876',
         changeOrigin: true,
         cookieDomainRewrite: '',  // 重写 cookie domain
         cookiePathRewrite: '/'    // 重写 cookie path

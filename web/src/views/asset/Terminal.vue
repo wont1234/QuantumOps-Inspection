@@ -148,6 +148,7 @@ import { FitAddon } from 'xterm-addon-fit'
 import 'xterm/css/xterm.css'
 import { getHostList } from '@/api/host'
 import { getGroupTree } from '@/api/assetGroup'
+import { getWebSocketUrl } from '@/utils/websocket'
 
 const treeRef = ref()
 const searchKeyword = ref('')
@@ -417,15 +418,11 @@ const initTerminal = async (tabId: string, host: any) => {
 
   term.writeln('\x1b[1;32m正在连接...\x1b[0m')
 
-  // 连接SSH - 直接连接到后端服务器（不通过 Vite 代理）
-  const token = localStorage.getItem('token') || ''
-  // 根据当前环境判断后端地址
-  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const backendHost = window.location.hostname
-  const backendPort = isDev ? ':9876' : (window.location.port ? ':' + window.location.port : '')
-  // 将终端尺寸作为参数传递
-  const wsUrl = `${protocol}//${backendHost}${backendPort}/api/v1/asset/terminal/${host.id}?token=${token}&cols=${dims.cols}&rows=${dims.rows}`
+  // 连接SSH - 使用统一 WebSocket URL 生成器
+  const wsUrl = getWebSocketUrl(`/api/v1/asset/terminal/${host.id}`, {
+    cols: dims.cols,
+    rows: dims.rows
+  })
 
 
   const ws = new WebSocket(wsUrl)

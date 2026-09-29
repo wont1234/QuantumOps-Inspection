@@ -1523,6 +1523,7 @@ import type { CloudInstanceVO, CloudRegionVO } from '@/api/host'
 import { PERMISSION, hasPermission } from '@/utils/permission'
 import { getUserHostPermissions } from '@/api/assetPermission'
 import { useUserStore } from '@/stores/user'
+import { getWebSocketUrl } from '@/utils/websocket'
 
 // 用户状态
 const userStore = useUserStore()
@@ -2200,8 +2201,7 @@ const initTerminal = async () => {
 
 // 连接SSH
 const connectSSH = (host: any) => {
-  const token = localStorage.getItem('token') || ''
-  const wsUrl = `ws://localhost:9876/api/v1/asset/terminal/${host.id}?token=${token}`
+  const wsUrl = getWebSocketUrl(`/api/v1/asset/terminal/${host.id}`)
 
   ws.value = new WebSocket(wsUrl)
 

@@ -119,6 +119,14 @@ systemctl start opshub
 
 # 5. 查看运行状态
 systemctl status opshub --no-pager
+
+# 6. 🚨 特别排查：若进入容器终端仍报 400 (Bad Request)
+# a. 确认二进制架构是否与服务器匹配（ARM64 必须显示 ARM aarch64）：
+file /opt/opshub/bin/opshub
+# b. 找到实际生效的 Nginx 配置文件并确认包含 WebSocket Upgrade 规则：
+grep -rn "proxy_pass.*9876" /usr/local/nginx/ /etc/nginx/
+# c. 若发现 Nginx 配置中缺少 /api/v1/plugins/kubernetes/shell/，请参考 release-pack/opshub.nginx.conf 添加并 reload：
+/usr/local/nginx/sbin/nginx -t && /usr/local/nginx/sbin/nginx -s reload
 ```
 
 ---

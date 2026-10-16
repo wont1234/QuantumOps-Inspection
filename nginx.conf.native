@@ -48,8 +48,40 @@ server {
         proxy_send_timeout 3600s;
     }
 
-    # WebSocket 专用代理（Kubernetes Shell、监控实时推送、SSH终端、脚本执行）
-    location ~* ^/api/v1/(plugins/kubernetes/shell|plugins/monitor/ws|plugins/script-store/scripts/.*/run/ws|asset/terminal|ws) {
+    # 1. Kubernetes Pod/Node Shell WebSocket 专用代理 (解决进入容器终端 400 握手失败)
+    location /api/v1/plugins/kubernetes/shell/ {
+        proxy_pass http://127.0.0.1:9876;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # 2. 实时监控大盘与告警推送 WebSocket 专用代理
+    location = /api/v1/plugins/monitor/ws {
+        proxy_pass http://127.0.0.1:9876;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # 3. 其它通用 WebSocket 代理（SSH终端、脚本执行等）
+    location ~* ^/api/v1/(plugins/script-store/scripts/.*/run/ws|asset/terminal|ws) {
         proxy_pass http://127.0.0.1:9876;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

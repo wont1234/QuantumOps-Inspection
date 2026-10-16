@@ -20,7 +20,8 @@ All notable changes to this project will be documented in this file.
   - 修复 `plugins/monitor/server/datasource_handler.go` 中 `alertWSUpgrader` 缺乏代理丢头防御的问题，确保监控大盘及节点离线与恢复推送通道长连接稳定在线，彻底恢复实时监控数据流。
 - **🛠️ 生产部署配置与文档全量加固**:
   - 更新 `nginx.conf`、`nginx.conf.native`、`charts/opshub/templates/configmap.yaml`、`OFFLINE_DEPLOYMENT_GUIDE.md` 及 `OPSHUB_LINUX_ARM64_DEPLOYMENT_MANUAL.md`；
-  - 增加对 `/api/v1/plugins/kubernetes/shell/`、`/api/v1/plugins/monitor/ws` 等全部 WebSocket 路由的专用透传规则，显式指定 `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`，并关闭代理缓冲（`proxy_buffering off;`）。
+  - 为 `/api/v1/plugins/kubernetes/shell/` 与 `/api/v1/plugins/monitor/ws` 配置独立无歧义的标准前缀 location 规则，显式指定 `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`，并关闭代理缓冲（`proxy_buffering off;`），100% 兼容 Linux ARM64 及各定制编译版 Nginx；
+  - 完善 `scripts/build-release.ps1`，自动将 Nginx 原生配置文件和服务器一键更新脚本 `update-server.sh` 一同打入发布包，支持 ARM64 架构校验防呆提示。
 
 ---
 

@@ -3540,13 +3540,30 @@ func cleanNodeForYAML(node *v1.Node) map[string]interface{} {
 	return result
 }
 
+// normalizeWSRequest 标准化 WebSocket 请求头，防止反向代理（如 Nginx、Ingress、网关）
+// 在转发时因缺少 proxy_set_header Connection "upgrade" 导致 Connection 头被置为 close 或被剥离，
+// 从而触发 Gorilla WebSocket 判定非 WebSocket 协议而抛出 400 Bad Request 错误。
+func normalizeWSRequest(r *http.Request) {
+	if r == nil {
+		return
+	}
+	upgradeHeader := r.Header.Get("Upgrade")
+	if strings.EqualFold(upgradeHeader, "websocket") {
+		connHeader := r.Header.Get("Connection")
+		if !strings.Contains(strings.ToLower(connHeader), "upgrade") {
+			r.Header.Set("Connection", "Upgrade")
+		}
+	}
+}
+
 // WebSocket upgrader
 var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
+	ReadBufferSize:  4096,
+	WriteBufferSize: 4096,
 	CheckOrigin: func(r *http.Request) bool {
-		return true // 允许所有来源，生产环境应该更严格
+		return true // 允许所有来源跨域连接
 	},
+	Subprotocols: []string{"channel.k8s.io", "base64.channel.k8s.io", "v4.channel.k8s.io"},
 }
 
 // NodeShell WebSocket 处理器 - 使用 debug pod 方式
@@ -3561,6 +3578,9 @@ func (h *ResourceHandler) NodeShellWebSocket(c *gin.Context) {
 	}
 
 	clusterIDStr := c.Query("clusterId")
+	if clusterIDStr == "" {
+		clusterIDStr = c.Query("clusterID")
+	}
 	clusterID, err := strconv.Atoi(clusterIDStr)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -3580,9 +3600,14 @@ func (h *ResourceHandler) NodeShellWebSocket(c *gin.Context) {
 		return
 	}
 
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	// 升级到 WebSocket 连接
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		fmt.Printf("❌ [NodeShell] WebSocket Upgrade 握手失败: %v, ClientIP: %s, Host: %s, Upgrade: %s, Connection: %s\n",
+			err, c.ClientIP(), c.Request.Host, c.GetHeader("Upgrade"), c.GetHeader("Connection"))
 		return
 	}
 	defer conn.Close()
@@ -9422,14 +9447,25 @@ func formatMemoryMetrics(bytes int64) string {
 // @Router /plugins/kubernetes/shell/pods [get]
 func (h *ResourceHandler) PodShellWebSocket(c *gin.Context) {
 	clusterIDStr := c.Query("clusterId")
+	if clusterIDStr == "" {
+		clusterIDStr = c.Query("clusterID")
+	}
 	namespace := c.Query("namespace")
 	podName := c.Query("podName")
+	if podName == "" {
+		podName = c.Query("pod")
+	}
 	containerName := c.Query("container")
+	if containerName == "" {
+		containerName = c.Query("containerName")
+	}
 
-	if clusterIDStr == "" || namespace == "" || podName == "" || containerName == "" {
+	if clusterIDStr == "" || namespace == "" || podName == "" {
+		fmt.Printf("❌ [PodShell] 缺少必要参数: clusterId=%s, namespace=%s, podName=%s, container=%s\n",
+			clusterIDStr, namespace, podName, containerName)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    400,
-			"message": "缺少必要参数",
+			"message": "缺少必要参数 (clusterId, namespace, podName)",
 		})
 		return
 	}
@@ -9459,20 +9495,34 @@ func (h *ResourceHandler) PodShellWebSocket(c *gin.Context) {
 		username = usernameVal.(string)
 	}
 
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	// 升级到 WebSocket 连接
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		fmt.Printf("❌ [PodShell] WebSocket Upgrade 握手失败: %v, ClientIP: %s, Host: %s, Upgrade: %s, Connection: %s, Subprotocols: %v\n",
+			err, c.ClientIP(), c.Request.Host, c.GetHeader("Upgrade"), c.GetHeader("Connection"), c.GetHeader("Sec-WebSocket-Protocol"))
 		return
 	}
 	defer conn.Close()
 
-	fmt.Printf("🐚 WebSocket shell connected to pod %s/%s, container %s, clusterID=%d\n", namespace, podName, containerName, clusterID)
+	fmt.Printf("🐚 WebSocket shell connected to pod %s/%s, container %s, clusterID=%d, user=%s\n", namespace, podName, containerName, clusterID, username)
 
 	// 获取 REST config
 	restConfig, err := h.clusterService.GetRESTConfig(uint(clusterID), currentUserID.(uint))
 	if err != nil {
 		conn.WriteMessage(websocket.TextMessage, []byte("获取集群配置失败: "+err.Error()+"\r\n"))
 		return
+	}
+
+	// 如果前端未指定容器名，尝试获取 Pod 信息并使用第一个容器
+	if containerName == "" {
+		if clientset, err := h.clusterService.GetClientsetForUser(c.Request.Context(), uint(clusterID), currentUserID.(uint)); err == nil {
+			if pod, err := clientset.CoreV1().Pods(namespace).Get(c.Request.Context(), podName, metav1.GetOptions{}); err == nil && len(pod.Spec.Containers) > 0 {
+				containerName = pod.Spec.Containers[0].Name
+			}
+		}
 	}
 
 	// 构造 exec URL
@@ -9484,7 +9534,9 @@ func (h *ResourceHandler) PodShellWebSocket(c *gin.Context) {
 
 	// 构造 query 参数
 	query := url.Values{}
-	query.Set("container", containerName)
+	if containerName != "" {
+		query.Set("container", containerName)
+	}
 	query.Set("stdin", "true")
 	query.Set("stdout", "true")
 	query.Set("stderr", "true")

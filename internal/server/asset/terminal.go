@@ -26,6 +26,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,9 +39,23 @@ import (
 	"gorm.io/gorm"
 )
 
+// normalizeWSRequest 标准化 WebSocket 升级头，防止反向代理丢头 400
+func normalizeWSRequest(r *http.Request) {
+	if r == nil {
+		return
+	}
+	upgradeHeader := r.Header.Get("Upgrade")
+	if strings.EqualFold(upgradeHeader, "websocket") {
+		connHeader := r.Header.Get("Connection")
+		if !strings.Contains(strings.ToLower(connHeader), "upgrade") {
+			r.Header.Set("Connection", "Upgrade")
+		}
+	}
+}
+
 var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
+	ReadBufferSize:  4096,
+	WriteBufferSize: 4096,
 	CheckOrigin: func(r *http.Request) bool {
 		return true
 	},
@@ -379,10 +394,17 @@ func (s *HTTPServer) HandleSSHConnection(c *gin.Context) {
 		zap.String("colsStr", colsStr),
 		zap.String("rowsStr", rowsStr))
 
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	// 升级到WebSocket
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
-		appLogger.Error("WebSocket升级失败", zap.Error(err))
+		appLogger.Error("WebSocket升级失败", zap.Error(err),
+			zap.String("clientIP", c.ClientIP()),
+			zap.String("host", c.Request.Host),
+			zap.String("upgrade", c.GetHeader("Upgrade")),
+			zap.String("connection", c.GetHeader("Connection")))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "WebSocket升级失败"})
 		return
 	}

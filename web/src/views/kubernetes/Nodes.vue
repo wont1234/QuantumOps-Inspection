@@ -1282,6 +1282,7 @@ import {
   importClusterNodes,
   exportAllClustersNodes
 } from '@/api/kubernetes'
+import { getWebSocketUrl } from '@/utils/websocket'
 
 const loading = ref(false)
 const exportingAll = ref(false)
@@ -2767,10 +2768,11 @@ const handleShellOpened = async () => {
   terminal.open(container)
   fitAddon.fit()
 
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const isDev = import.meta.env.DEV
-  const host = isDev ? `${window.location.hostname}:9876` : window.location.host
-  const wsUrl = `${protocol}//${host}/api/v1/plugins/kubernetes/shell/nodes/${selectedNode.value.name}?clusterId=${selectedClusterId.value}&token=${token}`
+  // 构建统一标准的 WebSocket URL
+  const wsUrl = getWebSocketUrl(`/api/v1/plugins/kubernetes/shell/nodes/${selectedNode.value.name}`, {
+    clusterId: selectedClusterId.value,
+    clusterID: selectedClusterId.value
+  })
 
   ws = new WebSocket(wsUrl)
 
@@ -2783,11 +2785,12 @@ const handleShellOpened = async () => {
   }
 
   ws.onerror = (error) => {
-    terminal.writeln('\r\n\x1b[31m连接错误\x1b[0m')
+    terminal.writeln('\r\n\x1b[31m✗ 节点终端 WebSocket 连接错误\x1b[0m')
+    terminal.writeln('\x1b[33m提示: 若报 400 Bad Request，请确保反向代理已配置 WebSocket Upgrade 头；并确保节点健康且具备调试权限。\x1b[0m')
   }
 
-  ws.onclose = () => {
-    terminal.writeln('\r\n\x1b[33m连接已关闭\x1b[0m')
+  ws.onclose = (event) => {
+    terminal.writeln(`\r\n\x1b[33m[连接已关闭] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
   }
 
   // 监听终端输入

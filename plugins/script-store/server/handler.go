@@ -57,9 +57,25 @@ func NewHandler(db *gorm.DB) *Handler {
 	return &Handler{db: db}
 }
 
+// normalizeWSRequest 标准化 WebSocket 升级头，防止反向代理丢头 400
+func normalizeWSRequest(r *http.Request) {
+	if r == nil {
+		return
+	}
+	upgradeHeader := r.Header.Get("Upgrade")
+	if strings.EqualFold(upgradeHeader, "websocket") {
+		connHeader := r.Header.Get("Connection")
+		if !strings.Contains(strings.ToLower(connHeader), "upgrade") {
+			r.Header.Set("Connection", "Upgrade")
+		}
+	}
+}
+
 // wsUpgrader WebSocket 升级器
 var wsUpgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool { return true },
+	ReadBufferSize:  4096,
+	WriteBufferSize: 4096,
+	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
 // ==================== 脚本 CRUD ====================
@@ -310,9 +326,14 @@ func (h *Handler) RunScriptWS(c *gin.Context) {
 		return
 	}
 
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	// 升级为 WebSocket 连接
 	conn, err := wsUpgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		fmt.Printf("❌ [ScriptStore] 脚本执行 WebSocket Upgrade 握手失败: %v, ClientIP: %s, Host: %s, Upgrade: %s, Connection: %s\n",
+			err, c.ClientIP(), c.Request.Host, c.GetHeader("Upgrade"), c.GetHeader("Connection"))
 		return
 	}
 	defer conn.Close()

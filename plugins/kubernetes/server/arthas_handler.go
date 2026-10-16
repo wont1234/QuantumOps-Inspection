@@ -1794,9 +1794,14 @@ func (h *ArthasHandler) ArthasWebSocket(c *gin.Context) {
 		return
 	}
 
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	// 升级到WebSocket
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		fmt.Printf("❌ [Arthas] WebSocket Upgrade 握手失败: %v, ClientIP: %s, Host: %s, Upgrade: %s, Connection: %s\n",
+			err, c.ClientIP(), c.Request.Host, c.GetHeader("Upgrade"), c.GetHeader("Connection"))
 		return
 	}
 	defer conn.Close()

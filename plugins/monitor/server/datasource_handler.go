@@ -9408,7 +9408,23 @@ func getMonitorRedisClient() *redis.Client {
 	return monitorRedisClient
 }
 
+// normalizeWSRequest 标准化 WebSocket 升级头，防止反向代理丢头 400
+func normalizeWSRequest(r *http.Request) {
+	if r == nil {
+		return
+	}
+	upgradeHeader := r.Header.Get("Upgrade")
+	if strings.EqualFold(upgradeHeader, "websocket") {
+		connHeader := r.Header.Get("Connection")
+		if !strings.Contains(strings.ToLower(connHeader), "upgrade") {
+			r.Header.Set("Connection", "Upgrade")
+		}
+	}
+}
+
 var alertWSUpgrader = websocket.Upgrader{
+	ReadBufferSize:  4096,
+	WriteBufferSize: 4096,
 	CheckOrigin: func(r *http.Request) bool {
 		return true
 	},
@@ -9519,8 +9535,13 @@ func BroadcastAlertWS(payload interface{}) {
 
 // HandleAlertWebSocket 处理实时 WebSocket 告警推送连接
 func (h *DataSourceHandler) HandleAlertWebSocket(c *gin.Context) {
+	// 标准化 WebSocket 升级头，规避反向代理丢头 400
+	normalizeWSRequest(c.Request)
+
 	conn, err := alertWSUpgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		fmt.Printf("❌ [Monitor] 实时告警 WebSocket Upgrade 握手失败: %v, ClientIP: %s, Host: %s, Upgrade: %s, Connection: %s\n",
+			err, c.ClientIP(), c.Request.Host, c.GetHeader("Upgrade"), c.GetHeader("Connection"))
 		return
 	}
 	client := &alertWSClient{conn: conn, send: make(chan []byte, 256)}

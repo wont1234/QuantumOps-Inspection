@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.5.2] - 2026-10-16
+
+### 🔌 WebSocket 连接握手 400 深度根治与反向代理容错增强 (WebSocket Handshake 400 Root-Cause Fix & Proxy Hardening)
+- **⚡ 后端 WebSocket 请求头全自动标准化与升级防御**:
+  - 深度分析并根治由于外部反向代理（如 Nginx、API 网关、四/七层代理）在转发请求时未透传或重置了 `Connection: Upgrade` 头部，导致 Gorilla WebSocket 握手校验失败抛出 `400 Bad Request`（`the client is not using the websocket protocol: 'upgrade' token not found in 'Connection' header`）的痛点问题；
+  - 在 `PodShellWebSocket`、`NodeShellWebSocket`、`ArthasWebSocket`、`HandleAlertWebSocket`、`RunScriptWS` 以及 `terminalManager` 等全部 WebSocket 升级入口引入统一的请求头标准化处理机制：当客户端发起 `Upgrade: websocket` 时，自动防御性补齐与标准化 `Connection: Upgrade`，彻底杜绝代理层丢头导致的握手 400 异常；
+  - 全面提高所有 WebSocket Upgrader 的读写缓冲区至 4096 字节，并增加支持 K8s 标准子协议（`channel.k8s.io`、`v4.channel.k8s.io` 等）；
+  - 增强握手失败日志记录，输出详细的客户端 IP、Host、Upgrade 与 Connection 请求头上下文，告别静默失败。
+- **🖥️ K8s 工作负载、节点与网络控制台终端接入统一规范**:
+  - 全面重构 `web/src/views/kubernetes/Workloads.vue`、`Nodes.vue` 与 `Network.vue`，彻底废弃手动拼接 wsUrl 的旧实现，统一接入架构级工具函数 `getWebSocketUrl`；
+  - 自动适配开发环境与生产环境端口映射，规范清洗 Bearer Token 并支持 URLSearchParams 标准编码；
+  - 终端参数多重兼容：同时传递并解析 `clusterId`/`clusterID`、`podName`/`pod`、`container`/`containerName`；
+  - 若进入容器时未指定容器名，后端自动提取该 Pod Spec 中的首个容器名作为默认终端容器，杜绝空参数引发的 400 错误；
+  - 终端连接失败时自动将连接状态重置为 `false`，并打印清晰专业的排查指引与错误码，彻底解决终端一直悬挂在「正在连接到容器...」假死状态的问题。
+- **🌐 实时监控 WebSocket 通道高可用恢复**:
+  - 修复 `plugins/monitor/server/datasource_handler.go` 中 `alertWSUpgrader` 缺乏代理丢头防御的问题，确保监控大盘及节点离线与恢复推送通道长连接稳定在线，彻底恢复实时监控数据流。
+- **🛠️ 生产部署配置与文档全量加固**:
+  - 更新 `nginx.conf`、`nginx.conf.native`、`charts/opshub/templates/configmap.yaml`、`OFFLINE_DEPLOYMENT_GUIDE.md` 及 `OPSHUB_LINUX_ARM64_DEPLOYMENT_MANUAL.md`；
+  - 增加对 `/api/v1/plugins/kubernetes/shell/`、`/api/v1/plugins/monitor/ws` 等全部 WebSocket 路由的专用透传规则，显式指定 `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`，并关闭代理缓冲（`proxy_buffering off;`）。
+
+---
+
 ## 🌟 [v1.5.1] - 2026-09-29
 
 ### 🔌 全局 WebSocket 统一连接与鉴权机制修复 (Unified WebSocket & Auth Architecture)

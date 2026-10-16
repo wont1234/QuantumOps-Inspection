@@ -188,6 +188,7 @@ import {
   Bottom
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
+import { getWebSocketUrl } from '@/utils/websocket'
 import axios from 'axios'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
@@ -462,21 +463,16 @@ const initTerminal = async () => {
   // 欢迎信息
   terminal.writeln('\x1b[1;32m正在连接到容器...\x1b[0m')
 
-  // 获取token
-  const token = localStorage.getItem('token')
-  const clusterId = selectedClusterId.value
-
-  // 构建WebSocket URL - 在开发环境直接连接后端，生产环境使用当前域名
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const isDev = import.meta.env.DEV
-  const host = isDev ? `${window.location.hostname}:9876` : window.location.host
-  const wsUrl = `${protocol}//${host}/api/v1/plugins/kubernetes/shell/pods?` +
-    `clusterId=${clusterId}&` +
-    `namespace=${terminalData.value.namespace}&` +
-    `podName=${terminalData.value.pod}&` +
-    `container=${terminalData.value.container}&` +
-    `token=${token}`
-
+  // 构建统一标准的 WebSocket URL
+  const wsUrl = getWebSocketUrl('/api/v1/plugins/kubernetes/shell/pods', {
+    clusterId: selectedClusterId.value,
+    clusterID: selectedClusterId.value,
+    namespace: terminalData.value.namespace,
+    podName: terminalData.value.pod,
+    pod: terminalData.value.pod,
+    container: terminalData.value.container,
+    containerName: terminalData.value.container
+  })
 
   try {
     // 建立WebSocket连接
@@ -485,7 +481,7 @@ const initTerminal = async () => {
     terminalWebSocket.onopen = () => {
       terminalConnected.value = true
       terminal.clear()
-      terminal.writeln('\x1b[1;32m✓ 已连接到容器 ' + terminalData.value.container + '\x1b[0m')
+      terminal.writeln('\x1b[1;32m✓ 已成功连接到容器: ' + (terminalData.value.container || '默认容器') + '\x1b[0m')
       terminal.writeln('')
     }
 
@@ -494,19 +490,19 @@ const initTerminal = async () => {
     }
 
     terminalWebSocket.onerror = (error) => {
-      terminal.writeln('\x1b[1;31m✗ 连接错误\x1b[0m')
-      terminal.writeln('请检查:')
-      terminal.writeln('1. 集群连接是否正常')
-      terminal.writeln('2. Pod是否正在运行')
-      terminal.writeln('3. 浏览器控制台是否有错误信息')
+      terminalConnected.value = false
+      terminal.writeln('\r\n\x1b[1;31m✗ 容器终端 WebSocket 连接异常\x1b[0m')
+      terminal.writeln('\x1b[33m常见排查指引:\x1b[0m')
+      terminal.writeln('1. 若控制台报 400 Bad Request，请确保反向代理（Nginx）已正确配置 WebSocket Upgrade 透传。')
+      terminal.writeln('2. 确认当前 Pod 与容器正处于 Running 状态且具备可执行 shell。')
+      terminal.writeln('3. 检查当前用户的 K8s 集群访问授权凭据是否有效。')
     }
 
     terminalWebSocket.onclose = (event) => {
       terminalConnected.value = false
-      // 安全检查：terminal 可能已经被销毁
       if (terminal) {
         try {
-          terminal.writeln('\x1b[1;33m连接已关闭\x1b[0m')
+          terminal.writeln(`\r\n\x1b[1;33m[终端已断开连接] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
         } catch (e) {
         }
       }

@@ -582,6 +582,149 @@
             </div>
           </div>
         </el-tab-pane>
+
+        <!-- hc-baseCheck 集成：证书有效期 -->
+        <el-tab-pane label="证书" name="certs" v-if="inspectionResult.certs">
+          <div class="tab-content">
+            <div class="check-items-table" v-if="inspectionResult.certs.certs && inspectionResult.certs.certs.length">
+              <h4 class="table-title">证书明细</h4>
+              <el-table :data="inspectionResult.certs.certs" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="name" label="证书" width="180" />
+                <el-table-column prop="endpoint" label="Endpoint" width="200" show-overflow-tooltip />
+                <el-table-column prop="subject" label="Subject" min-width="160" show-overflow-tooltip />
+                <el-table-column label="到期时间" width="140">
+                  <template #default="{ row }">{{ row.notAfter ? row.notAfter.substring(0, 10) : '-' }}</template>
+                </el-table-column>
+                <el-table-column label="剩余天数" width="110">
+                  <template #default="{ row }">
+                    <span :class="{ 'error-text': row.daysLeft < 30, 'warning-text': row.daysLeft >= 30 && row.daysLeft < 90 }">
+                      {{ row.daysLeft }}天
+                    </span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+            <div class="check-items-table">
+              <h4 class="table-title">检查项</h4>
+              <el-table :data="inspectionResult.certs.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="category" label="类别" width="120" />
+                <el-table-column prop="name" label="检查项" width="200" />
+                <el-table-column label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="value" label="检查值" width="150" />
+                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
+                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
+              </el-table>
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <!-- hc-baseCheck 集成：关键命名空间组件 + 控制面资源备份 -->
+        <el-tab-pane label="关键组件" name="keyNamespaces" v-if="inspectionResult.keyNamespaces">
+          <div class="tab-content">
+            <div class="check-items-table" v-if="inspectionResult.keyNamespaces.workloads && inspectionResult.keyNamespaces.workloads.length">
+              <h4 class="table-title">关键命名空间工作负载</h4>
+              <el-table :data="inspectionResult.keyNamespaces.workloads" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="namespace" label="命名空间" width="140" />
+                <el-table-column prop="kind" label="类型" width="120" />
+                <el-table-column prop="name" label="名称" min-width="200" show-overflow-tooltip />
+                <el-table-column label="副本" width="110">
+                  <template #default="{ row }">
+                    <span v-if="row.kind !== 'Pod'" :class="{ 'error-text': row.readyReplicas < row.desiredReplicas }">
+                      {{ row.readyReplicas }}/{{ row.desiredReplicas }}
+                    </span>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="反亲和" width="100">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.kind === 'StatefulSet' && row.desiredReplicas > 1" :type="row.hasAntiAffinity ? 'success' : 'warning'" size="small">
+                      {{ row.hasAntiAffinity ? '已配置' : '未配置' }}
+                    </el-tag>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+            <div class="check-items-table" v-if="inspectionResult.keyNamespaces.backups && inspectionResult.keyNamespaces.backups.length">
+              <h4 class="table-title">控制面资源备份（velero，只读；不代表 etcd snapshot 或恢复演练验证）</h4>
+              <el-table :data="inspectionResult.keyNamespaces.backups" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="name" label="备份名称" min-width="200" show-overflow-tooltip />
+                <el-table-column prop="namespace" label="命名空间" width="120" />
+                <el-table-column label="状态" width="130">
+                  <template #default="{ row }">
+                    <el-tag :type="row.phase === 'Completed' ? 'success' : 'danger'" size="small">{{ row.phase || 'Unknown' }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="completion" label="完成时间" width="200" show-overflow-tooltip />
+                <el-table-column prop="ageHours" label="距今(小时)" width="110" />
+              </el-table>
+            </div>
+            <div class="check-items-table">
+              <h4 class="table-title">检查项</h4>
+              <el-table :data="inspectionResult.keyNamespaces.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="category" label="类别" width="140" />
+                <el-table-column prop="name" label="检查项" width="220" show-overflow-tooltip />
+                <el-table-column label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="value" label="检查值" width="180" show-overflow-tooltip />
+                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
+                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
+              </el-table>
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <!-- hc-baseCheck 集成：节点 OS（P2 接入 monitor 数据源） -->
+        <el-tab-pane label="节点OS" name="nodeOS" v-if="inspectionResult.nodeOS">
+          <div class="tab-content">
+            <el-alert v-if="inspectionResult.nodeOS.note" :title="inspectionResult.nodeOS.note" type="info" :closable="false" style="margin-bottom: 16px;" />
+            <div class="check-items-table" v-if="inspectionResult.nodeOS.nodes && inspectionResult.nodeOS.nodes.length">
+              <h4 class="table-title">节点指标</h4>
+              <el-table :data="inspectionResult.nodeOS.nodes" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="nodeName" label="节点" min-width="160" />
+                <el-table-column label="磁盘最大使用率" width="140">
+                  <template #default="{ row }">
+                    <span :class="{ 'warning-text': row.diskMaxPercent > 85 }">{{ row.diskMaxPercent.toFixed(1) }}%</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="diskMaxMount" label="挂载点" width="120" />
+                <el-table-column prop="load5" label="Load5" width="90" />
+                <el-table-column prop="cpuCores" label="核数" width="80" />
+                <el-table-column label="内存使用率" width="120">
+                  <template #default="{ row }">{{ row.memUsedPercent.toFixed(1) }}%</template>
+                </el-table-column>
+                <el-table-column prop="swapTotalMB" label="Swap(MB)" width="100" />
+                <el-table-column label="时间偏移(s)" width="110">
+                  <template #default="{ row }">
+                    <span :class="{ 'warning-text': Math.abs(row.timeOffsetSec) > 5 }">{{ row.timeOffsetSec.toFixed(2) }}</span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+            <div class="check-items-table" v-if="inspectionResult.nodeOS.items && inspectionResult.nodeOS.items.length">
+              <h4 class="table-title">检查项</h4>
+              <el-table :data="inspectionResult.nodeOS.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                <el-table-column prop="category" label="类别" width="120" />
+                <el-table-column prop="name" label="检查项" width="200" />
+                <el-table-column label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="value" label="检查值" width="150" />
+                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
+                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
+              </el-table>
+            </div>
+          </div>
+        </el-tab-pane>
       </el-tabs>
 
       <!-- 导出按钮 -->

@@ -19,6 +19,8 @@
 
 package model
 
+import "time"
+
 // InspectionResult 巡检结果
 type InspectionResult struct {
 	ClusterID   uint64            `json:"clusterId"`
@@ -35,6 +37,11 @@ type InspectionResult struct {
 	Config      ConfigResult      `json:"config"`
 	Capacity    CapacityResult    `json:"capacity"`
 	Events      EventsResult      `json:"events"`
+
+	// hc-baseCheck 集成新增分区（指针 + omitempty，旧报告数据兼容）
+	Certs         *CertsResult         `json:"certs,omitempty"`
+	KeyNamespaces *KeyNamespacesResult `json:"keyNamespaces,omitempty"`
+	NodeOS        *NodeOSResult        `json:"nodeOS,omitempty"`
 }
 
 // InspectionSummary 巡检摘要
@@ -244,6 +251,48 @@ type InspectionOptions struct {
 	CheckConfig    bool `json:"checkConfig"`
 	CheckCapacity  bool `json:"checkCapacity"`
 	CheckEvents    bool `json:"checkEvents"`
+
+	// hc-baseCheck 集成新增开关
+	CheckCerts         bool `json:"checkCerts"`         // 证书有效期
+	CheckKeyNamespaces bool `json:"checkKeyNamespaces"` // 关键命名空间组件
+	CheckNodeOS        bool `json:"checkNodeOS"`        // 节点 OS 层（PromQL，P2 接入）
+}
+
+// ClusterInspectionConfig 集群级巡检配置（存于 k8s_clusters.inspection_config，仅 admin 可维护）
+type ClusterInspectionConfig struct {
+	KeyNamespaces         []string `json:"keyNamespaces"`
+	CertExpiryWarnDays    int      `json:"certExpiryWarnDays"`
+	CertExpiryErrorDays   int      `json:"certExpiryErrorDays"`
+	DiskUsageWarnPercent  float64  `json:"diskUsageWarnPercent"`
+	NodeLoadWarnRatio     float64  `json:"nodeLoadWarnRatio"`
+	NodeTimeOffsetWarnSec float64  `json:"nodeTimeOffsetWarnSec"`
+	BackupMaxAgeHours     int      `json:"backupMaxAgeHours"`
+}
+
+// WithDefaults 填充默认值
+func (c ClusterInspectionConfig) WithDefaults() ClusterInspectionConfig {
+	if len(c.KeyNamespaces) == 0 {
+		c.KeyNamespaces = []string{"monitoring", "logging", "velero"}
+	}
+	if c.CertExpiryWarnDays <= 0 {
+		c.CertExpiryWarnDays = 90
+	}
+	if c.CertExpiryErrorDays <= 0 {
+		c.CertExpiryErrorDays = 30
+	}
+	if c.DiskUsageWarnPercent <= 0 {
+		c.DiskUsageWarnPercent = 85
+	}
+	if c.NodeLoadWarnRatio <= 0 {
+		c.NodeLoadWarnRatio = 0.7
+	}
+	if c.NodeTimeOffsetWarnSec <= 0 {
+		c.NodeTimeOffsetWarnSec = 5
+	}
+	if c.BackupMaxAgeHours <= 0 {
+		c.BackupMaxAgeHours = 24
+	}
+	return c
 }
 
 // InspectionProgress 巡检进度
@@ -269,4 +318,80 @@ type InspectionHistoryItem struct {
 	FailCount   int    `json:"failCount"`
 	Duration    int    `json:"duration"`
 	CreatedAt   string `json:"createdAt"`
+}
+
+// ---------- hc-baseCheck 集成新增结构 ----------
+
+// CertsResult 证书有效期检查结果
+type CertsResult struct {
+	Items []CheckItem `json:"items"`
+	Certs []CertInfo  `json:"certs"`
+}
+
+// CertInfo 证书信息
+type CertInfo struct {
+	Name     string    `json:"name"`
+	Source   string    `json:"source"`
+	Subject  string    `json:"subject"`
+	Issuer   string    `json:"issuer"`
+	NotAfter time.Time `json:"notAfter"`
+	DaysLeft int       `json:"daysLeft"`
+	Endpoint string    `json:"endpoint,omitempty"`
+}
+
+// KeyNamespacesResult 关键命名空间组件检查结果
+type KeyNamespacesResult struct {
+	Items     []CheckItem      `json:"items"`
+	Workloads []WorkloadHealth `json:"workloads"`
+	Backups   []BackupStatus   `json:"backups"`
+}
+
+// WorkloadHealth 工作负载健康
+type WorkloadHealth struct {
+	Namespace       string     `json:"namespace"`
+	Kind            string     `json:"kind"`
+	Name            string     `json:"name"`
+	ReadyReplicas   int32      `json:"readyReplicas"`
+	DesiredReplicas int32      `json:"desiredReplicas"`
+	HasAntiAffinity bool       `json:"hasAntiAffinity"`
+	AbnormalPods    []PodBrief `json:"abnormalPods,omitempty"`
+}
+
+// PodBrief 异常 Pod 摘要
+type PodBrief struct {
+	Name     string `json:"name"`
+	Phase    string `json:"phase"`
+	Reason   string `json:"reason"`
+	Restarts int32  `json:"restarts"`
+}
+
+// BackupStatus 控制面资源备份状态（只读 velero Backup CRD；不代表 etcd snapshot 或恢复演练验证）
+type BackupStatus struct {
+	Name       string `json:"name"`
+	Namespace  string `json:"namespace"`
+	Phase      string `json:"phase"`
+	Completion string `json:"completion,omitempty"`
+	Expiration string `json:"expiration,omitempty"`
+	AgeHours   int    `json:"ageHours"`
+}
+
+// NodeOSResult 节点 OS 层检查结果（P2 经 monitor 数据源 PromQL）
+type NodeOSResult struct {
+	Items []CheckItem    `json:"items"`
+	Nodes []NodeOSMetric `json:"nodes"`
+	Note  string         `json:"note,omitempty"`
+}
+
+// NodeOSMetric 节点 OS 指标
+type NodeOSMetric struct {
+	NodeName       string  `json:"nodeName"`
+	DiskMaxPercent float64 `json:"diskMaxPercent"`
+	DiskMaxMount   string  `json:"diskMaxMount"`
+	Load5          float64 `json:"load5"`
+	CPUCores       int     `json:"cpuCores"`
+	LoadRatio      float64 `json:"loadRatio"`
+	SwapTotalMB    float64 `json:"swapTotalMB"`
+	TimeOffsetSec  float64 `json:"timeOffsetSec"`
+	MemUsedPercent float64 `json:"memUsedPercent"`
+	Missing        bool    `json:"missing"`
 }

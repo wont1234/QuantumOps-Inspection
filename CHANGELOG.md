@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.6.0] - 2026-10-28
+
+### 🔍 hc-baseCheck 巡检能力平台化集成 Phase 1（零 SSH 原生化改造）
+- **📐 设计文档落地**：新增 `docs/wiki/09-hc-baseCheck集成设计.md`（v1.1 已评审），明确将传统 Ansible+Shell 巡检脚本的核心组件与集群检查项迁移至 OpsHub 原生 Go 巡检框架；全程零 SSH、不新增/修改集群任何 label/annotation，优先复用平台持有的 admin.conf 数据源。
+- **🗃️ 数据模型扩展**：
+  - `InspectionResult` 新增 `Certs`/`KeyNamespaces`/`NodeOS` 三大分区（指针 + omitempty，历史报告 JSON 完全兼容）；
+  - `InspectionOptions` 新增 `CheckCerts`/`CheckKeyNamespaces`/`CheckNodeOS` 开关，默认全开；
+  - 新增 `ClusterInspectionConfig` 集群级巡检配置（关键命名空间列表、证书/磁盘/负载/时间偏移/备份时效阈值），存于 `k8s_clusters.inspection_config`，仅 admin 可维护；
+  - `k8s_clusters` 表新增 `monitor_datasource_id` 字段（关联 monitor Prometheus 数据源，为 P2 节点 OS 巡检准备），AutoMigrate 自动建列。
+- **📜 证书有效期巡检（checkCerts）**：TLS 握手探测 API Server 服务端证书 + 直接 x509 解析 admin.conf 客户端证书，按剩余天数分级告警（<30 天 error / <90 天 warning），30s 超时防护，单 endpoint 失败不阻塞整体巡检。
+- **🧩 关键命名空间组件巡检（checkKeyNamespaces）**：通用化替代原 harbor/minio/elasticsearch/prometheus 等重复脚本——副本就绪数、StatefulSet 反亲和检测、容器级异常 Pod 判断（CrashLoopBackOff/OOMKilled/ImagePull/重启>100 次），替代原脚本文本 grep 的脆弱解析。
+- **💾 控制面资源备份状态检查**：只读 velero Backup CRD（不创建任何 Pod/Job/备份任务），校验最近备份 Phase 与备份时效；报告中明确标注"不代表 etcd snapshot 或恢复演练验证"。
+- **🖥️ 前端报告三新 Tab**：`ClusterInspection.vue` 新增「证书」「关键组件」「节点OS」页签，数据驱动渲染（旧报告自动隐藏）；节点 OS 检查为 P2 占位，待接入 monitor 数据源 PromQL。
+- **🛡️ 可靠性**：新检查项以 goroutine + context.WithTimeout 并发执行并接入既有健康评分汇总，单检查失败仅标记错误项，彻底规避原脚本"节点假死即整批卡死"的缺陷。
+
+---
 ## 🌟 [v1.5.2] - 2026-10-16
 
 ### 🔌 WebSocket 连接握手 400 深度根治与反向代理容错增强 (WebSocket Handshake 400 Root-Cause Fix & Proxy Hardening)

@@ -33,6 +33,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
+	k8smodels "github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
 )
 
@@ -102,17 +103,23 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 	// 设置默认选项
 	if !options.CheckCluster && !options.CheckNodes && !options.CheckWorkloads {
 		options = model.InspectionOptions{
-			CheckCluster:   true,
-			CheckNodes:     true,
-			CheckWorkloads: true,
-			CheckNetwork:   true,
-			CheckStorage:   true,
-			CheckSecurity:  true,
-			CheckConfig:    true,
-			CheckCapacity:  true,
-			CheckEvents:    true,
+			CheckCluster:        true,
+			CheckNodes:          true,
+			CheckWorkloads:      true,
+			CheckNetwork:        true,
+			CheckStorage:        true,
+			CheckSecurity:       true,
+			CheckConfig:         true,
+			CheckCapacity:       true,
+			CheckEvents:         true,
+			CheckCerts:          true,
+			CheckKeyNamespaces:  true,
+			CheckNodeOS:         true,
 		}
 	}
+
+	// 加载集群级巡检配置（k8s_clusters.inspection_config，仅 admin 维护）
+	inspectionCfg := s.loadInspectionConfig(inspection.ClusterID)
 
 	// 并发执行各项检查
 	var wg sync.WaitGroup
@@ -234,6 +241,42 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 			events := s.checkEvents(ctx, clientset)
 			mu.Lock()
 			result.Events = events
+			mu.Unlock()
+		}()
+	}
+
+	// 证书有效期检查（hc-baseCheck cert_date 迁移）
+	if options.CheckCerts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			certs := s.checkCerts(ctx, uint(inspection.ClusterID), inspectionCfg)
+			mu.Lock()
+			result.Certs = certs
+			mu.Unlock()
+		}()
+	}
+
+	// 关键命名空间组件检查（hc-baseCheck harbor/minio/es 等通用化 + velero 备份状态）
+	if options.CheckKeyNamespaces {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			keyNS := s.checkKeyNamespaces(ctx, uint(inspection.ClusterID), clientset, inspectionCfg)
+			mu.Lock()
+			result.KeyNamespaces = keyNS
+			mu.Unlock()
+		}()
+	}
+
+	// 节点 OS 层检查（P2 接入 monitor 数据源）
+	if options.CheckNodeOS {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			nodeOS := s.checkNodeOS(ctx, uint(inspection.ClusterID), inspectionCfg)
+			mu.Lock()
+			result.NodeOS = nodeOS
 			mu.Unlock()
 		}()
 	}
@@ -1342,6 +1385,15 @@ func (s *InspectionService) summarizeResults(result *model.InspectionResult) mod
 	allItems = append(allItems, result.Config.Items...)
 	allItems = append(allItems, result.Capacity.Items...)
 	allItems = append(allItems, result.Events.Items...)
+	if result.Certs != nil {
+		allItems = append(allItems, result.Certs.Items...)
+	}
+	if result.KeyNamespaces != nil {
+		allItems = append(allItems, result.KeyNamespaces.Items...)
+	}
+	if result.NodeOS != nil {
+		allItems = append(allItems, result.NodeOS.Items...)
+	}
 
 	summary.TotalChecks = len(allItems)
 	for _, item := range allItems {
@@ -1557,4 +1609,16 @@ func getEventSuggestion(warnings, errors int) string {
 		return "存在告警事件，建议关注"
 	}
 	return "事件状态正常"
+}
+
+// loadInspectionConfig 读取集群级巡检配置；未配置时使用内置默认值
+func (s *InspectionService) loadInspectionConfig(clusterID uint64) model.ClusterInspectionConfig {
+	var cluster k8smodels.Cluster
+	cfg := model.ClusterInspectionConfig{}
+	if err := s.db.Select("inspection_config").First(&cluster, clusterID).Error; err == nil {
+		if cluster.InspectionConfig != nil && *cluster.InspectionConfig != "" {
+			_ = json.Unmarshal([]byte(*cluster.InspectionConfig), &cfg)
+		}
+	}
+	return cfg.WithDefaults()
 }

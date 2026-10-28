@@ -230,6 +230,9 @@ type Cluster struct {
 	Description string `gorm:"size:500"`
 	CreatedBy   uint
 	IsDeleted   bool `gorm:"default:false;index"`
+
+	MonitorDatasourceID *uint   `gorm:"column:monitor_datasource_id" json:"monitorDatasourceId,omitempty"`
+	InspectionConfig    *string `gorm:"column:inspection_config;type:json" json:"inspectionConfig,omitempty"`
 }
 
 // TableName 指定表名

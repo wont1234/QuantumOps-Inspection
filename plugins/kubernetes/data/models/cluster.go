@@ -39,6 +39,10 @@ type Cluster struct {
 	NodeCount      int        `gorm:"default:0" json:"nodeCount"`                         // 节点数量（缓存）
 	PodCount       int        `gorm:"default:0" json:"podCount"`                          // Pod数量（缓存）
 	StatusSyncedAt *time.Time `gorm:"type:datetime" json:"statusSyncedAt"`               // 状态最后同步时间
+
+	// hc-baseCheck 集成：巡检增强配置（不修改集群任何 label/annotation，仅数据库字段）
+	MonitorDatasourceID *uint   `gorm:"column:monitor_datasource_id" json:"monitorDatasourceId,omitempty"` // 关联 monitor 数据源，用于节点 OS 巡检
+	InspectionConfig    *string `gorm:"column:inspection_config;type:json" json:"inspectionConfig,omitempty"` // 集群级巡检配置（关键命名空间/阈值，仅 admin 可维护）
 }
 
 // TableName 指定表名

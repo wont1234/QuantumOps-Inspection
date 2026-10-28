@@ -118,6 +118,20 @@ export interface InspectionResult {
   score: number
   summary: any
   details: any
+  // 各检查分区（含 hc-baseCheck 集成分区），结构由后端定义
+  clusterInfo?: any
+  nodeHealth?: any
+  components?: any
+  workloads?: any
+  network?: any
+  storage?: any
+  security?: any
+  config?: any
+  capacity?: any
+  events?: any
+  certs?: any
+  keyNamespaces?: any
+  nodeOS?: any
 }
 
 export interface InspectionHistoryItem {
@@ -134,4 +148,18 @@ export interface CheckItem {
   category: string
   enabled: boolean
   description?: string
+}
+
+// ========== 集群级巡检配置（仅 admin） ==========
+export function getInspectionConfig(clusterId: number) {
+  return request.get(`/api/v1/plugins/kubernetes/clusters/${clusterId}/inspection-config`)
+}
+
+export function updateInspectionConfig(clusterId: number, data: { config: any; monitorDatasourceId: number | null }) {
+  return request.put(`/api/v1/plugins/kubernetes/clusters/${clusterId}/inspection-config`, data)
+}
+
+// monitor 数据源列表（用于节点 OS 巡检的数据源关联）
+export function getMonitorDataSources() {
+  return request.get('/api/v1/plugins/monitor/datasources')
 }

@@ -274,7 +274,7 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			nodeOS := s.checkNodeOS(ctx, uint(inspection.ClusterID), inspectionCfg)
+			nodeOS := s.checkNodeOS(ctx, uint(inspection.ClusterID), clientset, inspectionCfg)
 			mu.Lock()
 			result.NodeOS = nodeOS
 			mu.Unlock()

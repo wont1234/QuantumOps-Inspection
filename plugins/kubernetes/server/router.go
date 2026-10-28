@@ -35,6 +35,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	roleBindingHandler := NewRoleBindingHandler(db)
 	arthasHandler := NewArthasHandler(clusterService, db)
 	inspectionHandler := NewInspectionHandler(clusterService, db)
+	inspectionConfigHandler := NewInspectionConfigHandler(db)
 
 	clusters := router.Group("/kubernetes")
 	{
@@ -46,6 +47,10 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		clusters.DELETE("/clusters/:id", clusterHandler.DeleteCluster)
 		clusters.POST("/clusters/:id/test", clusterHandler.TestClusterConnection)
 		clusters.GET("/clusters/:id/config", clusterHandler.GetClusterConfig)
+
+		// 集群级巡检配置（仅 admin）
+		clusters.GET("/clusters/:id/inspection-config", inspectionConfigHandler.GetInspectionConfig)
+		clusters.PUT("/clusters/:id/inspection-config", inspectionConfigHandler.UpdateInspectionConfig)
 
 		// 集群状态同步
 		clusters.POST("/clusters/:id/sync", clusterHandler.SyncClusterStatus)

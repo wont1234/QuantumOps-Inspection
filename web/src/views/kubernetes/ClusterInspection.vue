@@ -36,6 +36,10 @@
           <el-icon style="margin-right: 6px;"><Clock /></el-icon>
           历史记录
         </el-button>
+        <el-button @click="openConfigDialog" :disabled="!selectedClusterId">
+          <el-icon style="margin-right: 6px;"><Setting /></el-icon>
+          巡检配置
+        </el-button>
       </div>
     </div>
 
@@ -798,6 +802,70 @@
         </div>
       </template>
     </el-dialog>
+    <!-- 巡检选项对话框 -->
+    <el-dialog v-model="optionsDialogVisible" title="巡检选项" width="520px">
+      <div style="margin-bottom: 12px;">
+        <el-button size="small" @click="setAllOptions(true)">全选</el-button>
+        <el-button size="small" @click="setAllOptions(false)">清空</el-button>
+      </div>
+      <el-checkbox v-model="inspectionOptions.checkCluster">集群信息</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkNodes">节点健康</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkWorkloads">工作负载</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkNetwork">网络</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkStorage">存储</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkSecurity">安全</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkConfig">配置</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkCapacity">容量</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkEvents">事件</el-checkbox>
+      <el-divider style="margin: 8px 0;" />
+      <el-checkbox v-model="inspectionOptions.checkCerts">证书有效期（hc-baseCheck）</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkKeyNamespaces">关键命名空间组件 + 控制面资源备份</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkNodeOS">节点 OS（磁盘/负载/swap/时间偏移，需关联数据源）</el-checkbox>
+      <template #footer>
+        <el-button @click="optionsDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="inspecting" @click="confirmStartInspection">开始巡检</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 集群级巡检配置对话框（仅 admin 可保存） -->
+    <el-dialog v-model="configDialogVisible" title="集群巡检配置" width="640px">
+      <el-alert title="集群级配置，仅管理员可修改；保存后对后续巡检生效。" type="info" :closable="false" style="margin-bottom: 16px;" />
+      <el-form label-width="180px" v-loading="configLoading">
+        <el-form-item label="关键命名空间">
+          <el-select v-model="configForm.keyNamespaces" multiple filterable allow-create default-first-option
+            placeholder="输入命名空间后回车，如 monitoring" style="width: 100%;">
+            <el-option v-for="ns in ['monitoring','logging','velero','harbor','minio','kube-system']" :key="ns" :label="ns" :value="ns" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="证书告警阈值(天)">
+          <el-input-number v-model="configForm.certExpiryWarnDays" :min="1" :max="3650" />
+        </el-form-item>
+        <el-form-item label="证书错误阈值(天)">
+          <el-input-number v-model="configForm.certExpiryErrorDays" :min="1" :max="365" />
+        </el-form-item>
+        <el-form-item label="磁盘告警阈值(%)">
+          <el-input-number v-model="configForm.diskUsageWarnPercent" :min="1" :max="100" />
+        </el-form-item>
+        <el-form-item label="负载告警比(load5/核数)">
+          <el-input-number v-model="configForm.nodeLoadWarnRatio" :min="0.1" :max="10" :step="0.1" />
+        </el-form-item>
+        <el-form-item label="时间偏移告警(秒)">
+          <el-input-number v-model="configForm.nodeTimeOffsetWarnSec" :min="0.1" :max="3600" :step="0.5" />
+        </el-form-item>
+        <el-form-item label="备份时效(小时)">
+          <el-input-number v-model="configForm.backupMaxAgeHours" :min="1" :max="720" />
+        </el-form-item>
+        <el-form-item label="节点OS数据源(Prometheus)">
+          <el-select v-model="configForm.monitorDatasourceId" clearable placeholder="选择 monitor 数据源，用于节点 OS 巡检" style="width: 100%;">
+            <el-option v-for="ds in dataSourceList" :key="ds.id" :label="`${ds.name} (${ds.url})`" :value="ds.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="configDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="configSaving" @click="saveConfig">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -820,7 +888,8 @@ import {
   Connection,
   Files,
   Lock,
-  DataAnalysis
+  DataAnalysis,
+  Setting
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
 import {
@@ -834,7 +903,10 @@ import {
   type InspectionProgress,
   type InspectionHistoryItem,
   type ClusterInspection,
-  type CheckItem
+  type CheckItem,
+  getInspectionConfig,
+  updateInspectionConfig,
+  getMonitorDataSources
 } from '@/api/inspection'
 
 // 状态
@@ -854,6 +926,82 @@ const progressInfo = ref<InspectionProgress>({
 })
 const activeTab = ref('overview')
 const exporting = ref(false)
+
+// 巡检选项
+const optionsDialogVisible = ref(false)
+const inspectionOptions = ref({
+  checkCluster: true,
+  checkNodes: true,
+  checkWorkloads: true,
+  checkNetwork: true,
+  checkStorage: true,
+  checkSecurity: true,
+  checkConfig: true,
+  checkCapacity: true,
+  checkEvents: true,
+  checkCerts: true,
+  checkKeyNamespaces: true,
+  checkNodeOS: true
+})
+const setAllOptions = (val: boolean) => {
+  Object.keys(inspectionOptions.value).forEach(k => {
+    (inspectionOptions.value as any)[k] = val
+  })
+}
+
+// 集群级巡检配置
+const configDialogVisible = ref(false)
+const configLoading = ref(false)
+const configSaving = ref(false)
+const dataSourceList = ref<any[]>([])
+const configForm = ref({
+  keyNamespaces: [] as string[],
+  certExpiryWarnDays: 90,
+  certExpiryErrorDays: 30,
+  diskUsageWarnPercent: 85,
+  nodeLoadWarnRatio: 0.7,
+  nodeTimeOffsetWarnSec: 5,
+  backupMaxAgeHours: 24,
+  monitorDatasourceId: null as number | null
+})
+
+const openConfigDialog = async () => {
+  if (!selectedClusterId.value) return
+  configDialogVisible.value = true
+  configLoading.value = true
+  try {
+    const [cfg, dsList]: any[] = await Promise.all([
+      getInspectionConfig(selectedClusterId.value),
+      getMonitorDataSources()
+    ])
+    const data = cfg?.data || cfg
+    if (data?.config) {
+      configForm.value = { ...configForm.value, ...data.config }
+    }
+    configForm.value.monitorDatasourceId = data?.monitorDatasourceId ?? null
+    const list = dsList?.data || dsList
+    dataSourceList.value = Array.isArray(list) ? list : (list?.items || [])
+  } catch (error: any) {
+    ElMessage.error('加载巡检配置失败: ' + (error.message || '仅管理员可查看'))
+  } finally {
+    configLoading.value = false
+  }
+}
+
+const saveConfig = async () => {
+  if (!selectedClusterId.value) return
+  configSaving.value = true
+  try {
+    const { monitorDatasourceId, ...config } = configForm.value
+    await updateInspectionConfig(selectedClusterId.value, { config, monitorDatasourceId })
+    ElMessage.success('巡检配置已保存')
+    configDialogVisible.value = false
+  } catch (error: any) {
+    ElMessage.error('保存失败: ' + (error.message || '仅管理员可修改'))
+  } finally {
+    configSaving.value = false
+  }
+}
 
 // 历史记录
 const historyDialogVisible = ref(false)
@@ -892,6 +1040,9 @@ const allCheckItems = computed(() => {
   items.push(...(inspectionResult.value.config?.items || []))
   items.push(...(inspectionResult.value.capacity?.items || []))
   items.push(...(inspectionResult.value.events?.items || []))
+  items.push(...(inspectionResult.value.certs?.items || []))
+  items.push(...(inspectionResult.value.keyNamespaces?.items || []))
+  items.push(...(inspectionResult.value.nodeOS?.items || []))
   return items
 })
 
@@ -985,13 +1136,18 @@ const handleClusterChange = () => {
   currentInspection.value = null
 }
 
-// 开始巡检
-const handleStartInspection = async () => {
+// 开始巡检：先弹出巡检选项
+const handleStartInspection = () => {
   if (!selectedClusterId.value) {
     ElMessage.warning('请先选择集群')
     return
   }
+  optionsDialogVisible.value = true
+}
 
+// 确认选项后执行巡检
+const confirmStartInspection = async () => {
+  optionsDialogVisible.value = false
   inspecting.value = true
   inspectionResult.value = null
   progressInfo.value = {
@@ -1005,7 +1161,8 @@ const handleStartInspection = async () => {
 
   try {
     const data = await startInspection({
-      clusterIds: [selectedClusterId.value]
+      clusterIds: [selectedClusterId.value],
+      options: { ...inspectionOptions.value }
     })
     currentInspectionId.value = data.inspectionId
     pollProgress()

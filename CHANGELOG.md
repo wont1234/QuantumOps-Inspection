@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🌟 [v1.6.1] - 2026-10-28
+
+### ⚙️ 巡检平台 Phase 2：集群级配置、巡检选项与节点 OS 指标巡检
+- **🛠️ 集群级巡检配置 API（仅 admin）**：新增 `GET/PUT /api/v1/plugins/kubernetes/clusters/:id/inspection-config`，基于 gin context `userID` + `sys_role.code=admin` 双重校验；配置落库 `k8s_clusters.inspection_config`（关键命名空间、证书/磁盘/负载/时间偏移/备份时效阈值）与 `monitor_datasource_id`，不修改集群任何 label/annotation。
+- **🖥️ 巡检配置面板**：`ClusterInspection.vue` 新增「巡检配置」对话框——关键命名空间可增删标签、7 项阈值数字输入、Prometheus 数据源下拉关联，保存后对后续巡检生效。
+- **🎛️ 巡检选项 UI**：开始巡检前弹出 12 项检查开关（含证书/关键命名空间/节点 OS 三项新检查），支持全选/清空，所选 options 经 `inspection/start` 全链路传递至 `runInspection`。
+- **📊 节点 OS 巡检真实实现（checkNodeOS）**：通过集群关联的 monitor Prometheus 数据源执行 6 条 PromQL（磁盘最大使用率、load5、CPU 核数、内存使用率、Swap 总量、chrony 时间偏移），按节点 InternalIP 自动映射节点名，输出每节点指标表与阈值告警；K8s 节点缺 node_exporter 指标时单独提示，未关联数据源时显示配置引导而非报错。
+- **🔌 轻量 PromQL 客户端**：DB 只读关联 `monitor_datasources` 表（避免跨插件 import 循环依赖），支持 Basic/Bearer/自定义 Header/SkipTLSVerify/超时，单条查询失败仅降级对应维度，不阻塞整体巡检。
+- **🧾 报告完整性**：全部检查项汇总（allCheckItems）补充证书/关键组件/节点 OS 三分区，评分与 Excel 明细自动覆盖新检查项。
+
+---
 ## 🌟 [v1.6.0] - 2026-10-28
 
 ### 🔍 hc-baseCheck 巡检能力平台化集成 Phase 1（零 SSH 原生化改造）

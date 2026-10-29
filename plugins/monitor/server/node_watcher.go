@@ -42,6 +42,8 @@ type NodeWatcher struct {
 	dsHandler     *DataSourceHandler
 	lastSnapshot  map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
 	alertHistory  map[string]nodeAlertRecord // key: cluster|nodeIP -> alert record (for deduplication & cooldown)
+	missingCount  map[string]int  // key: cluster|nodeIP -> 连续从指标中缺失的轮数（差集离线检测）
+	nodeDS        map[string]uint // key: cluster|nodeIP -> 最近发现该节点的数据源ID（数据源故障时跳过缺失判定）
 	snapshotMu    sync.RWMutex
 	isInitialized bool
 	stopChan      chan struct{}
@@ -67,6 +69,8 @@ func StartNodeWatcher(db *gorm.DB, dsHandler *DataSourceHandler) *NodeWatcher {
 			dsHandler:    dsHandler,
 			lastSnapshot: make(map[string]int),
 			alertHistory: make(map[string]nodeAlertRecord),
+			missingCount: make(map[string]int),
+			nodeDS:       make(map[string]uint),
 			stopChan:     make(chan struct{}),
 		}
 		go globalNodeWatcher.run()
@@ -131,6 +135,7 @@ func (w *NodeWatcher) checkAllNodes() {
 	}
 
 	currentNodeMap := make(map[string]detectedNodeInfo)
+	failedDS := make(map[uint]bool) // 本轮查询完全失败的数据源（其节点不参与缺失判定，防止 Prometheus 故障引发全员误报）
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	sem := make(chan struct{}, 8)
@@ -145,15 +150,17 @@ func (w *NodeWatcher) checkAllNodes() {
 			dsCtx, dsCancel := context.WithTimeout(ctx, 6*time.Second)
 			defer dsCancel()
 
-			nodes := w.inspectDataSourceNodes(dsCtx, &targetDS)
-			if len(nodes) > 0 {
-				mu.Lock()
-				for _, n := range nodes {
-					key := fmt.Sprintf("%s|%s", n.Cluster, n.NodeIP)
-					currentNodeMap[key] = n
-				}
-				mu.Unlock()
+			nodes, queryOK := w.inspectDataSourceNodes(dsCtx, &targetDS)
+			mu.Lock()
+			if !queryOK {
+				failedDS[targetDS.ID] = true
 			}
+			for _, n := range nodes {
+				key := fmt.Sprintf("%s|%s", n.Cluster, n.NodeIP)
+				currentNodeMap[key] = n
+				w.nodeDS[key] = targetDS.ID
+			}
+			mu.Unlock()
 		}(ds)
 	}
 
@@ -212,7 +219,7 @@ func (w *NodeWatcher) checkAllNodes() {
 
 		// 资源水位梯度告警检测与实时 WebSocket 广播 (≥75% 警告, ≥85% 严重，含 30 分钟防抖与状态机流转控制)
 		alertKey := fmt.Sprintf("%s|%s", current.Cluster, current.NodeIP)
-		w.snapshotMu.Lock()
+		// 注意：外层已持有 snapshotMu，禁止在此重复加锁（sync.Mutex 不可重入，曾导致 watcher 第二轮即死锁、全部告警静默）
 		lastRecord, hasLast := w.alertHistory[alertKey]
 		shouldBroadcast := false
 
@@ -231,7 +238,6 @@ func (w *NodeWatcher) checkAllNodes() {
 				delete(w.alertHistory, alertKey)
 			}
 		}
-		w.snapshotMu.Unlock()
 
 		if shouldBroadcast {
 			BroadcastAlertWS(gin.H{
@@ -247,10 +253,40 @@ func (w *NodeWatcher) checkAllNodes() {
 			})
 		}
 	}
+
+	// 差集缺失检测：节点从指标中消失（关机/断网/exporter 挂掉/kube-state-metrics Ready series 消失）
+	// 上轮在线但本轮缺失，且连续 2 轮缺失（约 60s，防单轮查询抖动误判）才判定离线；
+	// 所属数据源本轮整体失败的节点跳过，避免 Prometheus 故障导致全员误报。
+	for key, lastStatus := range w.lastSnapshot {
+		if _, present := currentNodeMap[key]; present {
+			w.missingCount[key] = 0
+			continue
+		}
+		if dsID, ok := w.nodeDS[key]; ok && failedDS[dsID] {
+			continue
+		}
+		w.missingCount[key]++
+		if lastStatus == 1 && w.missingCount[key] >= 2 {
+			parts := strings.SplitN(key, "|", 2)
+			if len(parts) != 2 {
+				continue
+			}
+			w.lastSnapshot[key] = 0
+			fmt.Printf("[NodeWatcher] Node metrics LOST for 2 consecutive rounds, marking OFFLINE: %s (%s)\n", parts[1], parts[0])
+			w.recordOfflineEvent(detectedNodeInfo{
+				Cluster:      parts[0],
+				NodeIP:       parts[1],
+				Status:       0,
+				DataSourceID: w.nodeDS[key],
+				Reason:       "MetricsLost",
+				ReasonDetail: "节点指标连续缺失（可能关机、断网、kubelet 或 exporter 异常）",
+			}, now)
+		}
+	}
 }
 
 // inspectDataSourceNodes 查询数据源节点并判断离线原因
-func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.DataSource) []detectedNodeInfo {
+func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.DataSource) ([]detectedNodeInfo, bool) {
 	clusterName := getDSClusterDisplayName(ds)
 
 	// 1. 查询 conditions 异常指标 (DiskPressure / MemoryPressure / PIDPressure / NetworkUnavailable)
@@ -323,11 +359,13 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 		{query: `up`, isK8sStatus: false, isBareUp: true},
 	}
 
+	anyQueryOK := false
 	for _, qPlan := range queries {
 		resp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{"query": qPlan.query}, nil)
 		if err != nil {
 			continue
 		}
+		anyQueryOK = true
 
 		seriesList := extractPromSeriesFromResponse(resp)
 		if len(seriesList) == 0 {
@@ -426,7 +464,7 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 		}
 	}
 
-	return nodes
+	return nodes, anyQueryOK
 }
 
 func mapConditionToReason(cond string) string {

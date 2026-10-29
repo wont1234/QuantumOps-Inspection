@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🚑 [v1.6.2] - 2026-10-29
+
+### 🔥 节点监控告警静默根治（NodeWatcher 死锁 + 离线差集检测）
+- **💀 修复 NodeWatcher 自死锁（告警全静默根因）**：`checkAllNodes` 外层已持有 `snapshotMu`，v1.5.1 告警防抖状态机又在内层重复 `Lock()`——Go `sync.Mutex` 不可重入，服务启动后第二轮检查（约 30 秒）即在首个节点处永久阻塞，此后离线/恢复/资源水位告警全部静默。已移除内层重复加锁，并留注释防回归。
+- **📡 新增节点指标消失差集检测**：原实现仅遍历"本轮查到的节点"，而节点真离线（关机/断网/kubelet 挂掉）时 `kube_node_status_condition{Ready,status="true"}` 等 series 直接消失而非变 0，离线节点永远进不了状态比对分支。现对"上轮在线、本轮消失且连续 2 轮缺失（约 60s）"的节点判定离线，落库 `monitor_node_offline_events`（原因 `MetricsLost`）并 WS 广播；节点重新出现时自动走既有恢复事件与离线时长回填。
+- **🛡️ 数据源故障防误报**：某 Prometheus 数据源本轮查询完全失败时，其下节点跳过缺失计数，避免监控后端故障引发全员误报离线；单轮查询抖动由连续 2 轮阈值吸收。
+
+---
 ## 🌟 [v1.6.1] - 2026-10-28
 
 ### ⚙️ 巡检平台 Phase 2：集群级配置、巡检选项与节点 OS 指标巡检

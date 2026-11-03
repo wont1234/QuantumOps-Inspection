@@ -160,6 +160,11 @@ export function updateInspectionConfig(clusterId: number, data: { config: any; m
   return request.put(`/api/v1/plugins/kubernetes/clusters/${clusterId}/inspection-config`, data)
 }
 
+// 自动关联全部未绑定集群的 Prometheus 数据源（仅 admin）
+export function autoBindMonitorDataSources() {
+  return request.post('/api/v1/plugins/kubernetes/inspection/auto-bind-datasources', {}, { timeout: 300000 })
+}
+
 // monitor 数据源列表（用于节点 OS 巡检的数据源关联）
 export function getMonitorDataSources() {
   return request.get('/api/v1/plugins/monitor/datasources')

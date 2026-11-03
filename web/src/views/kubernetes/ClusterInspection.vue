@@ -892,13 +892,14 @@
         <el-form-item label="备份时效(小时)">
           <el-input-number v-model="configForm.backupMaxAgeHours" :min="1" :max="720" />
         </el-form-item>
-        <el-form-item label="节点OS数据源(Prometheus)">
-          <el-select v-model="configForm.monitorDatasourceId" clearable placeholder="选择 monitor 数据源，用于节点 OS 巡检" style="width: 100%;">
+        <el-form-item label="巡检数据源(Prometheus)">
+          <el-select v-model="configForm.monitorDatasourceId" clearable placeholder="用于节点 OS 与中间件指标巡检" style="width: 100%;">
             <el-option v-for="ds in dataSourceList" :key="ds.id" :label="`${ds.name} (${ds.url})`" :value="ds.id" />
           </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
+        <el-button :loading="autoBinding" :disabled="configLoading || configSaving" @click="autoBindDatasources">自动关联全部集群</el-button>
         <el-button @click="configDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="configSaving" @click="saveConfig">保存</el-button>
       </template>
@@ -943,6 +944,7 @@ import {
   type CheckItem,
   getInspectionConfig,
   updateInspectionConfig,
+  autoBindMonitorDataSources,
   getMonitorDataSources
 } from '@/api/inspection'
 
@@ -991,6 +993,7 @@ const setAllOptions = (val: boolean) => {
 const configDialogVisible = ref(false)
 const configLoading = ref(false)
 const configSaving = ref(false)
+const autoBinding = ref(false)
 const dataSourceList = ref<any[]>([])
 const configForm = ref({
   keyNamespaces: [] as string[],
@@ -1023,6 +1026,46 @@ const openConfigDialog = async () => {
     ElMessage.error('加载巡检配置失败: ' + (error.message || '仅管理员可查看'))
   } finally {
     configLoading.value = false
+  }
+}
+
+const autoBindDatasources = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '将扫描全部未关联数据源的集群，按节点 InternalIP 唯一最高命中自动绑定；已有配置不会覆盖，并列命中会保留为未绑定。是否继续？',
+      '自动关联数据源',
+      { confirmButtonText: '开始关联', cancelButtonText: '取消', type: 'info' }
+    )
+  } catch {
+    return
+  }
+
+  autoBinding.value = true
+  try {
+    const response: any = await autoBindMonitorDataSources()
+    const result = response?.data || response
+    const items = result?.items || []
+    const pending = items.filter((item: any) => item.status !== 'bound')
+    const lines = [
+      `待关联 ${result?.totalClusters || 0} 个集群：成功 ${result?.bound || 0}，未命中 ${result?.unmatched || 0}，并列 ${result?.ambiguous || 0}，失败 ${result?.failed || 0}，已跳过 ${result?.skipped || 0}。`
+    ]
+    if (pending.length > 0) {
+      const details = pending.slice(0, 8).map((item: any) => `${item.clusterName}：${item.detail || item.status}`)
+      lines.push(details.join('；'))
+      if (pending.length > 8) lines.push(`其余 ${pending.length - 8} 个集群请在配置中手工确认。`)
+    }
+    if (result?.datasourceErrors?.length > 0) {
+      lines.push(`有 ${result.datasourceErrors.length} 个数据源查询失败：${result.datasourceErrors.slice(0, 2).join('；')}`)
+    }
+    await ElMessageBox.alert(lines.join('\n'), '自动关联完成', {
+      confirmButtonText: '知道了',
+      type: (result?.bound || 0) > 0 ? 'success' : 'warning'
+    }).catch(() => {})
+    await openConfigDialog()
+  } catch (error: any) {
+    ElMessage.error('自动关联失败: ' + (error.message || '仅管理员可执行'))
+  } finally {
+    autoBinding.value = false
   }
 }
 

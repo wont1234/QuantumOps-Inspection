@@ -29,15 +29,20 @@ import (
 
 	k8smodels "github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
+	"github.com/ydcloud-dy/opshub/plugins/kubernetes/service"
 )
 
 // InspectionConfigHandler 集群级巡检配置（仅 admin 可读写）
 type InspectionConfigHandler struct {
-	db *gorm.DB
+	db                *gorm.DB
+	inspectionService *service.InspectionService
 }
 
-func NewInspectionConfigHandler(db *gorm.DB) *InspectionConfigHandler {
-	return &InspectionConfigHandler{db: db}
+func NewInspectionConfigHandler(db *gorm.DB, clusterService *service.ClusterService) *InspectionConfigHandler {
+	return &InspectionConfigHandler{
+		db:                db,
+		inspectionService: service.NewInspectionService(db, clusterService),
+	}
 }
 
 // isAdmin 仅平台 admin（sys_role.code = admin 或内置 admin 账号）可维护巡检配置
@@ -118,6 +123,21 @@ func (h *InspectionConfigHandler) UpdateInspectionConfig(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "巡检配置已保存"})
+}
+
+// AutoBindDatasources POST /inspection/auto-bind-datasources
+// 扫描全部未关联集群，按节点 InternalIP 唯一最高命中自动绑定，不覆盖已有配置。
+func (h *InspectionConfigHandler) AutoBindDatasources(c *gin.Context) {
+	if !h.isAdmin(c) {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "仅管理员可自动关联巡检数据源"})
+		return
+	}
+	result, err := h.inspectionService.AutoBindDatasources(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "自动关联完成", "data": result})
 }
 
 func (h *InspectionConfigHandler) loadCluster(c *gin.Context) (*k8smodels.Cluster, bool) {

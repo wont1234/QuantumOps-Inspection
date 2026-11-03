@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v1.7.4] - 2026-11-03
+
+### Prometheus 数据源一键自动关联
+- 新增仅 admin 可执行的 `POST /api/v1/plugins/kubernetes/inspection/auto-bind-datasources`：批量处理所有未关联数据源的集群，已手工关联的配置不覆盖。
+- 每个启用的数据源仅查询一次 `node_uname_info`，按集群节点 InternalIP 统计命中数；仅唯一最高命中才自动写回 `monitor_datasource_id`，未命中、并列命中或读取失败均不修改，避免跨集群指标误配。
+- 数据源与集群均采用 5 路并发、单次 20 秒超时和整体 4 分钟超时；单集群/单数据源失败互不影响，返回逐集群结果及数据源错误明细。
+- 巡检配置面板新增「自动关联全部集群」按钮、二次确认和分类结果反馈；数据源名称调整为「巡检数据源」，明确同时服务节点 OS 与中间件指标巡检。
+
 ## ✨ [v1.7.3] - 2026-11-03
 
 ### 中间件巡检补全：脑裂/复制/水位类高优先级规则

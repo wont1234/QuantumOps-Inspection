@@ -35,7 +35,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	roleBindingHandler := NewRoleBindingHandler(db)
 	arthasHandler := NewArthasHandler(clusterService, db)
 	inspectionHandler := NewInspectionHandler(clusterService, db)
-	inspectionConfigHandler := NewInspectionConfigHandler(db)
+	inspectionConfigHandler := NewInspectionConfigHandler(db, clusterService)
 
 	clusters := router.Group("/kubernetes")
 	{
@@ -321,6 +321,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		// 集群巡检
 		inspection := clusters.Group("/inspection")
 		{
+			inspection.POST("/auto-bind-datasources", inspectionConfigHandler.AutoBindDatasources)
 			inspection.POST("/start", inspectionHandler.StartInspection)
 			inspection.GET("/progress/:inspectionId", inspectionHandler.GetInspectionProgress)
 			inspection.GET("/result/:inspectionId", inspectionHandler.GetInspectionResult)

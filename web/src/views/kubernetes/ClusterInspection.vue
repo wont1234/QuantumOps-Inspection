@@ -708,6 +708,19 @@
             </el-table-column>
           </el-table>
           <el-empty v-if="!(inspectionResult.middleware.instances || []).length" description="未发现中间件 CR 实例" :image-size="60" />
+          <el-divider content-position="left">检查项明细（CR 状态 + 黄金指标）</el-divider>
+          <el-table :data="inspectionResult.middleware.items || []" size="small" border stripe max-height="420">
+            <el-table-column prop="name" label="检查项" min-width="200" show-overflow-tooltip />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'success' ? 'success' : row.status === 'warning' ? 'warning' : 'danger'" size="small">
+                  {{ row.status === 'success' ? '通过' : row.status === 'warning' ? '警告' : '异常' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="value" label="当前值" width="110" />
+            <el-table-column prop="detail" label="详情" min-width="280" show-overflow-tooltip />
+          </el-table>
         </el-tab-pane>
         <el-tab-pane label="节点OS" name="nodeOS" v-if="inspectionResult.nodeOS">
           <div class="tab-content">

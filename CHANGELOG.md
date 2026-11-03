@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v1.7.1] - 2026-11-03
+
+### 中间件黄金指标巡检（PromQL 第二期）
+- **新增 17 条黄金指标规则**（inspection_mwmetrics.go）：Kafka URP/UnderMinISR/消费Lag、ES RED/YELLOW/未分配分片、PG up/复制延迟、MySQL up/主从复制中断、Redis up/内存>90%、RabbitMQ 磁盘/内存 watermark、RocketMQ 消费堆积、MongoDB up、etcd 无Leader/DB>2GB。
+- 规则依据集群实际 exporter 探测结果编写（Strimzi KafkaExporter/elasticsearch-exporter/postgres-exporter/mysqld-exporter/redis_exporter/rabbitmq_prometheus/rocketmq-exporter/mongodb_exporter/etcd 自带）。
+- 复用集群关联的 monitor 数据源；未配置数据源或指标不存在时对应规则自动跳过，不产生误报；单条查询失败互不影响；结果纳入汇总与比例评分。
+- 前端中间件 Tab 新增检查项明细表（CR 状态 + 黄金指标）。
+
 ## ✨ [v1.7.0] - 2026-11-03
 
 ### 中间件专项巡检（Operator CRD 只读探测）

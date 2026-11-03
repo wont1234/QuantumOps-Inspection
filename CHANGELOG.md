@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v1.6.3] - 2026-11-03
+
+### 巡检评分修复
+- **calculateScore 改比例计分**：pass 计 1、warning 计 0.5、error 计 0，score = 加权通过数/总检查数×100。修复旧固定扣分制（100-5W-15E）不归一检查项总数导致的大集群通过率高但评分为 0 的失真问题。
+- 新巡检任务生效；历史已存报告分数保持原值，可重新巡检刷新。
+
 ## 🚑 [v1.6.2] - 2026-10-29
 
 ### 🔥 节点监控告警静默根治（NodeWatcher 死锁 + 离线差集检测）

@@ -1417,9 +1417,10 @@ func (s *InspectionService) calculateScore(result *model.InspectionResult) int {
 		return 100
 	}
 
-	// 基础分100分
-	// 每个警告扣5分，每个错误扣15分
-	score := 100 - (summary.WarningChecks * 5) - (summary.FailedChecks * 15)
+	// 按比例计分：pass 计 1、warning 计 0.5、error 计 0，score = 加权通过数/总检查数*100。
+	// 旧固定扣分制(100-5W-15E)不归一检查项总数：集群越大 item 越多，少量 error 即扣至 0 分，与通过率失真(如通过率47%评分却为0)。
+	weighted := float64(summary.PassedChecks) + float64(summary.WarningChecks)*0.5
+	score := int(weighted/float64(summary.TotalChecks)*100 + 0.5)
 
 	if score < 0 {
 		score = 0

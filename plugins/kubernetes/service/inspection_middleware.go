@@ -110,7 +110,7 @@ func (s *InspectionService) checkMiddleware(ctx context.Context, clusterID uint,
 	}
 
 	// 黄金指标巡检（PromQL，依赖集群关联的 monitor 数据源，未配置自动跳过）
-	s.checkMiddlewareMetrics(ctx, clusterID, result)
+	s.checkMiddlewareMetrics(ctx, clusterID, cfg, result)
 	return result
 }
 

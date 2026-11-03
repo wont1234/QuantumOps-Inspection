@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v1.7.3] - 2026-11-03
+
+### 中间件巡检补全：脑裂/复制/水位类高优先级规则
+- 按集群精确指标确认新增 9 条规则（累计 26 条）：ZK 跟随者同步缺失(quorum_size-synced_followers>1, error)、ZK Leader 不可用(rate, warning)、Kafka 多Controller脑裂(error)、MySQL 主从延迟>60s、Redis 主从断链/Cluster失败slot/槽位未全覆盖、ES JVM Heap>85%、PVC 磁盘水位>85%(支持按 middlewareNamespaces 过滤)。
+- RabbitMQ network partitions 确认无 exporter 指标，本期不覆盖（需 management API，后续可选）。
+
 ## 🐛 [v1.7.2] - 2026-11-03
 
 ### Nacos CR 状态误报修复

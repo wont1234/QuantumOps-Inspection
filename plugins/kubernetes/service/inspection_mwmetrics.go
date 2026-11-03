@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
@@ -16,6 +17,7 @@ type mwMetricRule struct {
 	Query     string  // PromQL，任一样本值 > Threshold 即命中
 	Threshold float64 //
 	Level     string  // 命中级别: error / warning
+	NSFilter  bool    // 是否按 cfg.MiddlewareNamespaces 注入 namespace 过滤（通用指标如 PVC）
 	HitDetail string  // 命中说明
 	OkDetail  string  // 正常说明
 }
@@ -69,11 +71,36 @@ var mwMetricRules = []mwMetricRule{
 		HitDetail: "etcd 集群失去 Leader，控制面写操作不可用", OkDetail: "etcd Leader 正常"},
 	{Type: "etcd", Name: "etcd DB 大小>2GB", Query: `max(etcd_mvcc_db_total_size_in_bytes)`, Threshold: 2147483648, Level: "warning",
 		HitDetail: "etcd DB 超过 2GB，检查碎片率并考虑 compact+defrag", OkDetail: "etcd DB 大小正常"},
+
+	// 20261103 精确指标确认后补充（脑裂/复制/水位类高优先级）
+	{Type: "zookeeper", Name: "ZK 跟随者同步缺失", Query: `max(zk_quorum_size - zk_synced_followers)`, Threshold: 1, Level: "error",
+		HitDetail: "leader 同步的 follower 数不足 quorum-1，存在掉队节点，警惕脑裂风险", OkDetail: "quorum 同步完整"},
+	{Type: "zookeeper", Name: "ZK Leader 不可用", Query: `max(rate(zk_leader_unavailable_time[5m]))`, Threshold: 0, Level: "warning",
+		HitDetail: "近 5 分钟出现 Leader 不可用，检查选举与节点存活", OkDetail: "Leader 稳定"},
+
+	{Type: "mysql", Name: "MySQL 主从延迟>60s", Query: `max(mysql_slave_status_seconds_behind_master or mysql_slave_status_seconds_behind_source)`, Threshold: 60, Level: "warning",
+		HitDetail: "主从延迟超过 60 秒，检查大事务/网络/备机性能", OkDetail: "主从延迟正常"},
+
+	{Type: "redis", Name: "Redis 主从断链", Query: `redis_master_link_up == 0`, Threshold: 0, Level: "error",
+		HitDetail: "replica 与 master 链接断开", OkDetail: "主从链接正常"},
+	{Type: "redis", Name: "Redis Cluster 失败分片", Query: `max(redis_cluster_slots_fail or redis_cluster_slots_pfail)`, Threshold: 0, Level: "error",
+		HitDetail: "存在 fail/pfail 状态的 slot，部分 key 不可用", OkDetail: "无失败 slot"},
+	{Type: "redis", Name: "Redis Cluster 槽位未全覆盖", Query: `16384 - max(redis_cluster_slots_ok)`, Threshold: 0, Level: "warning",
+		HitDetail: "slots_ok 小于 16384，集群槽位覆盖不完整", OkDetail: "16384 槽位全覆盖"},
+
+	{Type: "elasticsearch", Name: "ES JVM Heap>85%", Query: `max(elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"})`, Threshold: 0.85, Level: "warning",
+		HitDetail: "JVM 堆使用超过 85%，警惕 GC 频繁与 OOM", OkDetail: "JVM 堆使用正常"},
+
+	{Type: "kafka", Name: "Kafka 多Controller脑裂", Query: `max(kafka_controller_kafkacontroller_activecontrollercount)`, Threshold: 1, Level: "error",
+		HitDetail: "active controller 数大于 1，存在脑裂，立即排查 ZK/KRaft 会话", OkDetail: "controller 唯一"},
+
+	{Type: "middleware", Name: "PVC 磁盘水位>85%", Query: `max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)`, Threshold: 0.85, Level: "warning", NSFilter: true,
+		HitDetail: "PVC 使用超过 85%，中间件写盘型服务有只读/宕机风险", OkDetail: "PVC 水位正常"},
 }
 
 // checkMiddlewareMetrics 执行中间件黄金指标巡检，结果追加到中间件分区。
 // 未关联 Prometheus 数据源时整体跳过（节点 OS 检查已给出关联引导）。
-func (s *InspectionService) checkMiddlewareMetrics(ctx context.Context, clusterID uint, result *model.MiddlewareResult) {
+func (s *InspectionService) checkMiddlewareMetrics(ctx context.Context, clusterID uint, cfg model.ClusterInspectionConfig, result *model.MiddlewareResult) {
 	var cluster models.Cluster
 	if err := s.db.WithContext(ctx).Select("monitor_datasource_id").First(&cluster, clusterID).Error; err != nil {
 		return
@@ -84,7 +111,13 @@ func (s *InspectionService) checkMiddlewareMetrics(ctx context.Context, clusterI
 	dsID := *cluster.MonitorDatasourceID
 
 	for _, rule := range mwMetricRules {
-		samples, err := s.queryPromQL(ctx, dsID, rule.Query)
+		query := rule.Query
+		if rule.NSFilter && len(cfg.MiddlewareNamespaces) > 0 {
+			ns := strings.Join(cfg.MiddlewareNamespaces, "|")
+			query = strings.ReplaceAll(query, "kubelet_volume_stats_used_bytes", `kubelet_volume_stats_used_bytes{namespace=~"`+ns+`"}`)
+			query = strings.ReplaceAll(query, "kubelet_volume_stats_capacity_bytes", `kubelet_volume_stats_capacity_bytes{namespace=~"`+ns+`"}`)
+		}
+		samples, err := s.queryPromQL(ctx, dsID, query)
 		if err != nil || len(samples) == 0 {
 			continue // 指标不存在或查询失败：跳过，不误报
 		}

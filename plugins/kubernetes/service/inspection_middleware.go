@@ -188,6 +188,7 @@ func evalMiddlewareInstance(mwType string, gvr schema.GroupVersionResource, obj 
 
 	// 2) conditions：Ready/Healthy/Available=False 视为异常，其余 False 记 warning
 	condParts := []string{}
+	hasLeaderTopo := false
 	if conds, ok := status["conditions"].([]interface{}); ok {
 		for _, c := range conds {
 			cm, _ := c.(map[string]interface{})
@@ -199,6 +200,9 @@ func evalMiddlewareInstance(mwType string, gvr schema.GroupVersionResource, obj 
 			reason, _ := cm["reason"].(string)
 			if ct == "" {
 				continue
+			}
+			if ct == "leader" && strings.EqualFold(cs, "true") {
+				hasLeaderTopo = true
 			}
 			if ct == "Ready" || ct == "Healthy" || ct == "Available" {
 				condParts = append(condParts, fmt.Sprintf("%s=%s", ct, cs))
@@ -213,6 +217,14 @@ func evalMiddlewareInstance(mwType string, gvr schema.GroupVersionResource, obj 
 		}
 	}
 	inst.Conditions = strings.Join(condParts, ",")
+
+	// Nacos 特判：Operator 调 Nacos API 鉴权失败(token 过期等)会使 CR phase 停留 Failed，
+	// 但服务实际正常。存在有效 leader 拓扑时降级 warning 并注明，避免单信源误报。
+	if mwType == "nacos" && hasLeaderTopo && inst.Status == model.CheckStatusError {
+		inst.Status = model.CheckStatusWarning
+		inst.Issues = append(inst.Issues, "CR 状态异常但 leader/follower 拓扑完整，疑似 Operator 状态上报失真（常见为 Operator 访问 Nacos API 鉴权失败/token 过期），以服务实际指标为准")
+	}
+
 	if inst.Phase == "" {
 		inst.Phase = "-"
 	}

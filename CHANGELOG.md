@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v1.7.2] - 2026-11-03
+
+### Nacos CR 状态误报修复
+- Nacos Operator 调 Nacos API 鉴权失败（token 过期，实测 403 /nacos/v2/core/cluster/node/list）会导致 CR phase 停留 Failed 但服务实际正常。现对存在有效 leader/follower 拓扑的 Nacos 实例，CR 异常降级为 warning 并注明疑似 Operator 上报失真，避免单信源误判。
+
 ## ✨ [v1.7.1] - 2026-11-03
 
 ### 中间件黄金指标巡检（PromQL 第二期）

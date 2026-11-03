@@ -103,18 +103,19 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 	// 设置默认选项
 	if !options.CheckCluster && !options.CheckNodes && !options.CheckWorkloads {
 		options = model.InspectionOptions{
-			CheckCluster:        true,
-			CheckNodes:          true,
-			CheckWorkloads:      true,
-			CheckNetwork:        true,
-			CheckStorage:        true,
-			CheckSecurity:       true,
-			CheckConfig:         true,
-			CheckCapacity:       true,
-			CheckEvents:         true,
-			CheckCerts:          true,
-			CheckKeyNamespaces:  true,
-			CheckNodeOS:         true,
+			CheckCluster:       true,
+			CheckNodes:         true,
+			CheckWorkloads:     true,
+			CheckNetwork:       true,
+			CheckStorage:       true,
+			CheckSecurity:      true,
+			CheckConfig:        true,
+			CheckCapacity:      true,
+			CheckEvents:        true,
+			CheckCerts:         true,
+			CheckKeyNamespaces: true,
+			CheckNodeOS:        true,
+			CheckMiddleware:    true,
 		}
 	}
 
@@ -265,6 +266,18 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 			keyNS := s.checkKeyNamespaces(ctx, uint(inspection.ClusterID), clientset, inspectionCfg)
 			mu.Lock()
 			result.KeyNamespaces = keyNS
+			mu.Unlock()
+		}()
+	}
+
+	// 中间件专项巡检（Operator CRD 只读探测）
+	if options.CheckMiddleware {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			mw := s.checkMiddleware(ctx, uint(inspection.ClusterID), inspectionCfg)
+			mu.Lock()
+			result.Middleware = mw
 			mu.Unlock()
 		}()
 	}
@@ -1393,6 +1406,9 @@ func (s *InspectionService) summarizeResults(result *model.InspectionResult) mod
 	}
 	if result.NodeOS != nil {
 		allItems = append(allItems, result.NodeOS.Items...)
+	}
+	if result.Middleware != nil {
+		allItems = append(allItems, result.Middleware.Items...)
 	}
 
 	summary.TotalChecks = len(allItems)

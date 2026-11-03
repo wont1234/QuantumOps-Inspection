@@ -686,6 +686,29 @@
         </el-tab-pane>
 
         <!-- hc-baseCheck 集成：节点 OS（P2 接入 monitor 数据源） -->
+        <!-- 中间件专项巡检（Operator CRD 只读探测） -->
+        <el-tab-pane label="中间件" name="middleware" v-if="inspectionResult.middleware">
+          <el-alert type="info" :closable="false" style="margin-bottom: 12px;"
+            title="Operator CRD 只读探测，覆盖 MySQL/Redis/PostgreSQL/ES/RocketMQ/ZooKeeper/Kafka/Nacos/RabbitMQ/MongoDB；未安装对应 CRD 的类型自动跳过，不产生任何写操作。" />
+          <el-table :data="inspectionResult.middleware.instances || []" size="small" border stripe>
+            <el-table-column prop="type" label="类型" width="110" />
+            <el-table-column prop="name" label="实例" min-width="160" show-overflow-tooltip />
+            <el-table-column prop="namespace" label="命名空间" width="140" show-overflow-tooltip />
+            <el-table-column prop="phase" label="Phase" width="110" />
+            <el-table-column prop="conditions" label="Conditions" width="170" show-overflow-tooltip />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'success' ? 'success' : row.status === 'warning' ? 'warning' : 'danger'" size="small">
+                  {{ row.status === 'success' ? '正常' : row.status === 'warning' ? '警告' : '异常' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="问题" min-width="220">
+              <template #default="{ row }">{{ (row.issues || []).join('；') || '-' }}</template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="!(inspectionResult.middleware.instances || []).length" description="未发现中间件 CR 实例" :image-size="60" />
+        </el-tab-pane>
         <el-tab-pane label="节点OS" name="nodeOS" v-if="inspectionResult.nodeOS">
           <div class="tab-content">
             <el-alert v-if="inspectionResult.nodeOS.note" :title="inspectionResult.nodeOS.note" type="info" :closable="false" style="margin-bottom: 16px;" />
@@ -820,6 +843,7 @@
       <el-divider style="margin: 8px 0;" />
       <el-checkbox v-model="inspectionOptions.checkCerts">证书有效期（hc-baseCheck）</el-checkbox>
       <el-checkbox v-model="inspectionOptions.checkKeyNamespaces">关键命名空间组件 + 控制面资源备份</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkMiddleware">中间件（Operator CRD 状态，覆盖 10 类）</el-checkbox>
       <el-checkbox v-model="inspectionOptions.checkNodeOS">节点 OS（磁盘/负载/swap/时间偏移，需关联数据源）</el-checkbox>
       <template #footer>
         <el-button @click="optionsDialogVisible = false">取消</el-button>
@@ -941,6 +965,7 @@ const inspectionOptions = ref({
   checkEvents: true,
   checkCerts: true,
   checkKeyNamespaces: true,
+  checkMiddleware: true,
   checkNodeOS: true
 })
 const setAllOptions = (val: boolean) => {

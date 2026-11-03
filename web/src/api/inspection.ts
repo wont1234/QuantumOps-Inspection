@@ -132,6 +132,7 @@ export interface InspectionResult {
   certs?: any
   keyNamespaces?: any
   nodeOS?: any
+  middleware?: any
 }
 
 export interface InspectionHistoryItem {

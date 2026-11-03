@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v1.7.0] - 2026-11-03
+
+### 中间件专项巡检（Operator CRD 只读探测）
+- **新增 checkMiddleware**：预置 10 类中间件常见 Operator 的 CRD 映射表（MySQL/Redis/PostgreSQL/Elasticsearch/RocketMQ/ZooKeeper/Kafka/Nacos/RabbitMQ/MongoDB，含 Strimzi、ECK、CNPG、MOCO、opstreelabs、Pravega、rabbitmq-cluster-operator 等），巡检时自动探测集群已安装 CRD 并只读 List 实例。
+- **状态判定**：解析 status.phase/health/state（green/running 等健康、yellow/pending 等降级、其余异常）+ status.conditions（Ready/Healthy/Available=False 判 error，Degraded/Error/Failed=True 判 error）；无 status 判 warning 并提示 Operator 可能未运行。
+- **零侵入**：全程 admin.conf + dynamic client 只读，不创建/修改任何资源；未安装 CRD 的类型静默跳过，单 CRD 探测失败不影响其他类型。
+- **集群级配置**：inspection_config 新增 middlewareNamespaces（限定命名空间，空=全部）、middlewareTypes（限定类型，空=全部 10 类）。
+- **前端**：报告新增中间件 Tab（类型/实例/命名空间/Phase/Conditions/问题列表），巡检选项新增中间件开关（默认开启）；结果纳入汇总与比例评分。
+
 ## 🐛 [v1.6.3] - 2026-11-03
 
 ### 巡检评分修复

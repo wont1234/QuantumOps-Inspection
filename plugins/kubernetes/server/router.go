@@ -324,6 +324,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 			inspection.POST("/auto-bind-datasources", inspectionConfigHandler.AutoBindDatasources)
 			inspection.POST("/start", inspectionHandler.StartInspection)
 			inspection.GET("/progress/:inspectionId", inspectionHandler.GetInspectionProgress)
+			inspection.POST("/progress/batch", inspectionHandler.GetBatchInspectionProgress)
 			inspection.GET("/result/:inspectionId", inspectionHandler.GetInspectionResult)
 			inspection.GET("/history", inspectionHandler.GetInspectionHistory)
 			inspection.DELETE("/:inspectionId", inspectionHandler.DeleteInspection)

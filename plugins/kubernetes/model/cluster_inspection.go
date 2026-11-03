@@ -28,7 +28,7 @@ type ClusterInspection struct {
 	ID           uint64     `gorm:"primaryKey" json:"id"`
 	ClusterID    uint64     `gorm:"not null;index;comment:集群ID" json:"clusterId"`
 	ClusterName  string     `gorm:"type:varchar(100);comment:集群名称" json:"clusterName"`
-	Status       string     `gorm:"type:varchar(20);comment:巡检状态(running/completed/failed)" json:"status"`
+	Status       string     `gorm:"type:varchar(20);comment:巡检状态(pending/running/completed/failed)" json:"status"`
 	Score        int        `gorm:"type:int;comment:健康评分(0-100)" json:"score"`
 	CheckCount   int        `gorm:"type:int;comment:检查项总数" json:"checkCount"`
 	PassCount    int        `gorm:"type:int;comment:通过项数" json:"passCount"`
@@ -50,6 +50,7 @@ func (ClusterInspection) TableName() string {
 
 // InspectionStatus 巡检状态常量
 const (
+	InspectionStatusPending   = "pending"
 	InspectionStatusRunning   = "running"
 	InspectionStatusCompleted = "completed"
 	InspectionStatusFailed    = "failed"

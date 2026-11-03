@@ -63,12 +63,16 @@ export const inspectionApi = {
 }
 
 // ========== K8s 集群巡检接口 ==========
-export function startInspection(data: { clusterId: number; options?: any }) {
+export function startInspection(data: { clusterIds: number[]; options?: any }) {
   return request.post('/api/v1/plugins/kubernetes/inspection/start', data)
 }
 
 export function getInspectionProgress(inspectionId: number) {
   return request.get(`/api/v1/plugins/kubernetes/inspection/progress/${inspectionId}`)
+}
+
+export function getBatchInspectionProgress(inspectionIds: number[]) {
+  return request.post('/api/v1/plugins/kubernetes/inspection/progress/batch', { inspectionIds })
 }
 
 export function getInspectionResult(inspectionId: number) {
@@ -112,6 +116,25 @@ export interface InspectionProgress {
   totalClusters: number
 }
 
+export interface BatchInspectionProgressItem {
+  inspectionId: number
+  clusterId: number
+  clusterName: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  score: number
+  duration: number
+}
+
+export interface BatchInspectionProgress {
+  total: number
+  pending: number
+  running: number
+  completed: number
+  failed: number
+  progress: number
+  items: BatchInspectionProgressItem[]
+}
+
 export interface InspectionResult {
   clusterId: number
   clusterName: string
@@ -133,6 +156,7 @@ export interface InspectionResult {
   keyNamespaces?: any
   nodeOS?: any
   middleware?: any
+  harmonyCloud?: any
 }
 
 export interface InspectionHistoryItem {

@@ -35,6 +35,7 @@ import (
 )
 
 const highRestartThreshold = 100 // 与原 hc-baseCheck 一致：容器重启 >100 次视为异常
+const terminatingPodWarningThreshold = 10 * time.Minute
 
 // checkKeyNamespaces 关键命名空间组件检查：替代原 harbor/minio/es/prometheus 等重复脚本。
 // 检查副本健康、StatefulSet 反亲和、异常 Pod；并只读 velero Backup CRD 评估控制面资源备份状态。
@@ -174,10 +175,10 @@ func (s *InspectionService) collectBackupStatus(ctx context.Context, clusterID u
 	if err != nil {
 		// 未安装 velero / 无权限：记录提示而非错误
 		result.Items = append(result.Items, model.CheckItem{
-			Category: "控制面资源备份",
-			Name:     "velero Backup",
-			Status:   model.CheckStatusWarning,
-			Detail:   "未检测到可用的 velero Backup 资源（可能未安装 velero 或无读取权限）",
+			Category:   "控制面资源备份",
+			Name:       "velero Backup",
+			Status:     model.CheckStatusWarning,
+			Detail:     "未检测到可用的 velero Backup 资源（可能未安装 velero 或无读取权限）",
 			Suggestion: "若集群依赖 velero 做资源级备份，请确认其部署与凭据权限；本项不代表 etcd snapshot 检查",
 		})
 		return
@@ -274,6 +275,11 @@ func abnormalPodBrief(pod corev1.Pod) (model.PodBrief, bool) {
 			brief.Reason = "OOMKilled"
 		}
 	}
+	if pod.DeletionTimestamp != nil && time.Since(pod.DeletionTimestamp.Time) > terminatingPodWarningThreshold {
+		brief.Phase = "Terminating"
+		brief.Reason = "Terminating 超过 10 分钟"
+		return brief, true
+	}
 	if brief.Restarts > highRestartThreshold {
 		return brief, true
 	}
@@ -282,4 +288,3 @@ func abnormalPodBrief(pod corev1.Pod) (model.PodBrief, bool) {
 	}
 	return brief, false
 }
-

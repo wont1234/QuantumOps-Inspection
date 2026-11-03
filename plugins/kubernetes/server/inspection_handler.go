@@ -84,7 +84,7 @@ func (h *InspectionHandler) StartInspection(c *gin.Context) {
 		UserID:     uint64(userID),
 	}
 
-	inspection, err := h.inspectionService.StartInspection(c.Request.Context(), inspectionReq)
+	inspections, err := h.inspectionService.StartInspection(c.Request.Context(), inspectionReq)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
@@ -93,11 +93,16 @@ func (h *InspectionHandler) StartInspection(c *gin.Context) {
 		return
 	}
 
+	inspectionIDs := make([]uint64, 0, len(inspections))
+	for _, inspection := range inspections {
+		inspectionIDs = append(inspectionIDs, inspection.ID)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    0,
 		"message": "success",
 		"data": gin.H{
-			"inspectionId": inspection.ID,
+			"inspectionId":  inspectionIDs[0],
+			"inspectionIds": inspectionIDs,
 		},
 	})
 }
@@ -134,6 +139,30 @@ func (h *InspectionHandler) GetInspectionProgress(c *gin.Context) {
 		"message": "success",
 		"data":    progress,
 	})
+}
+
+// GetBatchInspectionProgress 批量获取巡检进度
+// @Summary 批量获取巡检进度
+// @Tags Kubernetes巡检
+// @Accept json
+// @Produce json
+// @Param request body map[string][]uint64 true "巡检ID列表"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/v1/plugins/kubernetes/inspection/progress/batch [post]
+func (h *InspectionHandler) GetBatchInspectionProgress(c *gin.Context) {
+	var req struct {
+		InspectionIDs []uint64 `json:"inspectionIds" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误: " + err.Error()})
+		return
+	}
+	progress, err := h.inspectionService.GetBatchInspectionProgress(c.Request.Context(), req.InspectionIDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "获取批量进度失败: " + err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "success", "data": progress})
 }
 
 // GetInspectionResult 获取巡检结果

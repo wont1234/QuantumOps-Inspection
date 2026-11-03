@@ -43,6 +43,7 @@ type InspectionResult struct {
 	KeyNamespaces *KeyNamespacesResult `json:"keyNamespaces,omitempty"`
 	NodeOS        *NodeOSResult        `json:"nodeOS,omitempty"`
 	Middleware    *MiddlewareResult    `json:"middleware,omitempty"`
+	HarmonyCloud  *HarmonyCloudResult  `json:"harmonyCloud,omitempty"`
 }
 
 // InspectionSummary 巡检摘要
@@ -258,6 +259,7 @@ type InspectionOptions struct {
 	CheckKeyNamespaces bool `json:"checkKeyNamespaces"` // 关键命名空间组件
 	CheckNodeOS        bool `json:"checkNodeOS"`        // 节点 OS 层（PromQL）
 	CheckMiddleware    bool `json:"checkMiddleware"`    // 中间件 Operator CRD 巡检
+	CheckHarmonyCloud  bool `json:"checkHarmonyCloud"`  // HarmonyCloud 管控平台专项巡检
 }
 
 // ClusterInspectionConfig 集群级巡检配置（存于 k8s_clusters.inspection_config，仅 admin 可维护）
@@ -309,6 +311,28 @@ type InspectionProgress struct {
 	TotalClusters     int    `json:"totalClusters"`
 }
 
+// BatchInspectionProgress 批量巡检进度
+// 只包含状态摘要，不返回可能较大的 ReportData。
+type BatchInspectionProgress struct {
+	Total     int                           `json:"total"`
+	Pending   int                           `json:"pending"`
+	Running   int                           `json:"running"`
+	Completed int                           `json:"completed"`
+	Failed    int                           `json:"failed"`
+	Progress  int                           `json:"progress"`
+	Items     []BatchInspectionProgressItem `json:"items"`
+}
+
+// BatchInspectionProgressItem 单集群巡检进度摘要
+type BatchInspectionProgressItem struct {
+	InspectionID uint64 `json:"inspectionId"`
+	ClusterID    uint64 `json:"clusterId"`
+	ClusterName  string `json:"clusterName"`
+	Status       string `json:"status"`
+	Score        int    `json:"score"`
+	Duration     int    `json:"duration"`
+}
+
 // InspectionHistoryItem 巡检历史记录项
 type InspectionHistoryItem struct {
 	ID           uint64 `json:"id"`
@@ -322,6 +346,24 @@ type InspectionHistoryItem struct {
 	FailCount    int    `json:"failCount"`
 	Duration     int    `json:"duration"`
 	CreatedAt    string `json:"createdAt"`
+}
+
+// HarmonyCloudResult 管控平台专项巡检结果。
+// Resources 仅保存白名单标量摘要，评分只使用 Items 中的维度聚合结果。
+type HarmonyCloudResult struct {
+	Items     []CheckItem            `json:"items"`
+	Resources []HarmonyCloudResource `json:"resources"`
+}
+
+// HarmonyCloudResource 管控资源白名单摘要，不包含原始 Object/status/annotations/凭据。
+type HarmonyCloudResource struct {
+	Kind      string `json:"kind"`
+	Namespace string `json:"namespace,omitempty"`
+	Name      string `json:"name"`
+	Phase     string `json:"phase,omitempty"`
+	Ready     string `json:"ready,omitempty"`
+	Status    string `json:"status"`
+	Detail    string `json:"detail,omitempty"`
 }
 
 // ---------- hc-baseCheck 集成新增结构 ----------

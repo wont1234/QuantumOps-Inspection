@@ -37,51 +37,122 @@ import (
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
 )
 
+const (
+	inspectionConcurrency = 5
+	inspectionTimeout     = 10 * time.Minute
+)
+
 // InspectionService 巡检服务
 type InspectionService struct {
 	db             *gorm.DB
 	clusterService *ClusterService
+	slots          chan struct{}
+	timeout        time.Duration
+	runner         func(context.Context, *model.ClusterInspection, model.InspectionOptions)
 }
 
 // NewInspectionService 创建巡检服务
 func NewInspectionService(db *gorm.DB, clusterService *ClusterService) *InspectionService {
-	return &InspectionService{
+	s := &InspectionService{
 		db:             db,
 		clusterService: clusterService,
+		slots:          make(chan struct{}, inspectionConcurrency),
+		timeout:        inspectionTimeout,
 	}
+	s.runner = s.runInspection
+	return s
 }
 
-// StartInspection 开始巡检
-func (s *InspectionService) StartInspection(ctx context.Context, req *model.StartInspectionRequest) (*model.ClusterInspection, error) {
-	startTime := time.Now()
-
-	// 获取第一个集群信息（目前单集群巡检）
-	if len(req.ClusterIDs) == 0 {
+// StartInspection 创建批量巡检任务，各集群独立排队和执行。
+func (s *InspectionService) StartInspection(ctx context.Context, req *model.StartInspectionRequest) ([]*model.ClusterInspection, error) {
+	clusterIDs := uniqueClusterIDs(req.ClusterIDs)
+	if len(clusterIDs) == 0 {
 		return nil, fmt.Errorf("未选择集群")
 	}
 
-	clusterID := req.ClusterIDs[0]
-	cluster, err := s.clusterService.GetCluster(ctx, uint(clusterID))
-	if err != nil {
-		return nil, fmt.Errorf("获取集群信息失败: %w", err)
+	inspections := make([]*model.ClusterInspection, 0, len(clusterIDs))
+	clusterErrors := make([]error, 0, len(clusterIDs))
+	for _, clusterID := range clusterIDs {
+		inspection := &model.ClusterInspection{
+			ClusterID:   clusterID,
+			ClusterName: fmt.Sprintf("集群 %d", clusterID),
+			Status:      model.InspectionStatusPending,
+			UserID:      req.UserID,
+		}
+		cluster, err := s.clusterService.GetCluster(ctx, uint(clusterID))
+		if err == nil {
+			inspection.ClusterName = cluster.Name
+		}
+		inspections = append(inspections, inspection)
+		clusterErrors = append(clusterErrors, err)
 	}
 
-	// 创建巡检记录
-	inspection := &model.ClusterInspection{
-		ClusterID:   clusterID,
-		ClusterName: cluster.Name,
-		Status:      model.InspectionStatusRunning,
-		UserID:      req.UserID,
-		StartTime:   startTime,
-	}
-	if err := s.db.Create(inspection).Error; err != nil {
+	// 先持久化完整批次，再启动 goroutine，避免部分任务在接口报错后失控执行。
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, inspection := range inspections {
+			if err := tx.Create(inspection).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return nil, fmt.Errorf("创建巡检记录失败: %w", err)
 	}
 
-	// 异步执行巡检
-	go s.runInspection(context.Background(), inspection, req.Options)
+	for i, inspection := range inspections {
+		if clusterErrors[i] != nil {
+			s.updateInspectionFailed(inspection, fmt.Errorf("获取集群信息失败: %w", clusterErrors[i]))
+			continue
+		}
+		go s.runScheduledInspection(inspection, req.Options)
+	}
 
-	return inspection, nil
+	return inspections, nil
+}
+
+func uniqueClusterIDs(clusterIDs []uint64) []uint64 {
+	seen := make(map[uint64]struct{}, len(clusterIDs))
+	result := make([]uint64, 0, len(clusterIDs))
+	for _, clusterID := range clusterIDs {
+		if _, ok := seen[clusterID]; ok {
+			continue
+		}
+		seen[clusterID] = struct{}{}
+		result = append(result, clusterID)
+	}
+	return result
+}
+
+func (s *InspectionService) runScheduledInspection(inspection *model.ClusterInspection, options model.InspectionOptions) {
+	s.slots <- struct{}{}
+	defer func() { <-s.slots }()
+
+	inspection.Status = model.InspectionStatusRunning
+	inspection.StartTime = time.Now()
+	if err := s.db.Save(inspection).Error; err != nil {
+		s.updateInspectionFailed(inspection, fmt.Errorf("更新巡检状态失败: %w", err))
+		return
+	}
+
+	timeout := s.timeout
+	if timeout <= 0 {
+		timeout = inspectionTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			s.updateInspectionFailed(inspection, fmt.Errorf("巡检执行异常: %v", recovered))
+		}
+	}()
+	runner := s.runner
+	if runner == nil {
+		runner = s.runInspection
+	}
+	runner(ctx, inspection, options)
+	if err := ctx.Err(); err != nil && inspection.Status != model.InspectionStatusFailed {
+		s.updateInspectionFailed(inspection, fmt.Errorf("巡检超时或取消: %w", err))
+	}
 }
 
 // runInspection 执行巡检
@@ -101,7 +172,7 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 	}
 
 	// 设置默认选项
-	if !options.CheckCluster && !options.CheckNodes && !options.CheckWorkloads {
+	if options == (model.InspectionOptions{}) {
 		options = model.InspectionOptions{
 			CheckCluster:       true,
 			CheckNodes:         true,
@@ -116,6 +187,7 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 			CheckKeyNamespaces: true,
 			CheckNodeOS:        true,
 			CheckMiddleware:    true,
+			CheckHarmonyCloud:  true,
 		}
 	}
 
@@ -282,6 +354,18 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 		}()
 	}
 
+	// HarmonyCloud 管控平台专项（dynamic/discovery 只读探测）
+	if options.CheckHarmonyCloud {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			hc := s.checkHarmonyCloud(ctx, uint(inspection.ClusterID), clientset, inspectionCfg)
+			mu.Lock()
+			result.HarmonyCloud = hc
+			mu.Unlock()
+		}()
+	}
+
 	// 节点 OS 层检查（P2 接入 monitor 数据源）
 	if options.CheckNodeOS {
 		wg.Add(1)
@@ -295,6 +379,10 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 	}
 
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		s.updateInspectionFailed(inspection, fmt.Errorf("巡检超时或取消: %w", err))
+		return
+	}
 
 	// 汇总结果
 	result.Summary = s.summarizeResults(result)
@@ -1410,6 +1498,9 @@ func (s *InspectionService) summarizeResults(result *model.InspectionResult) mod
 	if result.Middleware != nil {
 		allItems = append(allItems, result.Middleware.Items...)
 	}
+	if result.HarmonyCloud != nil {
+		allItems = append(allItems, result.HarmonyCloud.Items...)
+	}
 
 	summary.TotalChecks = len(allItems)
 	for _, item := range allItems {
@@ -1470,7 +1561,11 @@ func (s *InspectionService) updateInspectionFailed(inspection *model.ClusterInsp
 	endTime := time.Now()
 	inspection.Status = model.InspectionStatusFailed
 	inspection.EndTime = &endTime
-	inspection.ReportData = fmt.Sprintf(`{"error": "%s"}`, err.Error())
+	if !inspection.StartTime.IsZero() {
+		inspection.Duration = int(endTime.Sub(inspection.StartTime).Seconds())
+	}
+	reportData, _ := json.Marshal(map[string]string{"error": err.Error()})
+	inspection.ReportData = string(reportData)
 	s.db.Save(inspection)
 }
 
@@ -1492,6 +1587,9 @@ func (s *InspectionService) GetInspectionProgress(ctx context.Context, inspectio
 	} else if inspection.Status == model.InspectionStatusFailed {
 		progress.Progress = 0
 		progress.CurrentStep = "巡检失败"
+	} else if inspection.Status == model.InspectionStatusPending {
+		progress.Progress = 0
+		progress.CurrentStep = "等待执行..."
 	} else {
 		// 根据已有检查项估算进度
 		progress.Progress = 50 // 简化处理
@@ -1499,6 +1597,56 @@ func (s *InspectionService) GetInspectionProgress(ctx context.Context, inspectio
 	}
 
 	return progress, nil
+}
+
+// GetBatchInspectionProgress 一次查询多个集群的巡检状态。
+func (s *InspectionService) GetBatchInspectionProgress(ctx context.Context, inspectionIDs []uint64) (*model.BatchInspectionProgress, error) {
+	ids := uniqueClusterIDs(inspectionIDs)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("巡检ID不能为空")
+	}
+
+	var inspections []model.ClusterInspection
+	if err := s.db.WithContext(ctx).Where("id IN ?", ids).Find(&inspections).Error; err != nil {
+		return nil, err
+	}
+	byID := make(map[uint64]model.ClusterInspection, len(inspections))
+	for _, inspection := range inspections {
+		byID[inspection.ID] = inspection
+	}
+
+	result := &model.BatchInspectionProgress{
+		Items: make([]model.BatchInspectionProgressItem, 0, len(ids)),
+	}
+	for _, id := range ids {
+		inspection, ok := byID[id]
+		if !ok {
+			continue
+		}
+		result.Total++
+		switch inspection.Status {
+		case model.InspectionStatusPending:
+			result.Pending++
+		case model.InspectionStatusRunning:
+			result.Running++
+		case model.InspectionStatusCompleted:
+			result.Completed++
+		case model.InspectionStatusFailed:
+			result.Failed++
+		}
+		result.Items = append(result.Items, model.BatchInspectionProgressItem{
+			InspectionID: inspection.ID,
+			ClusterID:    inspection.ClusterID,
+			ClusterName:  inspection.ClusterName,
+			Status:       inspection.Status,
+			Score:        inspection.Score,
+			Duration:     inspection.Duration,
+		})
+	}
+	if result.Total > 0 {
+		result.Progress = (result.Completed + result.Failed) * 100 / result.Total
+	}
+	return result, nil
 }
 
 // GetInspectionResult 获取巡检结果

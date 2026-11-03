@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.8.0] - 2026-11-03
+
+### 多集群与 HarmonyCloud 管控平台专项巡检
+- 巡检启动接口支持完整集群 ID 列表并按顺序去重，每个集群独立生成巡检记录；状态机增加 pending，单进程最多并发执行 5 个集群，单集群实际执行超时 10 分钟，失败与 panic 互不影响。
+- 新增批量进度接口和前端多选、全选、逐集群状态及报告入口；批量轮询仅返回状态摘要，不返回完整报告大字段。
+- 新增 HarmonyCloud 管控平台专项巡检，通过 discovery/dynamic API 只读检查统一平台组件、Stellaris 集群与插件、NodePool、cert-manager 证书、APIService 和 Kubernetes 版本倾斜；按维度聚合计分，资源明细仅保留白名单摘要，完全排除 Mystra 与 acl 分量。
+- 适配 HarmonyCloud MySQL、Redis、Elasticsearch、Kafka、RabbitMQ、RocketMQ CRD 状态；区分 Redis 拓扑健康与 Operator 同步状态，并确保 ES 凭据、原始 condition message 等敏感内容不进入报告。
+- 关键命名空间巡检新增超过 10 分钟的 Terminating Pod 告警，刚进入删除流程的 Running Pod 不立即告警。
+
 ## ✨ [v1.7.4] - 2026-11-03
 
 ### Prometheus 数据源一键自动关联

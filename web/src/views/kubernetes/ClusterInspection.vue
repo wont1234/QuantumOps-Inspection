@@ -13,9 +13,15 @@
       </div>
       <div class="header-actions">
         <el-select
-          v-model="selectedClusterId"
-          placeholder="选择集群"
+          v-model="selectedClusterIds"
+          placeholder="选择集群（可多选）"
           class="cluster-select"
+          multiple
+          filterable
+          collapse-tags
+          collapse-tags-tooltip
+          :max-collapse-tags="2"
+          :disabled="inspecting"
           @change="handleClusterChange"
         >
           <template #prefix>
@@ -28,7 +34,9 @@
             :value="cluster.id"
           />
         </el-select>
-        <el-button class="black-button" @click="handleStartInspection" :loading="inspecting" :disabled="!selectedClusterId">
+        <el-button @click="toggleSelectAll">{{ allClustersSelected ? '清空选择' : '全选集群' }}</el-button>
+        <span class="selected-count">已选 {{ selectedClusterIds.length }}</span>
+        <el-button class="black-button" @click="handleStartInspection" :loading="inspecting" :disabled="selectedClusterIds.length === 0">
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           {{ inspecting ? '巡检中...' : '开始巡检' }}
         </el-button>
@@ -36,22 +44,22 @@
           <el-icon style="margin-right: 6px;"><Clock /></el-icon>
           历史记录
         </el-button>
-        <el-button @click="openConfigDialog" :disabled="!selectedClusterId">
+        <el-button @click="openConfigDialog" :disabled="selectedClusterIds.length !== 1">
           <el-icon style="margin-right: 6px;"><Setting /></el-icon>
           巡检配置
         </el-button>
       </div>
     </div>
 
-    <!-- 巡检进度 -->
-    <div class="progress-section" v-if="inspecting">
+    <!-- 批量巡检进度 -->
+    <div class="progress-section" v-if="inspecting || batchProgress">
       <div class="progress-card">
         <div class="progress-header">
-          <div class="progress-animation">
+          <div class="progress-animation" v-if="inspecting">
             <div class="progress-spinner"></div>
           </div>
           <div class="progress-info">
-            <span class="progress-title">正在巡检集群...</span>
+            <span class="progress-title">{{ inspecting ? '正在执行批量巡检...' : '批量巡检已结束' }}</span>
             <span class="progress-step">{{ progressInfo.currentStep }}</span>
           </div>
         </div>
@@ -59,18 +67,36 @@
           :percentage="progressInfo.progress"
           :stroke-width="16"
           :color="progressColors"
-          striped
-          striped-flow
+          :striped="inspecting"
+          :striped-flow="inspecting"
         >
           <template #default="{ percentage }">
             <span class="progress-text">{{ percentage }}%</span>
           </template>
         </el-progress>
+        <div class="batch-summary" v-if="batchProgress">
+          共 {{ batchProgress.total }} 个集群：等待 {{ batchProgress.pending }}，执行中 {{ batchProgress.running }}，完成 {{ batchProgress.completed }}，失败 {{ batchProgress.failed }}
+        </div>
+        <el-table :data="batchProgress?.items || []" size="small" border max-height="360">
+          <el-table-column prop="clusterName" label="集群" min-width="180" show-overflow-tooltip />
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="getInspectionStatusType(row.status)" size="small">{{ getInspectionStatusText(row.status) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="score" label="评分" width="90" />
+          <el-table-column prop="duration" label="耗时(秒)" width="100" />
+          <el-table-column label="操作" width="110" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 'completed'" type="primary" link size="small" @click="viewBatchReport(row)">查看报告</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
       </div>
     </div>
 
     <!-- 空状态 - 未执行巡检 -->
-    <div class="empty-state" v-if="!inspecting && !inspectionResult">
+    <div class="empty-state" v-if="!inspecting && !inspectionResult && !batchProgress">
       <div class="empty-content">
         <div class="empty-icon">
           <el-icon><DocumentChecked /></el-icon>
@@ -103,7 +129,7 @@
             <span>容量规划</span>
           </div>
         </div>
-        <el-button class="black-button start-btn" size="large" @click="handleStartInspection" :disabled="!selectedClusterId">
+        <el-button class="black-button start-btn" size="large" @click="handleStartInspection" :disabled="selectedClusterIds.length === 0">
           <el-icon style="margin-right: 8px;"><Refresh /></el-icon>
           立即开始巡检
         </el-button>
@@ -111,7 +137,7 @@
     </div>
 
     <!-- 巡检结果详情 -->
-    <div class="result-section" v-if="inspectionResult && !inspecting">
+    <div class="result-section" v-if="inspectionResult">
       <!-- 统计卡片 -->
       <div class="stats-grid">
         <div class="stat-card score-card">
@@ -685,6 +711,35 @@
           </div>
         </el-tab-pane>
 
+        <!-- HarmonyCloud 管控平台专项 -->
+        <el-tab-pane label="管控平台" name="harmonyCloud" v-if="inspectionResult.harmonyCloud">
+          <div class="tab-content">
+            <el-alert type="info" :closable="false" style="margin-bottom: 12px;"
+              title="通过 discovery/dynamic API 只读检查；资源明细不逐条评分，仅按各维度聚合检查项计分。Mystra 与 acl 分量已排除。" />
+            <el-table :data="inspectionResult.harmonyCloud.items || []" size="small" border stripe>
+              <el-table-column prop="name" label="聚合检查项" min-width="170" />
+              <el-table-column label="状态" width="90">
+                <template #default="{ row }"><el-tag :type="getStatusTagType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag></template>
+              </el-table-column>
+              <el-table-column prop="value" label="统计" width="150" />
+              <el-table-column prop="detail" label="异常摘要" min-width="300" show-overflow-tooltip />
+            </el-table>
+            <el-divider content-position="left">白名单资源明细</el-divider>
+            <el-table :data="inspectionResult.harmonyCloud.resources || []" size="small" border stripe max-height="480">
+              <el-table-column prop="kind" label="资源类型" width="150" />
+              <el-table-column prop="namespace" label="命名空间" width="170" show-overflow-tooltip />
+              <el-table-column prop="name" label="名称" min-width="210" show-overflow-tooltip />
+              <el-table-column prop="phase" label="状态/版本" width="170" show-overflow-tooltip />
+              <el-table-column prop="ready" label="就绪/时间" width="160" show-overflow-tooltip />
+              <el-table-column label="检查" width="80">
+                <template #default="{ row }"><el-tag :type="getStatusTagType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag></template>
+              </el-table-column>
+              <el-table-column prop="detail" label="白名单异常摘要" min-width="260" show-overflow-tooltip />
+            </el-table>
+            <el-empty v-if="!(inspectionResult.harmonyCloud.resources || []).length" description="未发现 HarmonyCloud 管控资源" :image-size="60" />
+          </div>
+        </el-tab-pane>
+
         <!-- hc-baseCheck 集成：节点 OS（P2 接入 monitor 数据源） -->
         <!-- 中间件专项巡检（Operator CRD 只读探测） -->
         <el-tab-pane label="中间件" name="middleware" v-if="inspectionResult.middleware">
@@ -857,6 +912,7 @@
       <el-checkbox v-model="inspectionOptions.checkCerts">证书有效期（hc-baseCheck）</el-checkbox>
       <el-checkbox v-model="inspectionOptions.checkKeyNamespaces">关键命名空间组件 + 控制面资源备份</el-checkbox>
       <el-checkbox v-model="inspectionOptions.checkMiddleware">中间件（Operator CRD 状态，覆盖 10 类）</el-checkbox>
+      <el-checkbox v-model="inspectionOptions.checkHarmonyCloud">HarmonyCloud 管控平台（CloudComponent/Stellaris/NodePool/证书/APIService）</el-checkbox>
       <el-checkbox v-model="inspectionOptions.checkNodeOS">节点 OS（磁盘/负载/swap/时间偏移，需关联数据源）</el-checkbox>
       <template #footer>
         <el-button @click="optionsDialogVisible = false">取消</el-button>
@@ -908,7 +964,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   DocumentChecked,
@@ -932,13 +988,15 @@ import {
 import { getClusterList, type Cluster } from '@/api/kubernetes'
 import {
   startInspection,
-  getInspectionProgress,
+  getBatchInspectionProgress,
   getInspectionResult,
   getInspectionHistory,
   deleteInspection,
   exportInspection,
   type InspectionResult,
   type InspectionProgress,
+  type BatchInspectionProgress,
+  type BatchInspectionProgressItem,
   type InspectionHistoryItem,
   type ClusterInspection,
   type CheckItem,
@@ -950,9 +1008,14 @@ import {
 
 // 状态
 const clusterList = ref<Cluster[]>([])
-const selectedClusterId = ref<number>()
+const selectedClusterIds = ref<number[]>([])
+const selectedClusterId = computed(() => selectedClusterIds.value[0])
+const allClustersSelected = computed(() => clusterList.value.length > 0 && selectedClusterIds.value.length === clusterList.value.length)
 const inspecting = ref(false)
 const currentInspectionId = ref<number>()
+const currentInspectionIds = ref<number[]>([])
+const batchProgress = ref<BatchInspectionProgress | null>(null)
+let pollTimer: ReturnType<typeof setTimeout> | undefined
 const currentInspection = ref<ClusterInspection | null>(null)
 const inspectionResult = ref<InspectionResult | null>(null)
 const progressInfo = ref<InspectionProgress>({
@@ -981,6 +1044,7 @@ const inspectionOptions = ref({
   checkCerts: true,
   checkKeyNamespaces: true,
   checkMiddleware: true,
+  checkHarmonyCloud: true,
   checkNodeOS: true
 })
 const setAllOptions = (val: boolean) => {
@@ -1124,6 +1188,8 @@ const allCheckItems = computed(() => {
   items.push(...(inspectionResult.value.certs?.items || []))
   items.push(...(inspectionResult.value.keyNamespaces?.items || []))
   items.push(...(inspectionResult.value.nodeOS?.items || []))
+  items.push(...(inspectionResult.value.middleware?.items || []))
+  items.push(...(inspectionResult.value.harmonyCloud?.items || []))
   return items
 })
 
@@ -1191,6 +1257,25 @@ const getStatusText = (status: string) => {
   }
 }
 
+const getInspectionStatusType = (status: string) => {
+  switch (status) {
+    case 'completed': return 'success'
+    case 'failed': return 'danger'
+    case 'running': return 'warning'
+    default: return 'info'
+  }
+}
+
+const getInspectionStatusText = (status: string) => {
+  switch (status) {
+    case 'pending': return '等待中'
+    case 'running': return '巡检中'
+    case 'completed': return '已完成'
+    case 'failed': return '失败'
+    default: return '未知'
+  }
+}
+
 // 获取容量样式
 const getCapacityClass = (percent: number) => {
   if (percent > 85) return 'error-text'
@@ -1203,8 +1288,8 @@ const loadClusters = async () => {
   try {
     const data = await getClusterList()
     clusterList.value = data || []
-    if (clusterList.value.length > 0 && !selectedClusterId.value) {
-      selectedClusterId.value = clusterList.value[0].id
+    if (clusterList.value.length > 0 && selectedClusterIds.value.length === 0) {
+      selectedClusterIds.value = [clusterList.value[0].id]
     }
   } catch (error: any) {
     ElMessage.error('获取集群列表失败: ' + (error.message || '未知错误'))
@@ -1217,9 +1302,14 @@ const handleClusterChange = () => {
   currentInspection.value = null
 }
 
+const toggleSelectAll = () => {
+  selectedClusterIds.value = allClustersSelected.value ? [] : clusterList.value.map(cluster => cluster.id)
+  handleClusterChange()
+}
+
 // 开始巡检：先弹出巡检选项
 const handleStartInspection = () => {
-  if (!selectedClusterId.value) {
+  if (selectedClusterIds.value.length === 0) {
     ElMessage.warning('请先选择集群')
     return
   }
@@ -1237,15 +1327,18 @@ const confirmStartInspection = async () => {
     progress: 0,
     currentStep: '初始化巡检...',
     completedClusters: 0,
-    totalClusters: 1
+    totalClusters: selectedClusterIds.value.length
   }
+  currentInspectionIds.value = []
+  currentInspectionId.value = undefined
+  batchProgress.value = null
 
   try {
     const data = await startInspection({
-      clusterIds: [selectedClusterId.value],
+      clusterIds: [...selectedClusterIds.value],
       options: { ...inspectionOptions.value }
     })
-    currentInspectionId.value = data.inspectionId
+    currentInspectionIds.value = data.inspectionIds || [data.inspectionId]
     pollProgress()
   } catch (error: any) {
     inspecting.value = false
@@ -1253,27 +1346,47 @@ const confirmStartInspection = async () => {
   }
 }
 
-// 轮询进度
+// 使用单个定时器轮询整批进度
 const pollProgress = async () => {
-  if (!currentInspectionId.value) return
+  if (currentInspectionIds.value.length === 0) return
 
   try {
-    const data = await getInspectionProgress(currentInspectionId.value)
-    progressInfo.value = data
+    const data = await getBatchInspectionProgress(currentInspectionIds.value)
+    batchProgress.value = data
+    const active = data.pending + data.running
+    progressInfo.value = {
+      inspectionId: currentInspectionIds.value[0],
+      status: active > 0 ? 'running' : 'completed',
+      progress: data.progress,
+      currentStep: active > 0 ? `等待 ${data.pending}，执行中 ${data.running}` : `完成 ${data.completed}，失败 ${data.failed}`,
+      completedClusters: data.completed + data.failed,
+      totalClusters: data.total
+    }
 
-    if (data.status === 'completed') {
-      inspecting.value = false
+    if (active > 0) {
+      pollTimer = setTimeout(pollProgress, 1000)
+      return
+    }
+
+    inspecting.value = false
+    const firstCompleted = data.items.find(item => item.status === 'completed')
+    if (firstCompleted) {
+      currentInspectionId.value = firstCompleted.inspectionId
       await loadInspectionResult()
-      ElMessage.success('巡检完成')
-    } else if (data.status === 'failed') {
-      inspecting.value = false
-      ElMessage.error('巡检失败')
+    }
+    if (data.failed > 0) {
+      ElMessage.warning(`批量巡检结束：${data.completed} 个成功，${data.failed} 个失败`)
     } else {
-      setTimeout(pollProgress, 1000)
+      ElMessage.success('批量巡检完成')
     }
   } catch (error) {
-    setTimeout(pollProgress, 2000)
+    pollTimer = setTimeout(pollProgress, 2000)
   }
+}
+
+const viewBatchReport = async (item: BatchInspectionProgressItem) => {
+  currentInspectionId.value = item.inspectionId
+  await loadInspectionResult()
 }
 
 // 加载巡检结果
@@ -1358,6 +1471,10 @@ const handleDeleteHistory = async (item: InspectionHistoryItem) => {
 onMounted(() => {
   loadClusters()
 })
+
+onUnmounted(() => {
+  if (pollTimer) clearTimeout(pollTimer)
+})
 </script>
 
 <style scoped>
@@ -1420,7 +1537,19 @@ onMounted(() => {
 }
 
 .cluster-select {
-  width: 280px;
+  width: 360px;
+}
+
+.selected-count {
+  color: #606266;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.batch-summary {
+  margin: 14px 0 10px;
+  color: #606266;
+  font-size: 14px;
 }
 
 .black-button {

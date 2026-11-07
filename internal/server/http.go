@@ -483,6 +483,9 @@ func (s *HTTPServer) Start() error {
 // Stop 停止服务器
 func (s *HTTPServer) Stop(ctx context.Context) error {
 	appLogger.Info("HTTP服务器停止中...")
+	if err := s.pluginMgr.Stop(); err != nil {
+		appLogger.Error("插件资源清理失败", zap.Error(err))
+	}
 	if err := s.server.Shutdown(ctx); err != nil {
 		return fmt.Errorf("HTTP服务器停止失败: %w", err)
 	}

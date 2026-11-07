@@ -528,39 +528,13 @@ func (s *ClusterService) GetClientsetForUser(ctx context.Context, clusterID uint
 		return clientset, nil
 	}
 
-	// 检查用户是否是平台管理员（role code == "admin"）
-	isPlatformAdmin, err := s.isPlatformAdmin(ctx, userID)
-	if err != nil {
-		// 如果检查角色失败，继续检查K8s角色
-	}
-
-	if isPlatformAdmin {
-		// 平台管理员直接使用集群注册的 kubeconfig
+	hasAdminAccess, err := s.hasClusterAdminAccess(ctx, clusterID, userID)
+	if err == nil && hasAdminAccess {
 		adminClientset, err := s.clusterBiz.GetClusterClientset(ctx, clusterID)
 		if err != nil {
 			return nil, fmt.Errorf("获取集群 clientset 失败: %w", err)
 		}
 
-		// 存入缓存
-		s.cacheMutex.Lock()
-		s.clientsetCache[cacheKey] = adminClientset
-		s.cacheMutex.Unlock()
-
-		return adminClientset, nil
-	}
-
-	// 检查用户在K8s集群中是否有管理员角色（如cluster-owner）
-	hasK8sAdminRole, err := s.hasK8sClusterAdminRole(ctx, clusterID, userID)
-	if err != nil {
-		// 如果检查失败，继续使用普通用户逻辑
-	} else if hasK8sAdminRole {
-		// 有K8s管理员角色的用户也使用集群注册的 kubeconfig
-		adminClientset, err := s.clusterBiz.GetClusterClientset(ctx, clusterID)
-		if err != nil {
-			return nil, fmt.Errorf("获取集群 clientset 失败: %w", err)
-		}
-
-		// 存入缓存
 		s.cacheMutex.Lock()
 		s.clientsetCache[cacheKey] = adminClientset
 		s.cacheMutex.Unlock()
@@ -613,6 +587,39 @@ func (s *ClusterService) GetClientsetForUser(ctx context.Context, clusterID uint
 	s.cacheMutex.Unlock()
 
 	return userClientset, nil
+}
+
+// hasClusterAdminAccess 仅查询数据库中的平台角色和集群角色，不创建集群连接。
+func (s *ClusterService) hasClusterAdminAccess(ctx context.Context, clusterID, userID uint) (bool, error) {
+	isPlatformAdmin, err := s.isPlatformAdmin(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	if isPlatformAdmin {
+		return true, nil
+	}
+	return s.hasK8sClusterAdminRole(ctx, clusterID, userID)
+}
+
+// HasClusterAccess 判断用户是否可访问集群，仅供不连接集群的数据库业务复用。
+func (s *ClusterService) HasClusterAccess(ctx context.Context, clusterID, userID uint64) (bool, error) {
+	if userID == 0 {
+		return false, nil
+	}
+	hasAdminAccess, err := s.hasClusterAdminAccess(ctx, uint(clusterID), uint(userID))
+	if err != nil {
+		return false, err
+	}
+	if hasAdminAccess {
+		return true, nil
+	}
+	var count int64
+	if err := s.db.WithContext(ctx).Model(&model.UserKubeConfig{}).
+		Where("cluster_id = ? AND user_id = ? AND is_active = 1", clusterID, userID).
+		Count(&count).Error; err != nil {
+		return false, fmt.Errorf("查询用户凭据失败: %w", err)
+	}
+	return count > 0, nil
 }
 
 // isPlatformAdmin 检查用户是否是平台管理员（是否有 code == "admin" 的角色）

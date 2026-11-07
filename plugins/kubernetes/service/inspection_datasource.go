@@ -163,7 +163,7 @@ func (s *InspectionService) snapshotDatasourceNodes(ctx context.Context, datasou
 				ds := datasources[index]
 				snapshot := datasourceNodeSnapshot{datasource: ds, nodeIPs: map[string]struct{}{}}
 				queryCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-				samples, err := s.queryPromQL(queryCtx, ds.ID, `count by (instance) (node_uname_info)`)
+				samples, err := s.queryPromQL(queryCtx, ds.ID, `count by (instance, node, nodename, hostname, kubernetes_node) (node_uname_info)`)
 				cancel()
 				if err != nil {
 					snapshot.err = err
@@ -171,8 +171,10 @@ func (s *InspectionService) snapshotDatasourceNodes(ctx context.Context, datasou
 					continue
 				}
 				for _, sample := range samples {
-					if ip := normalizeInstanceIP(sample.Metric["instance"]); ip != "" {
-						snapshot.nodeIPs[ip] = struct{}{}
+					for _, label := range nodeMetricIdentityLabels {
+						if ip := normalizeNodeMetricIP(sample.Metric[label]); ip != "" {
+							snapshot.nodeIPs[ip] = struct{}{}
+						}
 					}
 				}
 				snapshots[index] = snapshot

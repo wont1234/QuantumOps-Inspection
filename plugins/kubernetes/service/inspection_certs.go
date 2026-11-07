@@ -81,6 +81,7 @@ func (s *InspectionService) checkCerts(ctx context.Context, clusterID uint, cfg 
 			Value:    fmt.Sprintf("剩余%d天", c.DaysLeft),
 			Expected: fmt.Sprintf(">%d天", cfg.CertExpiryWarnDays),
 			Detail:   fmt.Sprintf("到期时间: %s", c.NotAfter.Format("2006-01-02")),
+			Targets:  []model.CheckTarget{{Kind: "Certificate", Name: c.Name}},
 		}
 		switch {
 		case c.DaysLeft < cfg.CertExpiryErrorDays:

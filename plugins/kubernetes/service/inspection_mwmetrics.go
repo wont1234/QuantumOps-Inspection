@@ -94,7 +94,7 @@ var mwMetricRules = []mwMetricRule{
 	{Type: "kafka", Name: "Kafka 多Controller脑裂", Query: `max(kafka_controller_kafkacontroller_activecontrollercount)`, Threshold: 1, Level: "error",
 		HitDetail: "active controller 数大于 1，存在脑裂，立即排查 ZK/KRaft 会话", OkDetail: "controller 唯一"},
 
-	{Type: "middleware", Name: "PVC 磁盘水位>85%", Query: `max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)`, Threshold: 0.85, Level: "warning", NSFilter: true,
+	{Type: "middleware", Name: "PVC 磁盘水位>85%", Query: `max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)`, Threshold: 0.85, Level: "warning", NSFilter: true,
 		HitDetail: "PVC 使用超过 85%，中间件写盘型服务有只读/宕机风险", OkDetail: "PVC 水位正常"},
 }
 
@@ -122,9 +122,21 @@ func (s *InspectionService) checkMiddlewareMetrics(ctx context.Context, clusterI
 			continue // 指标不存在或查询失败：跳过，不误报
 		}
 		maxV := 0.0
+		targets := []model.CheckTarget{}
 		for _, sm := range samples {
 			if sm.Value > maxV {
 				maxV = sm.Value
+			}
+			if sm.Value <= rule.Threshold {
+				continue
+			}
+			namespace := sm.Metric["namespace"]
+			if name := sm.Metric["persistentvolumeclaim"]; name != "" {
+				targets = append(targets, model.CheckTarget{Kind: "PersistentVolumeClaim", Namespace: namespace, Name: name})
+			} else if name := sm.Metric["pod"]; name != "" {
+				targets = append(targets, model.CheckTarget{Kind: "Pod", Namespace: namespace, Name: name})
+			} else if name := sm.Metric["service"]; name != "" {
+				targets = append(targets, model.CheckTarget{Kind: "Service", Namespace: namespace, Name: name})
 			}
 		}
 		status := model.CheckStatusSuccess
@@ -138,7 +150,7 @@ func (s *InspectionService) checkMiddlewareMetrics(ctx context.Context, clusterI
 			Name:     rule.Name,
 			Status:   status,
 			Value:    fmt.Sprintf("%.4g", maxV),
-			Detail:   detail,
+			Detail:   detail, Targets: targets, TargetTotal: len(targets),
 		})
 	}
 }

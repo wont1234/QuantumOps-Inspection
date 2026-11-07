@@ -49,6 +49,8 @@ type InspectionService struct {
 	slots          chan struct{}
 	timeout        time.Duration
 	runner         func(context.Context, *model.ClusterInspection, model.InspectionOptions)
+	clusterAccess  func(context.Context, uint64, uint64) (bool, error)
+	clusterAdmin   func(context.Context, uint64, uint64) (bool, error)
 }
 
 // NewInspectionService 创建巡检服务
@@ -60,54 +62,81 @@ func NewInspectionService(db *gorm.DB, clusterService *ClusterService) *Inspecti
 		timeout:        inspectionTimeout,
 	}
 	s.runner = s.runInspection
+	s.clusterAccess = clusterService.HasClusterAccess
+	s.clusterAdmin = func(ctx context.Context, clusterID, userID uint64) (bool, error) {
+		return clusterService.hasClusterAdminAccess(ctx, uint(clusterID), uint(userID))
+	}
 	return s
 }
 
-// StartInspection 创建批量巡检任务，各集群独立排队和执行。
+// StartInspection 创建批量巡检任务，任一集群越权则整批不创建。
 func (s *InspectionService) StartInspection(ctx context.Context, req *model.StartInspectionRequest) ([]*model.ClusterInspection, error) {
-	clusterIDs := uniqueClusterIDs(req.ClusterIDs)
-	if len(clusterIDs) == 0 {
+	req.ClusterIDs = uniqueClusterIDs(req.ClusterIDs)
+	if len(req.ClusterIDs) == 0 {
 		return nil, fmt.Errorf("未选择集群")
 	}
+	if len(req.ClusterIDs) > MaxReportInspectionIDs {
+		return nil, fmt.Errorf("单次最多巡检%d个集群", MaxReportInspectionIDs)
+	}
+	if err := s.requireClusterAccess(ctx, req.ClusterIDs, req.UserID); err != nil {
+		return nil, err
+	}
+	var batch pendingInspectionBatch
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		batch, err = s.createPendingBatch(ctx, tx, req, model.InspectionSourceManual, nil, nil)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	s.dispatchPendingBatch(batch, req.Options)
+	return batch.inspections, nil
+}
 
-	inspections := make([]*model.ClusterInspection, 0, len(clusterIDs))
-	clusterErrors := make([]error, 0, len(clusterIDs))
-	for _, clusterID := range clusterIDs {
+type pendingInspectionBatch struct {
+	inspections   []*model.ClusterInspection
+	clusterErrors []error
+}
+
+// createPendingBatch 只负责持久化，调用方必须在事务提交后再派发。
+func (s *InspectionService) createPendingBatch(ctx context.Context, tx *gorm.DB, req *model.StartInspectionRequest, source string, scheduleID *uint64, scheduledFor *time.Time) (pendingInspectionBatch, error) {
+	batch := pendingInspectionBatch{
+		inspections:   make([]*model.ClusterInspection, 0, len(req.ClusterIDs)),
+		clusterErrors: make([]error, 0, len(req.ClusterIDs)),
+	}
+	if source == "" {
+		source = model.InspectionSourceManual
+	}
+	for _, clusterID := range req.ClusterIDs {
 		inspection := &model.ClusterInspection{
-			ClusterID:   clusterID,
-			ClusterName: fmt.Sprintf("集群 %d", clusterID),
-			Status:      model.InspectionStatusPending,
-			UserID:      req.UserID,
+			ClusterID: clusterID, ClusterName: fmt.Sprintf("集群 %d", clusterID),
+			Status: model.InspectionStatusPending, UserID: req.UserID,
+			Source: source, ScheduleID: scheduleID, ScheduledFor: scheduledFor,
 		}
 		cluster, err := s.clusterService.GetCluster(ctx, uint(clusterID))
 		if err == nil {
 			inspection.ClusterName = cluster.Name
 		}
-		inspections = append(inspections, inspection)
-		clusterErrors = append(clusterErrors, err)
+		batch.inspections = append(batch.inspections, inspection)
+		batch.clusterErrors = append(batch.clusterErrors, err)
 	}
-
 	// 先持久化完整批次，再启动 goroutine，避免部分任务在接口报错后失控执行。
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, inspection := range inspections {
-			if err := tx.Create(inspection).Error; err != nil {
-				return err
-			}
+	for _, inspection := range batch.inspections {
+		if err := tx.Create(inspection).Error; err != nil {
+			return pendingInspectionBatch{}, fmt.Errorf("创建巡检记录失败: %w", err)
 		}
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("创建巡检记录失败: %w", err)
 	}
+	return batch, nil
+}
 
-	for i, inspection := range inspections {
-		if clusterErrors[i] != nil {
-			s.updateInspectionFailed(inspection, fmt.Errorf("获取集群信息失败: %w", clusterErrors[i]))
+func (s *InspectionService) dispatchPendingBatch(batch pendingInspectionBatch, options model.InspectionOptions) {
+	for i, inspection := range batch.inspections {
+		if batch.clusterErrors[i] != nil {
+			s.updateInspectionFailed(inspection, fmt.Errorf("获取集群信息失败: %w", batch.clusterErrors[i]))
 			continue
 		}
-		go s.runScheduledInspection(inspection, req.Options)
+		go s.runScheduledInspection(inspection, options)
 	}
-
-	return inspections, nil
 }
 
 func uniqueClusterIDs(clusterIDs []uint64) []uint64 {
@@ -128,7 +157,8 @@ func (s *InspectionService) runScheduledInspection(inspection *model.ClusterInsp
 	defer func() { <-s.slots }()
 
 	inspection.Status = model.InspectionStatusRunning
-	inspection.StartTime = time.Now()
+	startTime := time.Now()
+	inspection.StartTime = &startTime
 	if err := s.db.Save(inspection).Error; err != nil {
 		s.updateInspectionFailed(inspection, fmt.Errorf("更新巡检状态失败: %w", err))
 		return
@@ -194,6 +224,16 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 	// 加载集群级巡检配置（k8s_clusters.inspection_config，仅 admin 维护）
 	inspectionCfg := s.loadInspectionConfig(inspection.ClusterID)
 
+	// 节点健康和节点 OS 共用一次 PromQL 采集；彼此等待，但不阻塞其他检查分区。
+	var sharedNodeMetrics *nodeRuntimeMetrics
+	var nodeMetricsOnce sync.Once
+	getSharedNodeMetrics := func() *nodeRuntimeMetrics {
+		nodeMetricsOnce.Do(func() {
+			sharedNodeMetrics = s.collectNodeRuntimeMetrics(ctx, uint(inspection.ClusterID), clientset)
+		})
+		return sharedNodeMetrics
+	}
+
 	// 并发执行各项检查
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -215,7 +255,7 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			nodeHealth := s.checkNodeHealth(ctx, clientset)
+			nodeHealth := s.checkNodeHealth(ctx, clientset, getSharedNodeMetrics())
 			mu.Lock()
 			result.NodeHealth = nodeHealth
 			mu.Unlock()
@@ -371,7 +411,7 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			nodeOS := s.checkNodeOS(ctx, uint(inspection.ClusterID), clientset, inspectionCfg)
+			nodeOS := s.checkNodeOS(ctx, uint(inspection.ClusterID), clientset, inspectionCfg, getSharedNodeMetrics())
 			mu.Lock()
 			result.NodeOS = nodeOS
 			mu.Unlock()
@@ -384,7 +424,8 @@ func (s *InspectionService) runInspection(ctx context.Context, inspection *model
 		return
 	}
 
-	// 汇总结果
+	// 汇总结果；重要级别只用于展示，不参与计分。
+	NormalizeInspectionResult(result)
 	result.Summary = s.summarizeResults(result)
 	result.Score = s.calculateScore(result)
 
@@ -456,10 +497,14 @@ func (s *InspectionService) checkClusterInfo(ctx context.Context, clientset *kub
 }
 
 // checkNodeHealth 检查节点健康
-func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kubernetes.Clientset) model.NodeHealthResult {
+func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kubernetes.Clientset, shared ...*nodeRuntimeMetrics) model.NodeHealthResult {
 	result := model.NodeHealthResult{
 		Items:           []model.CheckItem{},
 		NodeUtilization: []model.NodeResource{},
+	}
+	var runtime *nodeRuntimeMetrics
+	if len(shared) > 0 {
+		runtime = shared[0]
 	}
 
 	nodes, err := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
@@ -495,6 +540,7 @@ func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kube
 						Status:     model.CheckStatusError,
 						Detail:     fmt.Sprintf("节点NotReady: %s", cond.Message),
 						Suggestion: "检查节点kubelet日志，确认网络和资源状态",
+						Targets:    []model.CheckTarget{{Kind: "Node", Name: node.Name, Node: node.Name}},
 					})
 				}
 			}
@@ -508,6 +554,7 @@ func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kube
 					Status:     model.CheckStatusWarning,
 					Detail:     "节点存在内存压力",
 					Suggestion: "清理未使用的容器或增加节点内存",
+					Targets:    []model.CheckTarget{{Kind: "Node", Name: node.Name, Node: node.Name}},
 				})
 			}
 			if cond.Type == corev1.NodeDiskPressure && cond.Status == corev1.ConditionTrue {
@@ -518,6 +565,7 @@ func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kube
 					Status:     model.CheckStatusWarning,
 					Detail:     "节点存在磁盘压力",
 					Suggestion: "清理磁盘空间或扩容",
+					Targets:    []model.CheckTarget{{Kind: "Node", Name: node.Name, Node: node.Name}},
 				})
 			}
 			if cond.Type == corev1.NodePIDPressure && cond.Status == corev1.ConditionTrue {
@@ -528,6 +576,7 @@ func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kube
 					Status:     model.CheckStatusWarning,
 					Detail:     "节点存在PID压力",
 					Suggestion: "检查是否有进程泄漏",
+					Targets:    []model.CheckTarget{{Kind: "Node", Name: node.Name, Node: node.Name}},
 				})
 			}
 		}
@@ -545,6 +594,21 @@ func (s *InspectionService) checkNodeHealth(ctx context.Context, clientset *kube
 		nodeResource.CPUCapacity = cpuCap.String()
 		nodeResource.MemoryCapacity = formatMemory(memCap.Value())
 		nodeResource.PodCapacity = int(podCap.Value())
+		if runtime != nil {
+			if metric := runtime.ByNode[node.Name]; metric != nil {
+				nodeResource.CPUUsagePercent = metric.CPUUsagePercent
+				nodeResource.CPUUsageCollected = metric.CPUUsageCollected
+				if metric.CPUUsedCollected {
+					nodeResource.CPUUsed = fmt.Sprintf("%.2f", metric.CPUUsedCores)
+				}
+				nodeResource.MemoryUsed = metric.MemoryUsed
+				nodeResource.MemoryPercent = metric.MemUsedPercent
+				nodeResource.MemoryUsageCollected = metric.MemoryUsageCollected
+				nodeResource.DiskMaxPercent = metric.DiskMaxPercent
+				nodeResource.DiskMaxMount = metric.DiskMaxMount
+				nodeResource.DiskUsageCollected = metric.DiskUsageCollected
+			}
+		}
 
 		result.NodeUtilization = append(result.NodeUtilization, nodeResource)
 	}
@@ -632,6 +696,8 @@ func (s *InspectionService) checkComponents(ctx context.Context, clientset *kube
 
 		compStatus := model.ComponentStatus{
 			Name:      componentName,
+			PodName:   pod.Name,
+			NodeName:  pod.Spec.NodeName,
 			Namespace: pod.Namespace,
 			Status:    status,
 			Ready:     ready,
@@ -657,6 +723,7 @@ func (s *InspectionService) checkComponents(ctx context.Context, clientset *kube
 				Status:     model.CheckStatusError,
 				Detail:     fmt.Sprintf("组件状态异常: %s", comp.Status),
 				Suggestion: "检查组件日志，确认组件是否正常运行",
+				Targets:    []model.CheckTarget{{Kind: "Pod", Namespace: comp.Namespace, Name: comp.PodName, Node: comp.NodeName}},
 			})
 		}
 	}
@@ -671,20 +738,24 @@ func (s *InspectionService) checkComponents(ctx context.Context, clientset *kube
 		})
 	}
 
-	// 检查插件组件
+	// 检查插件组件；同一 Pod 的异常状态与高重启合并为一个计分项。
 	unhealthyAddons := 0
 	for _, addon := range result.Addons {
 		if addon.Status != "Healthy" {
 			unhealthyAddons++
 		}
-		if addon.Restarts > 5 {
+		if addon.Status != "Healthy" || addon.Restarts > 5 {
+			status := model.CheckStatusWarning
+			detail := "组件重启次数较多"
+			if addon.Status != "Healthy" {
+				status = model.CheckStatusError
+				detail = fmt.Sprintf("组件状态异常: %s", addon.Status)
+			}
 			result.Items = append(result.Items, model.CheckItem{
-				Category:   "插件组件",
-				Name:       addon.Name,
-				Status:     model.CheckStatusWarning,
-				Value:      fmt.Sprintf("重启%d次", addon.Restarts),
-				Detail:     "组件重启次数较多",
-				Suggestion: "检查组件日志，排查重启原因",
+				Category: "插件组件", Name: addon.Name, Status: status,
+				Value: fmt.Sprintf("重启%d次", addon.Restarts), Detail: detail,
+				Suggestion: "检查实际 Pod 日志，排查异常或重启原因",
+				Targets:    []model.CheckTarget{{Kind: "Pod", Namespace: addon.Namespace, Name: addon.PodName, Node: addon.NodeName}},
 			})
 		}
 	}
@@ -772,6 +843,10 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 
 	// 检查Pods
 	pods, err := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	pendingTargets := []model.CheckTarget{}
+	failedTargets := []model.CheckTarget{}
+	highRestartTargets := []model.CheckTarget{}
+	imageErrorTargets := []model.CheckTarget{}
 	if err == nil {
 		result.TotalPods = len(pods.Items)
 		for _, pod := range pods.Items {
@@ -782,14 +857,17 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 				result.RunningPods++
 			case corev1.PodPending:
 				result.PendingPods++
+				pendingTargets = append(pendingTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName})
 			case corev1.PodFailed:
 				result.FailedPods++
+				failedTargets = append(failedTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName})
 			}
 
 			// 检查重启次数
 			for _, cs := range pod.Status.ContainerStatuses {
 				if cs.RestartCount > 5 {
 					result.HighRestartPods++
+					highRestartTargets = append(highRestartTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Container: cs.Name})
 					break
 				}
 			}
@@ -800,6 +878,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 					reason := cs.State.Waiting.Reason
 					if reason == "ImagePullBackOff" || reason == "ErrImagePull" {
 						result.ImagePullErrors++
+						imageErrorTargets = append(imageErrorTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Container: cs.Name})
 						break
 					}
 				}
@@ -808,6 +887,10 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 	}
 
 	// 生成检查项
+	workloadTargets := []model.CheckTarget{}
+	for _, workload := range result.UnhealthyWorkloads {
+		workloadTargets = append(workloadTargets, model.CheckTarget{Kind: workload.Kind, Namespace: workload.Namespace, Name: workload.Name})
+	}
 	unhealthyWorkloads := len(result.UnhealthyWorkloads)
 	if unhealthyWorkloads > 0 {
 		result.Items = append(result.Items, model.CheckItem{
@@ -817,6 +900,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 			Value:      fmt.Sprintf("%d个异常", unhealthyWorkloads),
 			Detail:     fmt.Sprintf("存在%d个工作负载副本数不符合预期", unhealthyWorkloads),
 			Suggestion: "检查异常工作负载的事件和日志",
+			Targets:    workloadTargets, TargetTotal: len(workloadTargets),
 		})
 	} else {
 		result.Items = append(result.Items, model.CheckItem{
@@ -836,6 +920,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 			Value:      fmt.Sprintf("%d个Pending", result.PendingPods),
 			Detail:     fmt.Sprintf("存在%d个Pod处于Pending状态", result.PendingPods),
 			Suggestion: "检查资源是否充足，节点是否可调度",
+			Targets:    pendingTargets, TargetTotal: len(pendingTargets),
 		})
 	}
 
@@ -847,6 +932,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 			Value:      fmt.Sprintf("%d个Failed", result.FailedPods),
 			Detail:     fmt.Sprintf("存在%d个Pod处于Failed状态", result.FailedPods),
 			Suggestion: "检查Pod事件和容器日志",
+			Targets:    failedTargets, TargetTotal: len(failedTargets),
 		})
 	}
 
@@ -858,6 +944,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 			Value:      fmt.Sprintf("%d个高重启", result.HighRestartPods),
 			Detail:     fmt.Sprintf("存在%d个Pod重启次数超过5次", result.HighRestartPods),
 			Suggestion: "检查容器日志，排查重启原因",
+			Targets:    highRestartTargets, TargetTotal: len(highRestartTargets),
 		})
 	}
 
@@ -869,6 +956,7 @@ func (s *InspectionService) checkWorkloads(ctx context.Context, clientset *kuber
 			Value:      fmt.Sprintf("%d个错误", result.ImagePullErrors),
 			Detail:     fmt.Sprintf("存在%d个Pod镜像拉取失败", result.ImagePullErrors),
 			Suggestion: "检查镜像名称是否正确，镜像仓库是否可达",
+			Targets:    imageErrorTargets, TargetTotal: len(imageErrorTargets),
 		})
 	}
 
@@ -880,6 +968,7 @@ func (s *InspectionService) checkNetwork(ctx context.Context, clientset *kuberne
 	result := model.NetworkResult{
 		Items: []model.CheckItem{},
 	}
+	noEndpointTargets := []model.CheckTarget{}
 
 	// 获取Services
 	services, err := clientset.CoreV1().Services("").List(ctx, metav1.ListOptions{})
@@ -919,6 +1008,7 @@ func (s *InspectionService) checkNetwork(ctx context.Context, clientset *kuberne
 				key := fmt.Sprintf("%s/%s", svc.Namespace, svc.Name)
 				if !endpointNames[key] && len(svc.Spec.Selector) > 0 {
 					result.NoEndpointServices++
+					noEndpointTargets = append(noEndpointTargets, model.CheckTarget{Kind: "Service", Namespace: svc.Namespace, Name: svc.Name})
 				}
 			}
 		}
@@ -953,6 +1043,7 @@ func (s *InspectionService) checkNetwork(ctx context.Context, clientset *kuberne
 			Value:      fmt.Sprintf("%d个", result.NoEndpointServices),
 			Detail:     fmt.Sprintf("存在%d个Service没有对应的Endpoint", result.NoEndpointServices),
 			Suggestion: "检查Service选择器是否匹配Pod标签",
+			Targets:    noEndpointTargets, TargetTotal: len(noEndpointTargets),
 		})
 	}
 
@@ -967,6 +1058,7 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 
 	// 获取PVs
 	pvs, err := clientset.CoreV1().PersistentVolumes().List(ctx, metav1.ListOptions{})
+	failedPVTargets := []model.CheckTarget{}
 	if err == nil {
 		result.TotalPVs = len(pvs.Items)
 		for _, pv := range pvs.Items {
@@ -979,12 +1071,14 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 				result.ReleasedPVs++
 			case corev1.VolumeFailed:
 				result.FailedPVs++
+				failedPVTargets = append(failedPVTargets, model.CheckTarget{Kind: "PersistentVolume", Name: pv.Name})
 			}
 		}
 	}
 
 	// 获取PVCs
 	pvcs, err := clientset.CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
+	pendingPVCTargets := []model.CheckTarget{}
 	if err == nil {
 		result.TotalPVCs = len(pvcs.Items)
 		for _, pvc := range pvcs.Items {
@@ -993,6 +1087,7 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 				result.BoundPVCs++
 			case corev1.ClaimPending:
 				result.PendingPVCs++
+				pendingPVCTargets = append(pendingPVCTargets, model.CheckTarget{Kind: "PersistentVolumeClaim", Namespace: pvc.Namespace, Name: pvc.Name})
 			}
 		}
 	}
@@ -1026,6 +1121,7 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 			Value:      fmt.Sprintf("%d个失败", result.FailedPVs),
 			Detail:     fmt.Sprintf("存在%d个PV处于Failed状态", result.FailedPVs),
 			Suggestion: "检查PV配置和后端存储状态",
+			Targets:    failedPVTargets, TargetTotal: len(failedPVTargets),
 		})
 	}
 
@@ -1037,6 +1133,7 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 			Value:      fmt.Sprintf("%d个Pending", result.PendingPVCs),
 			Detail:     fmt.Sprintf("存在%d个PVC处于Pending状态", result.PendingPVCs),
 			Suggestion: "检查是否有可用的PV或StorageClass是否配置正确",
+			Targets:    pendingPVCTargets, TargetTotal: len(pendingPVCTargets),
 		})
 	}
 
@@ -1055,109 +1152,93 @@ func (s *InspectionService) checkStorage(ctx context.Context, clientset *kuberne
 
 // checkSecurity 检查安全配置
 func (s *InspectionService) checkSecurity(ctx context.Context, clientset *kubernetes.Clientset) model.SecurityResult {
-	result := model.SecurityResult{
-		Items: []model.CheckItem{},
-	}
-
-	// 获取ServiceAccounts
-	sas, err := clientset.CoreV1().ServiceAccounts("").List(ctx, metav1.ListOptions{})
-	if err == nil {
+	result := model.SecurityResult{Items: []model.CheckItem{}}
+	if sas, err := clientset.CoreV1().ServiceAccounts("").List(ctx, metav1.ListOptions{}); err == nil {
 		result.ServiceAccounts = len(sas.Items)
 	}
-
-	// 获取Roles
-	roles, err := clientset.RbacV1().Roles("").List(ctx, metav1.ListOptions{})
-	if err == nil {
+	if roles, err := clientset.RbacV1().Roles("").List(ctx, metav1.ListOptions{}); err == nil {
 		result.Roles = len(roles.Items)
 	}
-
-	// 获取ClusterRoles
-	clusterRoles, err := clientset.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{})
-	if err == nil {
+	if clusterRoles, err := clientset.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{}); err == nil {
 		result.ClusterRoles = len(clusterRoles.Items)
 	}
-
-	// 获取RoleBindings
-	rbs, err := clientset.RbacV1().RoleBindings("").List(ctx, metav1.ListOptions{})
-	if err == nil {
+	if rbs, err := clientset.RbacV1().RoleBindings("").List(ctx, metav1.ListOptions{}); err == nil {
 		result.RoleBindings = len(rbs.Items)
 	}
-
-	// 获取ClusterRoleBindings
-	crbs, err := clientset.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{})
-	if err == nil {
+	clusterAdminTargets := []model.CheckTarget{}
+	if crbs, err := clientset.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{}); err == nil {
 		result.ClusterRoleBindings = len(crbs.Items)
-		// 检查cluster-admin绑定
 		for _, crb := range crbs.Items {
 			if crb.RoleRef.Name == "cluster-admin" {
 				result.ClusterAdminBindings++
+				clusterAdminTargets = append(clusterAdminTargets, model.CheckTarget{Kind: "ClusterRoleBinding", Name: crb.Name})
 			}
 		}
 	}
 
-	// 检查Pod安全配置
-	pods, err := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
-	if err == nil {
+	privilegedTargets := []model.CheckTarget{}
+	hostNetworkTargets := []model.CheckTarget{}
+	rootTargets := []model.CheckTarget{}
+	if pods, err := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{}); err == nil {
 		for _, pod := range pods.Items {
 			if pod.Spec.HostNetwork {
 				result.HostNetworkPods++
+				hostNetworkTargets = append(hostNetworkTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName})
 			}
+			privileged := false
 			for _, container := range pod.Spec.Containers {
-				if container.SecurityContext != nil {
-					if container.SecurityContext.Privileged != nil && *container.SecurityContext.Privileged {
-						result.PrivilegedPods++
-						break
-					}
-					if container.SecurityContext.RunAsUser != nil && *container.SecurityContext.RunAsUser == 0 {
-						result.RootUserContainers++
-					}
+				if container.SecurityContext == nil {
+					continue
 				}
+				if container.SecurityContext.Privileged != nil && *container.SecurityContext.Privileged {
+					privileged = true
+					result.PrivilegedContainers++
+					privilegedTargets = append(privilegedTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Container: container.Name})
+				}
+				if container.SecurityContext.RunAsUser != nil && *container.SecurityContext.RunAsUser == 0 {
+					result.RootUserContainers++
+					rootTargets = append(rootTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Container: container.Name})
+				}
+			}
+			if privileged {
+				result.PrivilegedPods++
 			}
 		}
 	}
 
-	// 生成检查项
 	result.Items = append(result.Items, model.CheckItem{
-		Category: "安全",
-		Name:     "RBAC统计",
-		Status:   model.CheckStatusSuccess,
-		Value:    fmt.Sprintf("SA: %d, Role: %d, CRB: %d", result.ServiceAccounts, result.Roles, result.ClusterRoleBindings),
-		Detail:   "RBAC资源统计",
+		Category: "安全", Name: "RBAC统计", Status: model.CheckStatusSuccess,
+		Value: fmt.Sprintf("SA: %d, Role: %d, CRB: %d", result.ServiceAccounts, result.Roles, result.ClusterRoleBindings), Detail: "RBAC资源统计",
 	})
-
 	if result.ClusterAdminBindings > 3 {
 		result.Items = append(result.Items, model.CheckItem{
-			Category:   "安全",
-			Name:       "cluster-admin绑定检查",
-			Status:     model.CheckStatusWarning,
-			Value:      fmt.Sprintf("%d个", result.ClusterAdminBindings),
-			Detail:     fmt.Sprintf("存在%d个cluster-admin绑定", result.ClusterAdminBindings),
-			Suggestion: "建议最小化cluster-admin权限的使用",
+			Category: "安全", Name: "cluster-admin绑定检查", Status: model.CheckStatusWarning,
+			Value: fmt.Sprintf("%d个", result.ClusterAdminBindings), Detail: fmt.Sprintf("存在%d个cluster-admin绑定", result.ClusterAdminBindings),
+			Suggestion: "建议最小化cluster-admin权限的使用", Targets: clusterAdminTargets, TargetTotal: len(clusterAdminTargets),
 		})
 	}
-
 	if result.PrivilegedPods > 0 {
 		result.Items = append(result.Items, model.CheckItem{
-			Category:   "安全",
-			Name:       "特权容器检查",
-			Status:     model.CheckStatusWarning,
-			Value:      fmt.Sprintf("%d个", result.PrivilegedPods),
-			Detail:     fmt.Sprintf("存在%d个Pod使用特权模式", result.PrivilegedPods),
-			Suggestion: "建议避免使用特权模式，除非绝对必要",
+			Category: "安全", Name: "特权容器检查", Status: model.CheckStatusWarning,
+			Value:      fmt.Sprintf("%d个Pod / %d个容器", result.PrivilegedPods, result.PrivilegedContainers),
+			Detail:     fmt.Sprintf("存在%d个Pod、%d个容器使用特权模式；定位目标按容器统计", result.PrivilegedPods, result.PrivilegedContainers),
+			Suggestion: "建议避免使用特权模式，除非绝对必要", Targets: privilegedTargets, TargetTotal: len(privilegedTargets),
 		})
 	}
-
 	if result.HostNetworkPods > 0 {
 		result.Items = append(result.Items, model.CheckItem{
-			Category:   "安全",
-			Name:       "hostNetwork检查",
-			Status:     model.CheckStatusWarning,
-			Value:      fmt.Sprintf("%d个", result.HostNetworkPods),
-			Detail:     fmt.Sprintf("存在%d个Pod使用hostNetwork", result.HostNetworkPods),
-			Suggestion: "建议避免使用hostNetwork，除非网络插件需要",
+			Category: "安全", Name: "hostNetwork检查", Status: model.CheckStatusWarning,
+			Value: fmt.Sprintf("%d个", result.HostNetworkPods), Detail: fmt.Sprintf("存在%d个Pod使用hostNetwork", result.HostNetworkPods),
+			Suggestion: "建议避免使用hostNetwork，除非网络插件需要", Targets: hostNetworkTargets, TargetTotal: len(hostNetworkTargets),
 		})
 	}
-
+	if result.RootUserContainers > 0 {
+		result.Items = append(result.Items, model.CheckItem{
+			Category: "安全", Name: "root容器检查", Status: model.CheckStatusWarning,
+			Value: fmt.Sprintf("%d个", result.RootUserContainers), Detail: fmt.Sprintf("存在%d个容器显式以root用户运行", result.RootUserContainers),
+			Suggestion: "建议设置非零runAsUser并启用runAsNonRoot", Targets: rootTargets, TargetTotal: len(rootTargets),
+		})
+	}
 	return result
 }
 
@@ -1197,18 +1278,21 @@ func (s *InspectionService) checkConfig(ctx context.Context, clientset *kubernet
 		result.LimitRangeCount = len(limitRanges.Items)
 	}
 
-	// 检查未设置资源限制的Pod
+	// 检查未完整设置资源 requests/limits 的 Pod，聚合计分数保持不变。
+	noResourceTargets := []model.CheckTarget{}
 	pods, err := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
 	if err == nil {
 		for _, pod := range pods.Items {
-			hasLimits := true
+			missing := false
 			for _, container := range pod.Spec.Containers {
-				if container.Resources.Limits.Cpu().IsZero() && container.Resources.Limits.Memory().IsZero() {
-					hasLimits = false
-					break
+				missingRequests := container.Resources.Requests.Cpu().IsZero() && container.Resources.Requests.Memory().IsZero()
+				missingLimits := container.Resources.Limits.Cpu().IsZero() && container.Resources.Limits.Memory().IsZero()
+				if missingRequests || missingLimits {
+					missing = true
+					noResourceTargets = append(noResourceTargets, model.CheckTarget{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Container: container.Name})
 				}
 			}
-			if !hasLimits {
+			if missing {
 				result.NoRequestLimitPods++
 			}
 		}
@@ -1245,8 +1329,9 @@ func (s *InspectionService) checkConfig(ctx context.Context, clientset *kubernet
 			Name:       "资源限制检查",
 			Status:     status,
 			Value:      fmt.Sprintf("%.1f%%未设置", percentage),
-			Detail:     fmt.Sprintf("%d/%d个Pod未设置资源限制", result.NoRequestLimitPods, totalPods),
+			Detail:     fmt.Sprintf("%d/%d个Pod未完整设置资源请求或限制", result.NoRequestLimitPods, totalPods),
 			Suggestion: "建议为所有容器设置资源请求和限制",
+			Targets:    noResourceTargets, TargetTotal: len(noResourceTargets),
 		})
 	}
 
@@ -1540,6 +1625,7 @@ func (s *InspectionService) calculateScore(result *model.InspectionResult) int {
 func (s *InspectionService) saveInspectionResult(inspection *model.ClusterInspection, result *model.InspectionResult, startTime time.Time) {
 	endTime := time.Now()
 	duration := int(endTime.Sub(startTime).Seconds())
+	result.Summary.Duration = duration
 
 	reportData, _ := json.Marshal(result)
 
@@ -1553,7 +1639,15 @@ func (s *InspectionService) saveInspectionResult(inspection *model.ClusterInspec
 	inspection.ReportData = string(reportData)
 	inspection.EndTime = &endTime
 
-	s.db.Save(inspection)
+	s.db.Model(&model.ClusterInspection{}).
+		Where("id = ? AND status = ?", inspection.ID, model.InspectionStatusRunning).
+		Updates(map[string]interface{}{
+			"status": inspection.Status, "score": inspection.Score,
+			"check_count": inspection.CheckCount, "pass_count": inspection.PassCount,
+			"warning_count": inspection.WarningCount, "fail_count": inspection.FailCount,
+			"duration": inspection.Duration, "report_data": inspection.ReportData,
+			"end_time": inspection.EndTime,
+		})
 }
 
 // updateInspectionFailed 更新巡检失败状态
@@ -1561,68 +1655,49 @@ func (s *InspectionService) updateInspectionFailed(inspection *model.ClusterInsp
 	endTime := time.Now()
 	inspection.Status = model.InspectionStatusFailed
 	inspection.EndTime = &endTime
-	if !inspection.StartTime.IsZero() {
-		inspection.Duration = int(endTime.Sub(inspection.StartTime).Seconds())
+	if inspection.StartTime != nil {
+		inspection.Duration = int(endTime.Sub(*inspection.StartTime).Seconds())
 	}
 	reportData, _ := json.Marshal(map[string]string{"error": err.Error()})
 	inspection.ReportData = string(reportData)
-	s.db.Save(inspection)
+	s.db.Model(&model.ClusterInspection{}).
+		Where("id = ? AND status IN ?", inspection.ID, []string{model.InspectionStatusPending, model.InspectionStatusRunning}).
+		Updates(map[string]interface{}{
+			"status": inspection.Status, "duration": inspection.Duration,
+			"report_data": inspection.ReportData, "end_time": inspection.EndTime,
+		})
 }
 
-// GetInspectionProgress 获取巡检进度
-func (s *InspectionService) GetInspectionProgress(ctx context.Context, inspectionID uint64) (*model.InspectionProgress, error) {
-	var inspection model.ClusterInspection
-	if err := s.db.First(&inspection, inspectionID).Error; err != nil {
+// GetInspectionProgress 获取巡检进度。
+func (s *InspectionService) GetInspectionProgress(ctx context.Context, inspectionID, userID uint64) (*model.InspectionProgress, error) {
+	inspection, err := s.getAccessibleInspection(ctx, inspectionID, userID)
+	if err != nil {
 		return nil, err
 	}
-
-	progress := &model.InspectionProgress{
-		InspectionID: inspectionID,
-		Status:       inspection.Status,
-	}
-
-	if inspection.Status == model.InspectionStatusCompleted {
+	progress := &model.InspectionProgress{InspectionID: inspectionID, Status: inspection.Status}
+	switch inspection.Status {
+	case model.InspectionStatusCompleted:
 		progress.Progress = 100
 		progress.CurrentStep = "巡检完成"
-	} else if inspection.Status == model.InspectionStatusFailed {
-		progress.Progress = 0
+	case model.InspectionStatusFailed:
 		progress.CurrentStep = "巡检失败"
-	} else if inspection.Status == model.InspectionStatusPending {
-		progress.Progress = 0
+	case model.InspectionStatusPending:
 		progress.CurrentStep = "等待执行..."
-	} else {
-		// 根据已有检查项估算进度
-		progress.Progress = 50 // 简化处理
+	default:
+		progress.Progress = 50
 		progress.CurrentStep = "正在执行巡检..."
 	}
-
 	return progress, nil
 }
 
-// GetBatchInspectionProgress 一次查询多个集群的巡检状态。
-func (s *InspectionService) GetBatchInspectionProgress(ctx context.Context, inspectionIDs []uint64) (*model.BatchInspectionProgress, error) {
-	ids := uniqueClusterIDs(inspectionIDs)
-	if len(ids) == 0 {
-		return nil, fmt.Errorf("巡检ID不能为空")
-	}
-
-	var inspections []model.ClusterInspection
-	if err := s.db.WithContext(ctx).Where("id IN ?", ids).Find(&inspections).Error; err != nil {
+// GetBatchInspectionProgress 一次查询多个有权限的集群巡检状态。
+func (s *InspectionService) GetBatchInspectionProgress(ctx context.Context, inspectionIDs []uint64, userID uint64) (*model.BatchInspectionProgress, error) {
+	inspections, err := s.accessibleInspections(ctx, inspectionIDs, userID)
+	if err != nil {
 		return nil, err
 	}
-	byID := make(map[uint64]model.ClusterInspection, len(inspections))
+	result := &model.BatchInspectionProgress{Items: make([]model.BatchInspectionProgressItem, 0, len(inspections))}
 	for _, inspection := range inspections {
-		byID[inspection.ID] = inspection
-	}
-
-	result := &model.BatchInspectionProgress{
-		Items: make([]model.BatchInspectionProgressItem, 0, len(ids)),
-	}
-	for _, id := range ids {
-		inspection, ok := byID[id]
-		if !ok {
-			continue
-		}
 		result.Total++
 		switch inspection.Status {
 		case model.InspectionStatusPending:
@@ -1635,12 +1710,8 @@ func (s *InspectionService) GetBatchInspectionProgress(ctx context.Context, insp
 			result.Failed++
 		}
 		result.Items = append(result.Items, model.BatchInspectionProgressItem{
-			InspectionID: inspection.ID,
-			ClusterID:    inspection.ClusterID,
-			ClusterName:  inspection.ClusterName,
-			Status:       inspection.Status,
-			Score:        inspection.Score,
-			Duration:     inspection.Duration,
+			InspectionID: inspection.ID, ClusterID: inspection.ClusterID, ClusterName: inspection.ClusterName,
+			Status: inspection.Status, Score: inspection.Score, Duration: inspection.Duration,
 		})
 	}
 	if result.Total > 0 {
@@ -1649,61 +1720,127 @@ func (s *InspectionService) GetBatchInspectionProgress(ctx context.Context, insp
 	return result, nil
 }
 
-// GetInspectionResult 获取巡检结果
-func (s *InspectionService) GetInspectionResult(ctx context.Context, inspectionID uint64) (*model.ClusterInspection, *model.InspectionResult, error) {
-	var inspection model.ClusterInspection
-	if err := s.db.First(&inspection, inspectionID).Error; err != nil {
+// GetInspectionResult 获取巡检结果。
+func (s *InspectionService) GetInspectionResult(ctx context.Context, inspectionID, userID uint64) (*model.ClusterInspection, *model.InspectionResult, error) {
+	inspection, err := s.getAccessibleInspection(ctx, inspectionID, userID)
+	if err != nil {
 		return nil, nil, err
 	}
-
 	var result model.InspectionResult
 	if inspection.ReportData != "" {
 		if err := json.Unmarshal([]byte(inspection.ReportData), &result); err != nil {
-			return &inspection, nil, nil
+			return inspection, nil, nil
 		}
 	}
-
-	return &inspection, &result, nil
+	// 页面展示与离线报告一致，身份、评分和汇总均以数据库巡检记录为准。
+	result.ClusterID = inspection.ClusterID
+	result.ClusterName = inspection.ClusterName
+	result.Score = inspection.Score
+	result.Summary = model.InspectionSummary{
+		TotalChecks: inspection.CheckCount, PassedChecks: inspection.PassCount,
+		WarningChecks: inspection.WarningCount, FailedChecks: inspection.FailCount,
+		Duration: inspection.Duration,
+	}
+	NormalizeInspectionResult(&result)
+	return inspection, &result, nil
 }
 
-// GetInspectionHistory 获取巡检历史
-func (s *InspectionService) GetInspectionHistory(ctx context.Context, clusterID uint64, page, pageSize int) ([]model.InspectionHistoryItem, int64, error) {
-	var total int64
-	query := s.db.Model(&model.ClusterInspection{})
+// GetInspectionHistory 仅返回本人发起或可见集群的巡检历史。
+func (s *InspectionService) GetInspectionHistory(ctx context.Context, clusterID uint64, page, pageSize int, userID uint64) ([]model.InspectionHistoryItem, int64, error) {
+	visibleClusters, err := s.visibleClusterIDs(ctx, userID)
+	if err != nil {
+		return nil, 0, err
+	}
+	query := s.db.WithContext(ctx).Model(&model.ClusterInspection{}).Where("user_id = ?", userID)
+	if len(visibleClusters) > 0 {
+		query = query.Or("cluster_id IN ?", visibleClusters)
+	}
 	if clusterID > 0 {
 		query = query.Where("cluster_id = ?", clusterID)
 	}
-	query.Count(&total)
-
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var inspections []model.ClusterInspection
 	offset := (page - 1) * pageSize
 	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&inspections).Error; err != nil {
 		return nil, 0, err
 	}
-
-	items := make([]model.InspectionHistoryItem, len(inspections))
-	for i, insp := range inspections {
-		items[i] = model.InspectionHistoryItem{
-			ID:           insp.ID,
-			ClusterID:    insp.ClusterID,
-			ClusterName:  insp.ClusterName,
-			Score:        insp.Score,
-			Status:       insp.Status,
-			CheckCount:   insp.CheckCount,
-			PassCount:    insp.PassCount,
-			WarningCount: insp.WarningCount,
-			FailCount:    insp.FailCount,
-			Duration:     insp.Duration,
-			CreatedAt:    insp.CreatedAt.Format("2006-01-02 15:04:05"),
+	scheduleIDs := make([]uint64, 0)
+	for _, inspection := range inspections {
+		if inspection.ScheduleID != nil {
+			scheduleIDs = append(scheduleIDs, *inspection.ScheduleID)
 		}
 	}
-
+	scheduleNames := make(map[uint64]string)
+	if len(scheduleIDs) > 0 {
+		var schedules []model.ClusterInspectionSchedule
+		if err := s.db.WithContext(ctx).Select("id", "name").Where("id IN ?", uniqueClusterIDs(scheduleIDs)).Find(&schedules).Error; err != nil {
+			return nil, 0, err
+		}
+		for _, schedule := range schedules {
+			scheduleNames[schedule.ID] = schedule.Name
+		}
+	}
+	items := make([]model.InspectionHistoryItem, len(inspections))
+	for i, insp := range inspections {
+		startTime, endTime := "", ""
+		if insp.StartTime != nil {
+			startTime = insp.StartTime.Format("2006-01-02 15:04:05")
+		}
+		if insp.EndTime != nil {
+			endTime = insp.EndTime.Format("2006-01-02 15:04:05")
+		}
+		source := insp.Source
+		if source == "" {
+			source = model.InspectionSourceManual
+		}
+		items[i] = model.InspectionHistoryItem{
+			ID: insp.ID, ClusterID: insp.ClusterID, ClusterName: insp.ClusterName, Score: insp.Score,
+			Status: insp.Status, CheckCount: insp.CheckCount, PassCount: insp.PassCount,
+			WarningCount: insp.WarningCount, FailCount: insp.FailCount, Duration: insp.Duration,
+			StartTime: startTime, EndTime: endTime, CreatedAt: insp.CreatedAt.Format("2006-01-02 15:04:05"),
+			Source: source, ScheduleID: insp.ScheduleID, ScheduledFor: insp.ScheduledFor,
+		}
+		if insp.ScheduleID != nil {
+			items[i].ScheduleName = scheduleNames[*insp.ScheduleID]
+		}
+	}
 	return items, total, nil
 }
 
-// DeleteInspection 删除巡检记录
-func (s *InspectionService) DeleteInspection(ctx context.Context, inspectionID uint64) error {
-	return s.db.Delete(&model.ClusterInspection{}, inspectionID).Error
+// DeleteInspection 删除一条有权限的巡检记录。
+func (s *InspectionService) DeleteInspection(ctx context.Context, inspectionID, userID uint64) error {
+	inspection, err := s.getAccessibleInspection(ctx, inspectionID, userID)
+	if err != nil {
+		return err
+	}
+	return s.db.WithContext(ctx).Delete(&model.ClusterInspection{}, inspection.ID).Error
+}
+
+// BatchDeleteInspections 仅物理删除有权限的终态记录，其他请求ID计入跳过。
+func (s *InspectionService) BatchDeleteInspections(ctx context.Context, inspectionIDs []uint64, userID uint64) (int64, int, error) {
+	inspections, err := s.accessibleInspections(ctx, inspectionIDs, userID)
+	if err != nil {
+		return 0, 0, err
+	}
+	ids := make([]uint64, 0, len(inspections))
+	for _, inspection := range inspections {
+		ids = append(ids, inspection.ID)
+	}
+	result := s.db.WithContext(ctx).Where("id IN ?", ids).
+		Where("status IN ?", []string{model.InspectionStatusCompleted, model.InspectionStatusFailed}).
+		Delete(&model.ClusterInspection{})
+	if result.Error != nil {
+		return 0, 0, result.Error
+	}
+	deleted := result.RowsAffected
+	skipped := len(uniqueClusterIDs(inspectionIDs)) - int(deleted)
+	if skipped < 0 {
+		skipped = 0
+	}
+	return deleted, skipped, nil
 }
 
 // 辅助函数

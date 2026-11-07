@@ -67,6 +67,7 @@ func (s *InspectionService) checkKeyNamespaces(ctx context.Context, clusterID ui
 				Value:      fmt.Sprintf("%d/%d Ready", w.ReadyReplicas, w.DesiredReplicas),
 				Expected:   "全部 Ready",
 				Suggestion: "检查该工作负载 Pod 事件与日志",
+				Targets:    []model.CheckTarget{{Kind: w.Kind, Namespace: w.Namespace, Name: w.Name}},
 			})
 		}
 		if w.Kind == "StatefulSet" && w.DesiredReplicas > 1 && !w.HasAntiAffinity {
@@ -76,6 +77,7 @@ func (s *InspectionService) checkKeyNamespaces(ctx context.Context, clusterID ui
 				Status:     model.CheckStatusWarning,
 				Detail:     "多副本 StatefulSet 未配置 podAntiAffinity",
 				Suggestion: "建议配置 podAntiAffinity，避免副本落在同一节点形成单点",
+				Targets:    []model.CheckTarget{{Kind: w.Kind, Namespace: w.Namespace, Name: w.Name}},
 			})
 		}
 		for _, p := range w.AbnormalPods {
@@ -85,6 +87,7 @@ func (s *InspectionService) checkKeyNamespaces(ctx context.Context, clusterID ui
 				Status:   model.CheckStatusWarning,
 				Value:    fmt.Sprintf("%s 重启%d次", p.Phase, p.Restarts),
 				Detail:   p.Reason,
+				Targets:  []model.CheckTarget{{Kind: "Pod", Namespace: w.Namespace, Name: p.Name, Node: p.NodeName, Container: p.ContainerName}},
 			})
 		}
 	}
@@ -186,6 +189,7 @@ func (s *InspectionService) collectBackupStatus(ctx context.Context, clusterID u
 
 	var latestCompletion time.Time
 	latestPhase := ""
+	latestTargets := []model.CheckTarget{}
 	for _, item := range list.Items {
 		phase, _, _ := unstructured.NestedString(item.Object, "status", "phase")
 		completion, _, _ := unstructured.NestedString(item.Object, "status", "completionTimestamp")
@@ -203,6 +207,7 @@ func (s *InspectionService) collectBackupStatus(ctx context.Context, clusterID u
 			if ct.After(latestCompletion) {
 				latestCompletion = ct
 				latestPhase = phase
+				latestTargets = []model.CheckTarget{{Kind: "Backup", Namespace: item.GetNamespace(), Name: item.GetName()}}
 			}
 		}
 		result.Backups = append(result.Backups, bs)
@@ -241,6 +246,8 @@ func (s *InspectionService) collectBackupStatus(ctx context.Context, clusterID u
 		backupItem.Status = model.CheckStatusSuccess
 		backupItem.Value = fmt.Sprintf("最近成功备份于 %s", latestCompletion.Format("2006-01-02 15:04"))
 	}
+	backupItem.Targets = latestTargets
+	backupItem.TargetTotal = len(latestTargets)
 	result.Items = append(result.Items, backupItem)
 }
 
@@ -261,7 +268,7 @@ func hasAntiAffinity(spec corev1.PodSpec) bool {
 
 // abnormalPodBrief 容器级状态判断（CrashLoopBackOff/OOMKilled/ImagePull 等），优于原脚本的文本 grep
 func abnormalPodBrief(pod corev1.Pod) (model.PodBrief, bool) {
-	brief := model.PodBrief{Name: pod.Name, Phase: string(pod.Status.Phase)}
+	brief := model.PodBrief{Name: pod.Name, Phase: string(pod.Status.Phase), NodeName: pod.Spec.NodeName}
 
 	abnormalPhase := pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodSucceeded
 	for _, cs := range pod.Status.ContainerStatuses {
@@ -270,9 +277,11 @@ func abnormalPodBrief(pod corev1.Pod) (model.PodBrief, bool) {
 		}
 		if cs.State.Waiting != nil && cs.State.Waiting.Reason != "" {
 			brief.Reason = cs.State.Waiting.Reason
+			brief.ContainerName = cs.Name
 		}
 		if cs.State.Terminated != nil && cs.State.Terminated.Reason == "OOMKilled" {
 			brief.Reason = "OOMKilled"
+			brief.ContainerName = cs.Name
 		}
 	}
 	if pod.DeletionTimestamp != nil && time.Since(pod.DeletionTimestamp.Time) > terminatingPodWarningThreshold {

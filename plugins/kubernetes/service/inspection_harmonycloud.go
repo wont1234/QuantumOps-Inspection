@@ -42,6 +42,7 @@ type harmonyDimension struct {
 	abnormal int
 	status   string
 	issues   []string
+	targets  []model.CheckTarget
 }
 
 func newHarmonyDimension(name string) *harmonyDimension {
@@ -55,6 +56,12 @@ func (d *harmonyDimension) add(resource model.HarmonyCloudResource) {
 		return
 	}
 	d.abnormal++
+	target := model.CheckTarget{Kind: resource.Kind, Namespace: resource.Namespace, Name: resource.Name}
+	if resource.Kind == "NodeVersion" {
+		target.Kind = "Node"
+		target.Node = resource.Name
+	}
+	d.targets = append(d.targets, target)
 	if len(d.issues) < 8 {
 		identity := resource.Name
 		if resource.Namespace != "" {
@@ -91,6 +98,7 @@ func (d *harmonyDimension) item() model.CheckItem {
 		Expected:   "全部健康",
 		Detail:     detail,
 		Suggestion: "请按资源明细检查对应控制器、工作负载、Endpoint 或证书",
+		Targets:    d.targets, TargetTotal: len(d.targets),
 	}
 }
 

@@ -148,6 +148,7 @@ func (s *InspectionService) inspectMiddlewareGVR(ctx context.Context, dyn dynami
 				Category: "middleware",
 				Status:   inst.Status,
 				Value:    inst.Phase, Detail: fmt.Sprintf("kind=%s %s", inst.Kind, inst.Conditions),
+				Targets: []model.CheckTarget{{Kind: inst.Kind, Namespace: inst.Namespace, Name: inst.Name}},
 			}
 			if len(inst.Issues) > 0 {
 				ci.Detail = strings.Join(inst.Issues, "; ")

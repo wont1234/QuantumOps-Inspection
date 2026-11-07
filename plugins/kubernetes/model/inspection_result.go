@@ -19,7 +19,10 @@
 
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // InspectionResult 巡检结果
 type InspectionResult struct {
@@ -55,15 +58,70 @@ type InspectionSummary struct {
 	Duration      int `json:"duration"` // 秒
 }
 
-// CheckItem 检查项
+const (
+	CheckSeverityCritical = "critical"
+	CheckSeverityMajor    = "major"
+	CheckSeverityMinor    = "minor"
+)
+
+// CheckItem 检查项。Severity 表示检查项重要级别，与执行状态及评分无关。
 type CheckItem struct {
-	Category   string `json:"category"`   // 类别
-	Name       string `json:"name"`       // 检查项名称
-	Status     string `json:"status"`     // success/warning/error
-	Value      string `json:"value"`      // 检查值
-	Expected   string `json:"expected"`   // 期望值
-	Detail     string `json:"detail"`     // 详细信息
-	Suggestion string `json:"suggestion"` // 优化建议
+	Category    string        `json:"category"`   // 类别
+	Name        string        `json:"name"`       // 检查项名称
+	Severity    string        `json:"severity"`   // critical/major/minor
+	Status      string        `json:"status"`     // success/warning/error
+	Value       string        `json:"value"`      // 检查值
+	Expected    string        `json:"expected"`   // 期望值
+	Detail      string        `json:"detail"`     // 详细信息
+	Suggestion  string        `json:"suggestion"` // 优化建议
+	Targets     []CheckTarget `json:"targets,omitempty"`
+	TargetTotal int           `json:"targetTotal,omitempty"`
+}
+
+// CheckTarget 是可直接定位异常资源的白名单身份，不包含原始对象或敏感字段。
+type CheckTarget struct {
+	Kind      string `json:"kind,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Node      string `json:"node,omitempty"`
+	Container string `json:"container,omitempty"`
+	Path      string `json:"path,omitempty"`
+}
+
+func (t CheckTarget) String() string {
+	parts := make([]string, 0, 4)
+	kind := strings.TrimSpace(t.Kind)
+	identity := strings.TrimSpace(t.Name)
+	if t.Namespace != "" {
+		identity = strings.TrimSpace(t.Namespace + "/" + identity)
+	}
+	if kind != "" || identity != "" {
+		parts = append(parts, strings.TrimSpace(kind+" "+identity))
+	}
+	if t.Node != "" && !(strings.EqualFold(t.Kind, "Node") && t.Name == t.Node) {
+		parts = append(parts, "Node "+t.Node)
+	}
+	if t.Container != "" {
+		parts = append(parts, "Container "+t.Container)
+	}
+	if t.Path != "" {
+		parts = append(parts, "Path "+t.Path)
+	}
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, " · ")
+}
+
+func FormatCheckTargets(targets []CheckTarget) string {
+	if len(targets) == 0 {
+		return "-"
+	}
+	parts := make([]string, 0, len(targets))
+	for _, target := range targets {
+		parts = append(parts, target.String())
+	}
+	return strings.Join(parts, "；")
 }
 
 // ClusterInfoResult 集群信息检查结果
@@ -91,16 +149,21 @@ type NodeHealthResult struct {
 
 // NodeResource 节点资源使用情况
 type NodeResource struct {
-	Name            string  `json:"name"`
-	CPUCapacity     string  `json:"cpuCapacity"`
-	CPUUsed         string  `json:"cpuUsed"`
-	CPUUsagePercent float64 `json:"cpuUsagePercent"`
-	MemoryCapacity  string  `json:"memoryCapacity"`
-	MemoryUsed      string  `json:"memoryUsed"`
-	MemoryPercent   float64 `json:"memoryPercent"`
-	PodCount        int     `json:"podCount"`
-	PodCapacity     int     `json:"podCapacity"`
-	Status          string  `json:"status"` // Ready/NotReady
+	Name                 string  `json:"name"`
+	CPUCapacity          string  `json:"cpuCapacity"`
+	CPUUsed              string  `json:"cpuUsed"`
+	CPUUsagePercent      float64 `json:"cpuUsagePercent"`
+	CPUUsageCollected    bool    `json:"cpuUsageCollected"`
+	MemoryCapacity       string  `json:"memoryCapacity"`
+	MemoryUsed           string  `json:"memoryUsed"`
+	MemoryPercent        float64 `json:"memoryPercent"`
+	MemoryUsageCollected bool    `json:"memoryUsageCollected"`
+	DiskMaxPercent       float64 `json:"diskMaxPercent"`
+	DiskMaxMount         string  `json:"diskMaxMount"`
+	DiskUsageCollected   bool    `json:"diskUsageCollected"`
+	PodCount             int     `json:"podCount"`
+	PodCapacity          int     `json:"podCapacity"`
+	Status               string  `json:"status"` // Ready/NotReady
 }
 
 // ComponentsResult 组件检查结果
@@ -113,6 +176,8 @@ type ComponentsResult struct {
 // ComponentStatus 组件状态
 type ComponentStatus struct {
 	Name      string `json:"name"`
+	PodName   string `json:"podName"`
+	NodeName  string `json:"nodeName"`
 	Namespace string `json:"namespace"`
 	Status    string `json:"status"` // Healthy/Unhealthy
 	Ready     string `json:"ready"`
@@ -184,6 +249,7 @@ type SecurityResult struct {
 	RoleBindings         int         `json:"roleBindings"`
 	ClusterRoleBindings  int         `json:"clusterRoleBindings"`
 	PrivilegedPods       int         `json:"privilegedPods"`       // 特权Pod数
+	PrivilegedContainers int         `json:"privilegedContainers"` // 特权容器数
 	HostNetworkPods      int         `json:"hostNetworkPods"`      // 使用hostNetwork的Pod数
 	RootUserContainers   int         `json:"rootUserContainers"`   // 以root用户运行的容器数
 	ClusterAdminBindings int         `json:"clusterAdminBindings"` // cluster-admin绑定数
@@ -264,15 +330,19 @@ type InspectionOptions struct {
 
 // ClusterInspectionConfig 集群级巡检配置（存于 k8s_clusters.inspection_config，仅 admin 可维护）
 type ClusterInspectionConfig struct {
-	KeyNamespaces         []string `json:"keyNamespaces"`
-	MiddlewareNamespaces  []string `json:"middlewareNamespaces"` // 中间件巡检限定命名空间，空=全部
-	MiddlewareTypes       []string `json:"middlewareTypes"`      // 限定中间件类型，空=全部 10 类
-	CertExpiryWarnDays    int      `json:"certExpiryWarnDays"`
-	CertExpiryErrorDays   int      `json:"certExpiryErrorDays"`
-	DiskUsageWarnPercent  float64  `json:"diskUsageWarnPercent"`
-	NodeLoadWarnRatio     float64  `json:"nodeLoadWarnRatio"`
-	NodeTimeOffsetWarnSec float64  `json:"nodeTimeOffsetWarnSec"`
-	BackupMaxAgeHours     int      `json:"backupMaxAgeHours"`
+	KeyNamespaces           []string `json:"keyNamespaces"`
+	MiddlewareNamespaces    []string `json:"middlewareNamespaces"` // 中间件巡检限定命名空间，空=全部
+	MiddlewareTypes         []string `json:"middlewareTypes"`      // 限定中间件类型，空=全部 10 类
+	CertExpiryWarnDays      int      `json:"certExpiryWarnDays"`
+	CertExpiryErrorDays     int      `json:"certExpiryErrorDays"`
+	DiskUsageWarnPercent    float64  `json:"diskUsageWarnPercent"`
+	NodeLoadWarnRatio       float64  `json:"nodeLoadWarnRatio"`
+	NodeTimeOffsetWarnSec   float64  `json:"nodeTimeOffsetWarnSec"`
+	CPUUsageWarnPercent     float64  `json:"cpuUsageWarnPercent"`
+	CPUUsageErrorPercent    float64  `json:"cpuUsageErrorPercent"`
+	MemoryUsageWarnPercent  float64  `json:"memoryUsageWarnPercent"`
+	MemoryUsageErrorPercent float64  `json:"memoryUsageErrorPercent"`
+	BackupMaxAgeHours       int      `json:"backupMaxAgeHours"`
 }
 
 // WithDefaults 填充默认值
@@ -294,6 +364,18 @@ func (c ClusterInspectionConfig) WithDefaults() ClusterInspectionConfig {
 	}
 	if c.NodeTimeOffsetWarnSec <= 0 {
 		c.NodeTimeOffsetWarnSec = 5
+	}
+	if c.CPUUsageWarnPercent <= 0 {
+		c.CPUUsageWarnPercent = 75
+	}
+	if c.CPUUsageErrorPercent <= 0 {
+		c.CPUUsageErrorPercent = 85
+	}
+	if c.MemoryUsageWarnPercent <= 0 {
+		c.MemoryUsageWarnPercent = 75
+	}
+	if c.MemoryUsageErrorPercent <= 0 {
+		c.MemoryUsageErrorPercent = 85
 	}
 	if c.BackupMaxAgeHours <= 0 {
 		c.BackupMaxAgeHours = 24
@@ -335,17 +417,23 @@ type BatchInspectionProgressItem struct {
 
 // InspectionHistoryItem 巡检历史记录项
 type InspectionHistoryItem struct {
-	ID           uint64 `json:"id"`
-	ClusterID    uint64 `json:"clusterId"`
-	ClusterName  string `json:"clusterName"`
-	Score        int    `json:"score"`
-	Status       string `json:"status"`
-	CheckCount   int    `json:"checkCount"`
-	PassCount    int    `json:"passCount"`
-	WarningCount int    `json:"warningCount"`
-	FailCount    int    `json:"failCount"`
-	Duration     int    `json:"duration"`
-	CreatedAt    string `json:"createdAt"`
+	ID           uint64     `json:"id"`
+	ClusterID    uint64     `json:"clusterId"`
+	ClusterName  string     `json:"clusterName"`
+	Score        int        `json:"score"`
+	Status       string     `json:"status"`
+	CheckCount   int        `json:"checkCount"`
+	PassCount    int        `json:"passCount"`
+	WarningCount int        `json:"warningCount"`
+	FailCount    int        `json:"failCount"`
+	Duration     int        `json:"duration"`
+	StartTime    string     `json:"startTime"`
+	EndTime      string     `json:"endTime"`
+	CreatedAt    string     `json:"createdAt"`
+	Source       string     `json:"source"`
+	ScheduleID   *uint64    `json:"scheduleId,omitempty"`
+	ScheduleName string     `json:"scheduleName,omitempty"`
+	ScheduledFor *time.Time `json:"scheduledFor,omitempty"`
 }
 
 // HarmonyCloudResult 管控平台专项巡检结果。
@@ -405,10 +493,12 @@ type WorkloadHealth struct {
 
 // PodBrief 异常 Pod 摘要
 type PodBrief struct {
-	Name     string `json:"name"`
-	Phase    string `json:"phase"`
-	Reason   string `json:"reason"`
-	Restarts int32  `json:"restarts"`
+	Name          string `json:"name"`
+	Phase         string `json:"phase"`
+	Reason        string `json:"reason"`
+	Restarts      int32  `json:"restarts"`
+	NodeName      string `json:"nodeName,omitempty"`
+	ContainerName string `json:"containerName,omitempty"`
 }
 
 // BackupStatus 控制面资源备份状态（只读 velero Backup CRD；不代表 etcd snapshot 或恢复演练验证）
@@ -430,14 +520,22 @@ type NodeOSResult struct {
 
 // NodeOSMetric 节点 OS 指标
 type NodeOSMetric struct {
-	NodeName       string  `json:"nodeName"`
-	DiskMaxPercent float64 `json:"diskMaxPercent"`
-	DiskMaxMount   string  `json:"diskMaxMount"`
-	Load5          float64 `json:"load5"`
-	CPUCores       int     `json:"cpuCores"`
-	LoadRatio      float64 `json:"loadRatio"`
-	SwapTotalMB    float64 `json:"swapTotalMB"`
-	TimeOffsetSec  float64 `json:"timeOffsetSec"`
-	MemUsedPercent float64 `json:"memUsedPercent"`
-	Missing        bool    `json:"missing"`
+	NodeName             string  `json:"nodeName"`
+	DiskMaxPercent       float64 `json:"diskMaxPercent"`
+	DiskMaxMount         string  `json:"diskMaxMount"`
+	DiskUsageCollected   bool    `json:"diskUsageCollected"`
+	Load5                float64 `json:"load5"`
+	CPUCores             int     `json:"cpuCores"`
+	CPUUsedCores         float64 `json:"cpuUsedCores"`
+	CPUUsedCollected     bool    `json:"cpuUsedCollected"`
+	CPUUsagePercent      float64 `json:"cpuUsagePercent"`
+	CPUUsageCollected    bool    `json:"cpuUsageCollected"`
+	LoadRatio            float64 `json:"loadRatio"`
+	SwapTotalMB          float64 `json:"swapTotalMB"`
+	TimeOffsetSec        float64 `json:"timeOffsetSec"`
+	MemUsedPercent       float64 `json:"memUsedPercent"`
+	MemoryUsed           string  `json:"memoryUsed"`
+	MemoryTotal          string  `json:"memoryTotal"`
+	MemoryUsageCollected bool    `json:"memoryUsageCollected"`
+	Missing              bool    `json:"missing"`
 }

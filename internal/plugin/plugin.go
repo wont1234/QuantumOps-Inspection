@@ -221,6 +221,23 @@ func (m *Manager) GetAllPlugins() []Plugin {
 	return plugins
 }
 
+// Stop 清理已启用插件的运行时资源，不改变启用状态或菜单。
+func (m *Manager) Stop() error {
+	var failures []string
+	for _, plugin := range m.plugins {
+		if !m.IsEnabled(plugin.Name()) {
+			continue
+		}
+		if err := plugin.Disable(m.db); err != nil {
+			failures = append(failures, fmt.Sprintf("%s: %v", plugin.Name(), err))
+		}
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("插件资源清理失败: %s", strings.Join(failures, "; "))
+	}
+	return nil
+}
+
 // RegisterAllRoutes Register all plugin routes
 func (m *Manager) RegisterAllRoutes(router *gin.RouterGroup) {
 	for _, plugin := range m.plugins {

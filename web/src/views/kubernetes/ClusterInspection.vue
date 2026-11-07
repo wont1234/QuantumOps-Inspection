@@ -40,11 +40,15 @@
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           {{ inspecting ? '巡检中...' : '开始巡检' }}
         </el-button>
+        <el-button @click="scheduleDialogVisible = true">
+          <el-icon style="margin-right: 6px;"><Calendar /></el-icon>
+          定时巡检
+        </el-button>
         <el-button @click="historyDialogVisible = true">
           <el-icon style="margin-right: 6px;"><Clock /></el-icon>
           历史记录
         </el-button>
-        <el-button @click="openConfigDialog" :disabled="selectedClusterIds.length !== 1">
+        <el-button @click="openConfigDialog" :disabled="selectedClusterIds.length === 0">
           <el-icon style="margin-right: 6px;"><Setting /></el-icon>
           巡检配置
         </el-button>
@@ -76,6 +80,16 @@
         </el-progress>
         <div class="batch-summary" v-if="batchProgress">
           共 {{ batchProgress.total }} 个集群：等待 {{ batchProgress.pending }}，执行中 {{ batchProgress.running }}，完成 {{ batchProgress.completed }}，失败 {{ batchProgress.failed }}
+        </div>
+        <div class="batch-export-actions" v-if="!inspecting && currentInspectionIds.length">
+          <el-button size="small" :loading="exporting" :disabled="exporting" @click="handleExportCurrentBatch('html')">
+            <el-icon style="margin-right: 6px;"><Download /></el-icon>
+            本批 HTML 总报告
+          </el-button>
+          <el-button size="small" :loading="exporting" :disabled="exporting" @click="handleExportCurrentBatch('excel')">
+            <el-icon style="margin-right: 6px;"><Download /></el-icon>
+            本批 Excel 总报告
+          </el-button>
         </div>
         <el-table :data="batchProgress?.items || []" size="small" border max-height="360">
           <el-table-column prop="clusterName" label="集群" min-width="180" show-overflow-tooltip />
@@ -138,6 +152,14 @@
 
     <!-- 巡检结果详情 -->
     <div class="result-section" v-if="inspectionResult">
+      <div class="inspection-origin" v-if="currentInspection">
+        <span>本次来源：</span>
+        <el-tag :type="getInspectionSourceTagType(currentInspection.source)" size="small">
+          {{ getInspectionSourceText(currentInspection.source) }}
+        </el-tag>
+        <span v-if="currentInspection.scheduleName">计划：{{ currentInspection.scheduleName }}</span>
+        <span v-if="currentInspection.scheduledFor" class="origin-scheduled-time">计划时间：{{ currentInspection.scheduledFor }}</span>
+      </div>
       <!-- 统计卡片 -->
       <div class="stats-grid">
         <div class="stat-card score-card">
@@ -153,6 +175,10 @@
             </svg>
             <div class="score-value">{{ inspectionResult.score }}</div>
             <div class="score-label">健康评分</div>
+          </div>
+          <div class="score-formula">
+            <code>round((pass + 0.5 * warning) / total * 100)</code>
+            <span>级别不参与计分；0 项为 100 分。</span>
           </div>
         </div>
         <div class="stat-card">
@@ -218,23 +244,8 @@
               </div>
             </div>
 
-            <!-- 检查项列表 -->
-            <div class="check-items-table">
-              <el-table :data="allCheckItems" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" show-overflow-tooltip />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
+            <!-- 全部检查项统一在此展示，分区页仅保留专用资源明细 -->
+            <InspectionCheckTable :items="allCheckItems" :section-states="checkSectionStates" />
           </div>
         </el-tab-pane>
 
@@ -257,21 +268,6 @@
                 <span class="info-label">连接延迟</span>
                 <span class="info-value">{{ inspectionResult.clusterInfo.connectionDelay }}ms</span>
               </div>
-            </div>
-            <div class="check-items-table">
-              <el-table :data="inspectionResult.clusterInfo.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-              </el-table>
             </div>
           </div>
         </el-tab-pane>
@@ -303,41 +299,45 @@
             <!-- 节点资源利用率表格 -->
             <div class="check-items-table" v-if="inspectionResult.nodeHealth.nodeUtilization.length">
               <h4 class="table-title">节点资源利用率</h4>
-              <el-table :data="inspectionResult.nodeHealth.nodeUtilization" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="name" label="节点名称" min-width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="row.status === 'Ready' ? 'success' : 'danger'" effect="dark" size="small">
-                      {{ row.status }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="cpuCapacity" label="CPU容量" width="120" />
-                <el-table-column prop="memoryCapacity" label="内存容量" width="120" />
-                <el-table-column label="Pod数量" width="120">
-                  <template #default="{ row }">
-                    {{ row.podCount }}/{{ row.podCapacity }}
-                  </template>
-                </el-table-column>
-              </el-table>
-            </div>
-            <!-- 检查项 -->
-            <div class="check-items-table">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.nodeHealth.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
+                <el-table :data="inspectionResult.nodeHealth.nodeUtilization" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                  <el-table-column prop="name" label="节点名称" min-width="180" fixed="left" />
+                  <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                      <el-tag :type="row.status === 'Ready' ? 'success' : 'danger'" effect="dark" size="small">
+                        {{ row.status }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="cpuCapacity" label="CPU容量" width="110" />
+                  <el-table-column label="CPU实际使用" width="130">
+                    <template #default="{ row }">{{ formatMetricValue(row.cpuUsed, row.cpuUsageCollected, 2, ' 核') }}</template>
+                  </el-table-column>
+                  <el-table-column label="CPU实际使用率" width="140">
+                    <template #default="{ row }">{{ formatPercent(row.cpuUsagePercent, row.cpuUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column prop="memoryCapacity" label="内存容量" width="110" />
+                  <el-table-column label="内存实际使用" width="130">
+                    <template #default="{ row }">{{ formatMetricValue(row.memoryUsed, row.memoryUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="内存实际使用率" width="140">
+                    <template #default="{ row }">{{ formatPercent(row.memoryPercent, row.memoryUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="最大磁盘使用率" width="140">
+                    <template #default="{ row }">
+                      <span :class="{ 'warning-text': isFiniteNumber(row.diskMaxPercent) && row.diskMaxPercent > 85 }">
+                        {{ formatPercent(row.diskMaxPercent, row.diskUsageCollected) }}
+                      </span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="最大磁盘挂载点" min-width="150" show-overflow-tooltip>
+                    <template #default="{ row }">{{ formatMetricValue(row.diskMaxMount, row.diskUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="Pod数量/容量" width="130">
+                    <template #default="{ row }">
+                      {{ row.podCount ?? '-' }}/{{ row.podCapacity ?? '-' }}
+                    </template>
+                  </el-table-column>
+                </el-table>
             </div>
           </div>
         </el-tab-pane>
@@ -373,24 +373,6 @@
                 <el-table-column prop="reason" label="原因" min-width="200" />
               </el-table>
             </div>
-            <!-- 检查项 -->
-            <div class="check-items-table">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.workloads.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
           </div>
         </el-tab-pane>
 
@@ -416,21 +398,6 @@
                 </span>
               </div>
             </div>
-            <div class="check-items-table">
-              <el-table :data="inspectionResult.network.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
           </div>
         </el-tab-pane>
 
@@ -455,22 +422,6 @@
                   {{ inspectionResult.storage.pendingPVCs }}
                 </span>
               </div>
-            </div>
-            <div class="check-items-table">
-              <el-table :data="inspectionResult.storage.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
             </div>
           </div>
         </el-tab-pane>
@@ -499,22 +450,6 @@
                 <span class="info-value">{{ inspectionResult.security.clusterAdminBindings }}</span>
               </div>
             </div>
-            <div class="check-items-table">
-              <el-table :data="inspectionResult.security.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
           </div>
         </el-tab-pane>
 
@@ -524,41 +459,25 @@
               <div class="info-item">
                 <span class="info-label">CPU分配率</span>
                 <span class="info-value" :class="getCapacityClass(inspectionResult.capacity.cpuAllocatePercent)">
-                  {{ inspectionResult.capacity.cpuAllocatePercent.toFixed(1) }}%
+                  {{ formatPercent(inspectionResult.capacity.cpuAllocatePercent) }}
                 </span>
               </div>
               <div class="info-item">
                 <span class="info-label">内存分配率</span>
                 <span class="info-value" :class="getCapacityClass(inspectionResult.capacity.memoryAllocatePercent)">
-                  {{ inspectionResult.capacity.memoryAllocatePercent.toFixed(1) }}%
+                  {{ formatPercent(inspectionResult.capacity.memoryAllocatePercent) }}
                 </span>
               </div>
               <div class="info-item">
                 <span class="info-label">Pod密度</span>
                 <span class="info-value" :class="getCapacityClass(inspectionResult.capacity.podDensityPercent)">
-                  {{ inspectionResult.capacity.podDensityPercent.toFixed(1) }}%
+                  {{ formatPercent(inspectionResult.capacity.podDensityPercent) }}
                 </span>
               </div>
               <div class="info-item">
                 <span class="info-label">Pod数量</span>
                 <span class="info-value">{{ inspectionResult.capacity.currentPodCount }}/{{ inspectionResult.capacity.totalPodCapacity }}</span>
               </div>
-            </div>
-            <div class="check-items-table">
-              <el-table :data="inspectionResult.capacity.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
             </div>
           </div>
         </el-tab-pane>
@@ -592,24 +511,6 @@
                 <el-table-column prop="message" label="消息" min-width="300" show-overflow-tooltip />
               </el-table>
             </div>
-            <!-- 检查项 -->
-            <div class="check-items-table">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.events.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">
-                      {{ getStatusText(row.status) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
           </div>
         </el-tab-pane>
 
@@ -632,21 +533,6 @@
                     </span>
                   </template>
                 </el-table-column>
-              </el-table>
-            </div>
-            <div class="check-items-table">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.certs.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
               </el-table>
             </div>
           </div>
@@ -693,21 +579,6 @@
                 <el-table-column prop="ageHours" label="距今(小时)" width="110" />
               </el-table>
             </div>
-            <div class="check-items-table">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.keyNamespaces.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="140" />
-                <el-table-column prop="name" label="检查项" width="220" show-overflow-tooltip />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="180" show-overflow-tooltip />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
-            </div>
           </div>
         </el-tab-pane>
 
@@ -716,14 +587,6 @@
           <div class="tab-content">
             <el-alert type="info" :closable="false" style="margin-bottom: 12px;"
               title="通过 discovery/dynamic API 只读检查；资源明细不逐条评分，仅按各维度聚合检查项计分。Mystra 与 acl 分量已排除。" />
-            <el-table :data="inspectionResult.harmonyCloud.items || []" size="small" border stripe>
-              <el-table-column prop="name" label="聚合检查项" min-width="170" />
-              <el-table-column label="状态" width="90">
-                <template #default="{ row }"><el-tag :type="getStatusTagType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag></template>
-              </el-table-column>
-              <el-table-column prop="value" label="统计" width="150" />
-              <el-table-column prop="detail" label="异常摘要" min-width="300" show-overflow-tooltip />
-            </el-table>
             <el-divider content-position="left">白名单资源明细</el-divider>
             <el-table :data="inspectionResult.harmonyCloud.resources || []" size="small" border stripe max-height="480">
               <el-table-column prop="kind" label="资源类型" width="150" />
@@ -763,60 +626,56 @@
             </el-table-column>
           </el-table>
           <el-empty v-if="!(inspectionResult.middleware.instances || []).length" description="未发现中间件 CR 实例" :image-size="60" />
-          <el-divider content-position="left">检查项明细（CR 状态 + 黄金指标）</el-divider>
-          <el-table :data="inspectionResult.middleware.items || []" size="small" border stripe max-height="420">
-            <el-table-column prop="name" label="检查项" min-width="200" show-overflow-tooltip />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }">
-                <el-tag :type="row.status === 'success' ? 'success' : row.status === 'warning' ? 'warning' : 'danger'" size="small">
-                  {{ row.status === 'success' ? '通过' : row.status === 'warning' ? '警告' : '异常' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="value" label="当前值" width="110" />
-            <el-table-column prop="detail" label="详情" min-width="280" show-overflow-tooltip />
-          </el-table>
         </el-tab-pane>
         <el-tab-pane label="节点OS" name="nodeOS" v-if="inspectionResult.nodeOS">
           <div class="tab-content">
             <el-alert v-if="inspectionResult.nodeOS.note" :title="inspectionResult.nodeOS.note" type="info" :closable="false" style="margin-bottom: 16px;" />
             <div class="check-items-table" v-if="inspectionResult.nodeOS.nodes && inspectionResult.nodeOS.nodes.length">
               <h4 class="table-title">节点指标</h4>
-              <el-table :data="inspectionResult.nodeOS.nodes" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="nodeName" label="节点" min-width="160" />
-                <el-table-column label="磁盘最大使用率" width="140">
-                  <template #default="{ row }">
-                    <span :class="{ 'warning-text': row.diskMaxPercent > 85 }">{{ row.diskMaxPercent.toFixed(1) }}%</span>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="diskMaxMount" label="挂载点" width="120" />
-                <el-table-column prop="load5" label="Load5" width="90" />
-                <el-table-column prop="cpuCores" label="核数" width="80" />
-                <el-table-column label="内存使用率" width="120">
-                  <template #default="{ row }">{{ row.memUsedPercent.toFixed(1) }}%</template>
-                </el-table-column>
-                <el-table-column prop="swapTotalMB" label="Swap(MB)" width="100" />
-                <el-table-column label="时间偏移(s)" width="110">
-                  <template #default="{ row }">
-                    <span :class="{ 'warning-text': Math.abs(row.timeOffsetSec) > 5 }">{{ row.timeOffsetSec.toFixed(2) }}</span>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </div>
-            <div class="check-items-table" v-if="inspectionResult.nodeOS.items && inspectionResult.nodeOS.items.length">
-              <h4 class="table-title">检查项</h4>
-              <el-table :data="inspectionResult.nodeOS.items" style="width: 100%" :header-cell-style="tableHeaderStyle">
-                <el-table-column prop="category" label="类别" width="120" />
-                <el-table-column prop="name" label="检查项" width="200" />
-                <el-table-column label="状态" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="getStatusTagType(row.status)" effect="dark" size="small">{{ getStatusText(row.status) }}</el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="value" label="检查值" width="150" />
-                <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="suggestion" label="建议" min-width="200" show-overflow-tooltip />
-              </el-table>
+                <el-table :data="inspectionResult.nodeOS.nodes" style="width: 100%" :header-cell-style="tableHeaderStyle">
+                  <el-table-column prop="nodeName" label="节点" min-width="160" fixed="left" />
+                  <el-table-column label="CPU总核数" width="110">
+                    <template #default="{ row }">{{ formatMetricValue(row.cpuCores, row.missing ? false : undefined, 0, ' 核') }}</template>
+                  </el-table-column>
+                  <el-table-column label="CPU实际使用" width="130">
+                    <template #default="{ row }">{{ formatMetricValue(row.cpuUsedCores, row.cpuUsedCollected, 2, ' 核') }}</template>
+                  </el-table-column>
+                  <el-table-column label="CPU实际使用率" width="140">
+                    <template #default="{ row }">{{ formatPercent(row.cpuUsagePercent, row.cpuUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="内存总量" width="110">
+                    <template #default="{ row }">{{ formatMetricValue(row.memoryTotal, row.memoryUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="内存实际使用" width="130">
+                    <template #default="{ row }">{{ formatMetricValue(row.memoryUsed, row.memoryUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="内存实际使用率" width="140">
+                    <template #default="{ row }">{{ formatPercent(row.memUsedPercent, row.memoryUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="最大磁盘使用率" width="140">
+                    <template #default="{ row }">
+                      <span :class="{ 'warning-text': isFiniteNumber(row.diskMaxPercent) && row.diskMaxPercent > 85 }">
+                        {{ formatPercent(row.diskMaxPercent, row.diskUsageCollected) }}
+                      </span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="最大磁盘挂载点" min-width="150" show-overflow-tooltip>
+                    <template #default="{ row }">{{ formatMetricValue(row.diskMaxMount, row.diskUsageCollected) }}</template>
+                  </el-table-column>
+                  <el-table-column label="Load5" width="100">
+                    <template #default="{ row }">{{ formatMetricValue(row.load5, row.missing ? false : undefined, 2) }}</template>
+                  </el-table-column>
+                  <el-table-column label="Swap(MB)" width="110">
+                    <template #default="{ row }">{{ formatMetricValue(row.swapTotalMB, row.missing ? false : undefined, 1) }}</template>
+                  </el-table-column>
+                  <el-table-column label="时间偏移(s)" width="110">
+                    <template #default="{ row }">
+                      <span :class="{ 'warning-text': isFiniteNumber(row.timeOffsetSec) && Math.abs(row.timeOffsetSec) > 5 }">
+                        {{ formatMetricValue(row.timeOffsetSec, row.missing ? false : undefined, 2) }}
+                      </span>
+                    </template>
+                  </el-table-column>
+                </el-table>
             </div>
           </div>
         </el-tab-pane>
@@ -824,11 +683,15 @@
 
       <!-- 导出按钮 -->
       <div class="export-actions">
-        <el-button class="black-button" @click="handleExportExcel" :loading="exporting">
+        <el-button class="black-button" :loading="exporting" :disabled="exporting" @click="handleExportSingle('html')">
           <el-icon style="margin-right: 6px;"><Download /></el-icon>
-          导出Excel报告
+          导出 HTML 报告
         </el-button>
-        <el-button @click="handleStartInspection" :disabled="inspecting">
+        <el-button class="black-button" :loading="exporting" :disabled="exporting" @click="handleExportSingle('excel')">
+          <el-icon style="margin-right: 6px;"><Download /></el-icon>
+          导出 Excel 报告
+        </el-button>
+        <el-button @click="handleStartInspection" :disabled="inspecting || exporting">
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           重新巡检
         </el-button>
@@ -836,7 +699,7 @@
     </div>
 
     <!-- 历史记录对话框 -->
-    <el-dialog v-model="historyDialogVisible" title="巡检历史记录" width="900px">
+    <el-dialog v-model="historyDialogVisible" title="巡检历史记录" width="95vw" class="history-dialog">
       <template v-if="historyList.length === 0 && !historyLoading">
         <div class="history-empty">
           <el-icon class="history-empty-icon"><Clock /></el-icon>
@@ -845,19 +708,52 @@
         </div>
       </template>
       <template v-else>
-        <el-table :data="historyList" style="width: 100%" :header-cell-style="tableHeaderStyle" v-loading="historyLoading">
-          <el-table-column prop="clusterName" label="集群" width="150" />
-          <el-table-column label="评分" width="100">
+        <div class="history-toolbar">
+          <span>已选 {{ selectedHistoryIds.length }} 条终态记录，可导出 {{ exportableHistoryIds.length }} 条</span>
+          <div class="history-export-actions">
+            <el-button size="small" :loading="exporting" :disabled="exporting || batchDeleting || exportableHistoryIds.length === 0"
+              @click="handleExportSelectedHistory('html')">导出选中 HTML 总报告</el-button>
+            <el-button size="small" :loading="exporting" :disabled="exporting || batchDeleting || exportableHistoryIds.length === 0"
+              @click="handleExportSelectedHistory('excel')">导出选中 Excel 总报告</el-button>
+            <el-button type="danger" size="small" :loading="batchDeleting"
+              :disabled="batchDeleting || exporting || selectedHistoryIds.length === 0" @click="handleBatchDeleteHistory">
+              批量删除 ({{ selectedHistoryIds.length }})
+            </el-button>
+          </div>
+        </div>
+        <el-table ref="historyTableRef" :data="historyList" row-key="id" max-height="60vh" style="width: 100%"
+          :header-cell-style="tableHeaderStyle" v-loading="historyLoading || batchDeleting" @selection-change="handleHistorySelectionChange">
+          <el-table-column type="selection" width="48" reserve-selection :selectable="isHistoryRowSelectable" />
+          <el-table-column prop="id" label="巡检ID" width="90" fixed="left" />
+          <el-table-column prop="clusterName" label="集群" min-width="150" show-overflow-tooltip />
+          <el-table-column label="来源 / 计划" min-width="150">
+            <template #default="{ row }">
+              <el-tag :type="getInspectionSourceTagType(row.source)" size="small">{{ getInspectionSourceText(row.source) }}</el-tag>
+              <div v-if="row.scheduleName" class="history-schedule-name">{{ row.scheduleName }}</div>
+              <div v-if="row.scheduledFor" class="history-scheduled-for">计划：{{ row.scheduledFor }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="评分" width="90">
             <template #default="{ row }">
               <span :class="getScoreClass(row.score)">{{ row.score }}/100</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="100">
+          <el-table-column label="状态" width="90">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'completed' ? 'success' : row.status === 'running' ? 'warning' : 'danger'" size="small">
-                {{ row.status === 'completed' ? '完成' : row.status === 'running' ? '进行中' : '失败' }}
-              </el-tag>
+              <el-tag :type="getInspectionStatusType(row.status)" size="small">{{ getInspectionStatusText(row.status) }}</el-tag>
             </template>
+          </el-table-column>
+          <el-table-column label="创建时间" width="180" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.createdAt || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="开始时间" width="180" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.startTime || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="结束时间" width="180" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.endTime || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="耗时" width="90">
+            <template #default="{ row }">{{ formatDuration(row.duration) }}</template>
           </el-table-column>
           <el-table-column prop="checkCount" label="检查项" width="80" />
           <el-table-column prop="passCount" label="通过" width="80" />
@@ -868,13 +764,12 @@
               {{ row.checkCount ? Math.round((row.passCount / row.checkCount) * 100) : 100 }}%
             </template>
           </el-table-column>
-          <el-table-column prop="createdAt" label="时间" width="180" />
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="handleViewHistory(row)" :disabled="row.status !== 'completed'">
                 查看
               </el-button>
-              <el-button type="danger" link size="small" @click="handleDeleteHistory(row)">
+              <el-button type="danger" link size="small" @click="handleDeleteHistory(row)" :disabled="batchDeleting">
                 删除
               </el-button>
             </template>
@@ -885,7 +780,7 @@
             v-model:current-page="historyPage"
             v-model:page-size="historyPageSize"
             :total="historyTotal"
-            :page-sizes="[10, 20, 50]"
+            :page-sizes="[10, 20, 50, 100]"
             layout="total, sizes, prev, pager, next"
             @size-change="loadHistory"
             @current-change="loadHistory"
@@ -893,6 +788,13 @@
         </div>
       </template>
     </el-dialog>
+    <InspectionScheduleDialog
+      v-model="scheduleDialogVisible"
+      :clusters="clusterList"
+      :inspection-running="inspecting"
+      @run="handleScheduledInspectionRun"
+    />
+
     <!-- 巡检选项对话框 -->
     <el-dialog v-model="optionsDialogVisible" title="巡检选项" width="520px">
       <div style="margin-bottom: 12px;">
@@ -924,6 +826,12 @@
     <el-dialog v-model="configDialogVisible" title="集群巡检配置" width="640px">
       <el-alert title="集群级配置，仅管理员可修改；保存后对后续巡检生效。" type="info" :closable="false" style="margin-bottom: 16px;" />
       <el-form label-width="180px" v-loading="configLoading">
+        <el-form-item label="配置集群">
+          <el-select v-model="configClusterId" filterable style="width: 100%;"
+            :disabled="configLoading || configSaving || autoBinding" @change="loadConfig">
+            <el-option v-for="cluster in clusterList" :key="cluster.id" :label="cluster.name" :value="cluster.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="关键命名空间">
           <el-select v-model="configForm.keyNamespaces" multiple filterable allow-create default-first-option
             placeholder="输入命名空间后回车，如 monitoring" style="width: 100%;">
@@ -971,7 +879,6 @@ import {
   Platform,
   Refresh,
   Clock,
-  Timer,
   WarnTriangleFilled,
   CircleCheckFilled,
   WarningFilled,
@@ -983,23 +890,38 @@ import {
   Files,
   Lock,
   DataAnalysis,
-  Setting
+  Setting,
+  Calendar
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
+import InspectionCheckTable from './inspection/InspectionCheckTable.vue'
+import InspectionScheduleDialog from './inspection/InspectionScheduleDialog.vue'
+import {
+  collectInspectionItems,
+  collectInspectionSectionStates,
+  createDefaultInspectionOptions,
+  getInspectionSourceTagType,
+  getInspectionSourceText,
+  getStatusTagType,
+  getStatusText
+} from './inspection/inspectionItems'
 import {
   startInspection,
   getBatchInspectionProgress,
   getInspectionResult,
   getInspectionHistory,
   deleteInspection,
+  batchDeleteInspections,
   exportInspection,
+  exportInspectionBatch,
   type InspectionResult,
   type InspectionProgress,
   type BatchInspectionProgress,
   type BatchInspectionProgressItem,
   type InspectionHistoryItem,
   type ClusterInspection,
-  type CheckItem,
+  type InspectionOptions,
+  type InspectionExportFormat,
   getInspectionConfig,
   updateInspectionConfig,
   autoBindMonitorDataSources,
@@ -1018,6 +940,9 @@ const batchProgress = ref<BatchInspectionProgress | null>(null)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 const currentInspection = ref<ClusterInspection | null>(null)
 const inspectionResult = ref<InspectionResult | null>(null)
+const resultInspectionOptions = ref<InspectionOptions>()
+const activeInspectionOptions = ref<InspectionOptions>()
+const scheduleDialogVisible = ref(false)
 const progressInfo = ref<InspectionProgress>({
   inspectionId: 0,
   status: '',
@@ -1031,22 +956,7 @@ const exporting = ref(false)
 
 // 巡检选项
 const optionsDialogVisible = ref(false)
-const inspectionOptions = ref({
-  checkCluster: true,
-  checkNodes: true,
-  checkWorkloads: true,
-  checkNetwork: true,
-  checkStorage: true,
-  checkSecurity: true,
-  checkConfig: true,
-  checkCapacity: true,
-  checkEvents: true,
-  checkCerts: true,
-  checkKeyNamespaces: true,
-  checkMiddleware: true,
-  checkHarmonyCloud: true,
-  checkNodeOS: true
-})
+const inspectionOptions = ref<InspectionOptions>(createDefaultInspectionOptions())
 const setAllOptions = (val: boolean) => {
   Object.keys(inspectionOptions.value).forEach(k => {
     (inspectionOptions.value as any)[k] = val
@@ -1055,11 +965,12 @@ const setAllOptions = (val: boolean) => {
 
 // 集群级巡检配置
 const configDialogVisible = ref(false)
+const configClusterId = ref<number>()
 const configLoading = ref(false)
 const configSaving = ref(false)
 const autoBinding = ref(false)
 const dataSourceList = ref<any[]>([])
-const configForm = ref({
+const createDefaultConfigForm = () => ({
   keyNamespaces: [] as string[],
   certExpiryWarnDays: 90,
   certExpiryErrorDays: 30,
@@ -1069,27 +980,40 @@ const configForm = ref({
   backupMaxAgeHours: 24,
   monitorDatasourceId: null as number | null
 })
+const configForm = ref(createDefaultConfigForm())
 
-const openConfigDialog = async () => {
-  if (!selectedClusterId.value) return
-  configDialogVisible.value = true
+const loadConfig = async () => {
+  const clusterId = configClusterId.value
+  if (!clusterId) return
   configLoading.value = true
   try {
-    const [cfg, dsList]: any[] = await Promise.all([
-      getInspectionConfig(selectedClusterId.value),
-      getMonitorDataSources()
-    ])
+    const cfg: any = await getInspectionConfig(clusterId)
     const data = cfg?.data || cfg
-    if (data?.config) {
-      configForm.value = { ...configForm.value, ...data.config }
+    configForm.value = {
+      ...createDefaultConfigForm(),
+      ...(data?.config || {}),
+      monitorDatasourceId: data?.monitorDatasourceId ?? null
     }
-    configForm.value.monitorDatasourceId = data?.monitorDatasourceId ?? null
-    const list = dsList?.data || dsList
-    dataSourceList.value = Array.isArray(list) ? list : (list?.items || [])
   } catch (error: any) {
     ElMessage.error('加载巡检配置失败: ' + (error.message || '仅管理员可查看'))
   } finally {
     configLoading.value = false
+  }
+}
+
+const openConfigDialog = async () => {
+  if (!selectedClusterId.value) return
+  configClusterId.value = selectedClusterId.value
+  configDialogVisible.value = true
+  try {
+    const [, dsList]: any[] = await Promise.all([
+      loadConfig(),
+      getMonitorDataSources()
+    ])
+    const list = dsList?.data || dsList
+    dataSourceList.value = Array.isArray(list) ? list : (list?.items || [])
+  } catch (error: any) {
+    ElMessage.error('加载巡检配置失败: ' + (error.message || '仅管理员可查看'))
   }
 }
 
@@ -1125,7 +1049,7 @@ const autoBindDatasources = async () => {
       confirmButtonText: '知道了',
       type: (result?.bound || 0) > 0 ? 'success' : 'warning'
     }).catch(() => {})
-    await openConfigDialog()
+    await loadConfig()
   } catch (error: any) {
     ElMessage.error('自动关联失败: ' + (error.message || '仅管理员可执行'))
   } finally {
@@ -1134,11 +1058,12 @@ const autoBindDatasources = async () => {
 }
 
 const saveConfig = async () => {
-  if (!selectedClusterId.value) return
+  const clusterId = configClusterId.value
+  if (!clusterId) return
   configSaving.value = true
   try {
     const { monitorDatasourceId, ...config } = configForm.value
-    await updateInspectionConfig(selectedClusterId.value, { config, monitorDatasourceId })
+    await updateInspectionConfig(clusterId, { config, monitorDatasourceId })
     ElMessage.success('巡检配置已保存')
     configDialogVisible.value = false
   } catch (error: any) {
@@ -1155,6 +1080,10 @@ const historyLoading = ref(false)
 const historyPage = ref(1)
 const historyPageSize = ref(10)
 const historyTotal = ref(0)
+const historyTableRef = ref<any>()
+const selectedHistoryIds = ref<number[]>([])
+const exportableHistoryIds = ref<number[]>([])
+const batchDeleting = ref(false)
 
 // 进度条颜色
 const progressColors = [
@@ -1171,27 +1100,9 @@ const tableHeaderStyle = {
   fontWeight: '600'
 }
 
-// 计算所有检查项
-const allCheckItems = computed(() => {
-  if (!inspectionResult.value) return []
-  const items: CheckItem[] = []
-  items.push(...(inspectionResult.value.clusterInfo?.items || []))
-  items.push(...(inspectionResult.value.nodeHealth?.items || []))
-  items.push(...(inspectionResult.value.components?.items || []))
-  items.push(...(inspectionResult.value.workloads?.items || []))
-  items.push(...(inspectionResult.value.network?.items || []))
-  items.push(...(inspectionResult.value.storage?.items || []))
-  items.push(...(inspectionResult.value.security?.items || []))
-  items.push(...(inspectionResult.value.config?.items || []))
-  items.push(...(inspectionResult.value.capacity?.items || []))
-  items.push(...(inspectionResult.value.events?.items || []))
-  items.push(...(inspectionResult.value.certs?.items || []))
-  items.push(...(inspectionResult.value.keyNamespaces?.items || []))
-  items.push(...(inspectionResult.value.nodeOS?.items || []))
-  items.push(...(inspectionResult.value.middleware?.items || []))
-  items.push(...(inspectionResult.value.harmonyCloud?.items || []))
-  return items
-})
+// 统一检查表及分区空态均由共享纯展示逻辑计算
+const allCheckItems = computed(() => collectInspectionItems(inspectionResult.value, resultInspectionOptions.value))
+const checkSectionStates = computed(() => collectInspectionSectionStates(inspectionResult.value, resultInspectionOptions.value))
 
 // 圆环进度条计算
 const scoreCircle = computed(() => {
@@ -1210,6 +1121,10 @@ const scoreOffset = computed(() => {
 watch(historyDialogVisible, (visible) => {
   if (visible) {
     loadHistory()
+  } else {
+    historyTableRef.value?.clearSelection()
+    selectedHistoryIds.value = []
+    exportableHistoryIds.value = []
   }
 })
 
@@ -1237,24 +1152,25 @@ const getIssueClass = () => {
   return 'success-text'
 }
 
-// 获取状态标签类型
-const getStatusTagType = (status: string) => {
-  switch (status) {
-    case 'success': return 'success'
-    case 'warning': return 'warning'
-    case 'error': return 'danger'
-    default: return 'info'
-  }
+const isFiniteNumber = (value: unknown): value is number => {
+  return typeof value === 'number' && Number.isFinite(value)
 }
 
-// 获取状态文本
-const getStatusText = (status: string) => {
-  switch (status) {
-    case 'success': return '正常'
-    case 'warning': return '警告'
-    case 'error': return '异常'
-    default: return '未知'
+const formatMetricValue = (value: unknown, collected?: boolean, digits = 1, suffix = '') => {
+  if (collected === false) return '未采集'
+  if (value === undefined || value === null || value === '') return '-'
+  if (typeof value === 'number') {
+    return isFiniteNumber(value) ? `${value.toFixed(digits)}${suffix}` : '-'
   }
+  return `${value}${suffix}`
+}
+
+const formatPercent = (value: unknown, collected?: boolean) => {
+  return formatMetricValue(value, collected, 1, '%')
+}
+
+const formatDuration = (duration?: number | null) => {
+  return isFiniteNumber(duration) ? `${duration}秒` : '-'
 }
 
 const getInspectionStatusType = (status: string) => {
@@ -1286,10 +1202,11 @@ const getCapacityClass = (percent: number) => {
 // 加载集群列表
 const loadClusters = async () => {
   try {
-    const data = await getClusterList()
-    clusterList.value = data || []
-    if (clusterList.value.length > 0 && selectedClusterIds.value.length === 0) {
-      selectedClusterIds.value = [clusterList.value[0].id]
+    const data = await getClusterList() as unknown as Cluster[]
+    clusterList.value = Array.isArray(data) ? data : []
+    const firstCluster = clusterList.value[0]
+    if (firstCluster && selectedClusterIds.value.length === 0) {
+      selectedClusterIds.value = [firstCluster.id]
     }
   } catch (error: any) {
     ElMessage.error('获取集群列表失败: ' + (error.message || '未知错误'))
@@ -1319,6 +1236,7 @@ const handleStartInspection = () => {
 // 确认选项后执行巡检
 const confirmStartInspection = async () => {
   optionsDialogVisible.value = false
+  activeInspectionOptions.value = { ...inspectionOptions.value }
   inspecting.value = true
   inspectionResult.value = null
   progressInfo.value = {
@@ -1338,12 +1256,43 @@ const confirmStartInspection = async () => {
       clusterIds: [...selectedClusterIds.value],
       options: { ...inspectionOptions.value }
     })
-    currentInspectionIds.value = data.inspectionIds || [data.inspectionId]
+    const inspectionIds = data.inspectionIds?.length
+      ? data.inspectionIds
+      : data.inspectionId ? [data.inspectionId] : []
+    if (inspectionIds.length === 0) throw new Error('后端未返回巡检ID')
+    currentInspectionIds.value = inspectionIds
     pollProgress()
   } catch (error: any) {
     inspecting.value = false
     ElMessage.error('启动巡检失败: ' + (error.message || '未知错误'))
   }
+}
+
+const handleScheduledInspectionRun = (payload: {
+  inspectionIds: number[]
+  options: InspectionOptions
+  scheduleName: string
+}) => {
+  if (inspecting.value || payload.inspectionIds.length === 0) return
+  if (pollTimer) clearTimeout(pollTimer)
+  activeInspectionOptions.value = { ...payload.options }
+  resultInspectionOptions.value = { ...payload.options }
+  currentInspection.value = null
+  inspectionResult.value = null
+  currentInspectionId.value = undefined
+  currentInspectionIds.value = [...payload.inspectionIds]
+  batchProgress.value = null
+  activeTab.value = 'overview'
+  inspecting.value = true
+  progressInfo.value = {
+    inspectionId: 0,
+    status: 'running',
+    progress: 0,
+    currentStep: `计划“${payload.scheduleName}”立即执行，正在获取进度...`,
+    completedClusters: 0,
+    totalClusters: payload.inspectionIds.length
+  }
+  pollProgress()
 }
 
 // 使用单个定时器轮询整批进度
@@ -1355,7 +1304,7 @@ const pollProgress = async () => {
     batchProgress.value = data
     const active = data.pending + data.running
     progressInfo.value = {
-      inspectionId: currentInspectionIds.value[0],
+      inspectionId: currentInspectionIds.value[0] || 0,
       status: active > 0 ? 'running' : 'completed',
       progress: data.progress,
       currentStep: active > 0 ? `等待 ${data.pending}，执行中 ${data.running}` : `完成 ${data.completed}，失败 ${data.failed}`,
@@ -1372,7 +1321,7 @@ const pollProgress = async () => {
     const firstCompleted = data.items.find(item => item.status === 'completed')
     if (firstCompleted) {
       currentInspectionId.value = firstCompleted.inspectionId
-      await loadInspectionResult()
+      await loadInspectionResult(activeInspectionOptions.value)
     }
     if (data.failed > 0) {
       ElMessage.warning(`批量巡检结束：${data.completed} 个成功，${data.failed} 个失败`)
@@ -1386,45 +1335,157 @@ const pollProgress = async () => {
 
 const viewBatchReport = async (item: BatchInspectionProgressItem) => {
   currentInspectionId.value = item.inspectionId
-  await loadInspectionResult()
+  await loadInspectionResult(activeInspectionOptions.value)
 }
 
 // 加载巡检结果
-const loadInspectionResult = async () => {
+const loadInspectionResult = async (options?: InspectionOptions) => {
   if (!currentInspectionId.value) return
 
   try {
     const data = await getInspectionResult(currentInspectionId.value)
     currentInspection.value = data.inspection
+    resultInspectionOptions.value = data.result.options || options
     inspectionResult.value = data.result
   } catch (error: any) {
     ElMessage.error('获取巡检结果失败: ' + (error.message || '未知错误'))
   }
 }
 
-// 导出Excel
-const handleExportExcel = async () => {
-  if (!currentInspectionId.value) return
+const getExportHeader = (headers: any, name: string) => {
+  if (!headers) return ''
+  const value = typeof headers.get === 'function'
+    ? headers.get(name)
+    : headers[name] || headers[name.toLowerCase()]
+  return typeof value === 'string' ? value : ''
+}
 
+const getBackendErrorMessage = (data: any) => {
+  const message = data?.message || data?.msg || data?.error || data?.detail
+  return typeof message === 'string' && message.trim() ? message : ''
+}
+
+const parseJsonBlobMessage = async (blob: Blob) => {
+  const fallback = '后端返回了 JSON 错误，未生成报告'
+  try {
+    const data = JSON.parse(await blob.text())
+    return getBackendErrorMessage(data) || fallback
+  } catch {
+    return fallback
+  }
+}
+
+const isJsonContent = (contentType: string) => contentType.toLowerCase().includes('json')
+
+const getContentDispositionFilename = (disposition: string) => {
+  if (!disposition) return ''
+  const encodedMatch = disposition.match(/filename\*\s*=\s*([^;]+)/i)
+  if (encodedMatch) {
+    let value = (encodedMatch[1] || '').trim().replace(/^["']|["']$/g, '').replace(/^UTF-8''/i, '')
+    try {
+      value = decodeURIComponent(value)
+    } catch {
+      // 保留未解码的安全文件名，后续仍会清理路径和扩展名。
+    }
+    return value
+  }
+  const normalMatch = disposition.match(/filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;]+)/i)
+  return (normalMatch?.[1] || normalMatch?.[2] || '').trim().replace(/^["']|["']$/g, '')
+}
+
+const downloadInspectionReport = async (response: any, format: InspectionExportFormat, fallbackBase: string) => {
+  const blob = response?.data instanceof Blob ? response.data : response instanceof Blob ? response : null
+  if (!blob) throw new Error('导出响应不是有效文件')
+
+  const headers = response?.headers
+  const contentType = getExportHeader(headers, 'content-type') || blob.type || ''
+  if (isJsonContent(contentType)) {
+    throw new Error(await parseJsonBlobMessage(blob))
+  }
+
+  const disposition = getExportHeader(headers, 'content-disposition')
+  const extension = format === 'excel' ? 'xlsx' : 'html'
+  const rawFilename = getContentDispositionFilename(disposition) || `${fallbackBase}.${extension}`
+  const basename = rawFilename.split(/[\\/]/).pop() || `${fallbackBase}.${extension}`
+  const safeFilename = basename.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim()
+  const filenameBase = safeFilename.replace(/\.[^.]+$/, '') || fallbackBase
+  const filename = `${filenameBase}.${extension}`
+
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+const getExportErrorMessage = async (error: any) => {
+  const response = error?.response
+  const responseData = response?.data
+  const blob = responseData instanceof Blob
+    ? responseData
+    : responseData?.data instanceof Blob ? responseData.data : null
+  if (blob) {
+    const contentType = getExportHeader(response?.headers, 'content-type')
+      || getExportHeader(responseData?.headers, 'content-type')
+      || blob.type
+      || ''
+    if (isJsonContent(contentType)) return parseJsonBlobMessage(blob)
+  }
+  return getBackendErrorMessage(responseData)
+    || getBackendErrorMessage(responseData?.data)
+    || error?.message
+    || '未知错误'
+}
+
+const runInspectionExport = async (
+  loader: () => Promise<any>,
+  format: InspectionExportFormat,
+  fallbackBase: string
+) => {
+  if (exporting.value) return
   exporting.value = true
   try {
-    const res = await exportInspection(currentInspectionId.value, 'excel')
-    // 创建下载链接
-    const blob = new Blob([res as any], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `cluster-inspection-${currentInspection.value?.clusterName || 'report'}-${new Date().toISOString().slice(0, 10)}.xlsx`
-    link.click()
-    window.URL.revokeObjectURL(url)
+    const response = await loader()
+    await downloadInspectionReport(response, format, fallbackBase)
     ElMessage.success('导出成功')
   } catch (error: any) {
-    ElMessage.error('导出失败: ' + (error.message || '未知错误'))
+    ElMessage.error('导出失败: ' + await getExportErrorMessage(error))
   } finally {
     exporting.value = false
   }
+}
+
+const handleExportSingle = (format: InspectionExportFormat) => {
+  const inspectionId = currentInspectionId.value
+  if (!inspectionId) return
+  const clusterName = currentInspection.value?.clusterName || 'report'
+  const fallbackBase = `cluster-inspection-${clusterName}-${inspectionId}-${new Date().toISOString().slice(0, 10)}`
+  return runInspectionExport(() => exportInspection(inspectionId, format), format, fallbackBase)
+}
+
+const handleExportCurrentBatch = (format: InspectionExportFormat) => {
+  const inspectionIds = [...currentInspectionIds.value]
+  if (!inspectionIds.length || inspecting.value) return
+  const fallbackBase = `cluster-inspection-batch-${inspectionIds.length}-${new Date().toISOString().slice(0, 10)}`
+  return runInspectionExport(() => exportInspectionBatch(inspectionIds, format), format, fallbackBase)
+}
+
+const handleExportSelectedHistory = (format: InspectionExportFormat) => {
+  const inspectionIds = [...exportableHistoryIds.value]
+  if (!inspectionIds.length) return
+  const fallbackBase = `cluster-inspection-selected-${inspectionIds.length}-${new Date().toISOString().slice(0, 10)}`
+  return runInspectionExport(() => exportInspectionBatch(inspectionIds, format), format, fallbackBase)
+}
+
+const isHistoryRowSelectable = (row: InspectionHistoryItem) => row.status === 'completed' || row.status === 'failed'
+
+const handleHistorySelectionChange = (rows: InspectionHistoryItem[]) => {
+  selectedHistoryIds.value = rows.filter(row => row.status === 'completed' || row.status === 'failed').map(row => row.id)
+  exportableHistoryIds.value = rows.filter(row => row.status === 'completed').map(row => row.id)
 }
 
 // 加载历史记录
@@ -1452,6 +1513,46 @@ const handleViewHistory = async (item: InspectionHistoryItem) => {
   historyDialogVisible.value = false
 }
 
+const handleBatchDeleteHistory = async () => {
+  const inspectionIds = [...selectedHistoryIds.value]
+  if (!inspectionIds.length || batchDeleting.value) return
+  try {
+    await ElMessageBox.confirm(
+      `确定要永久删除选中的 ${inspectionIds.length} 条巡检记录吗？删除后不可恢复。`,
+      '批量删除巡检记录',
+      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+
+  batchDeleting.value = true
+  try {
+    const result = await batchDeleteInspections(inspectionIds)
+    const deleted = Number(result?.deleted || 0)
+    const skipped = Number(result?.skipped || 0)
+    historyTotal.value = Math.max(0, historyTotal.value - deleted)
+    const maxPage = Math.max(1, Math.ceil(historyTotal.value / historyPageSize.value))
+    if (historyPage.value > maxPage) historyPage.value = maxPage
+
+    historyTableRef.value?.clearSelection()
+    selectedHistoryIds.value = []
+    exportableHistoryIds.value = []
+    if (deleted === 0) {
+      ElMessage.warning(`未删除记录，${skipped} 条不可删除或已不存在`)
+    } else if (skipped > 0) {
+      ElMessage.warning(`已删除 ${deleted} 条，跳过 ${skipped} 条不可删除或已不存在的记录`)
+    } else {
+      ElMessage.success(`已删除 ${deleted} 条巡检记录`)
+    }
+    await loadHistory()
+  } catch (error: any) {
+    ElMessage.error('批量删除失败: ' + (error.message || '未知错误'))
+  } finally {
+    batchDeleting.value = false
+  }
+}
+
 // 删除历史记录
 const handleDeleteHistory = async (item: InspectionHistoryItem) => {
   try {
@@ -1459,8 +1560,11 @@ const handleDeleteHistory = async (item: InspectionHistoryItem) => {
       type: 'warning'
     })
     await deleteInspection(item.id)
+    historyTableRef.value?.toggleRowSelection(item, false)
+    selectedHistoryIds.value = selectedHistoryIds.value.filter(id => id !== item.id)
+    exportableHistoryIds.value = exportableHistoryIds.value.filter(id => id !== item.id)
     ElMessage.success('删除成功')
-    loadHistory()
+    await loadHistory()
   } catch (error: any) {
     if (error !== 'cancel') {
       ElMessage.error('删除失败: ' + (error.message || '未知错误'))
@@ -1534,6 +1638,8 @@ onUnmounted(() => {
   display: flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .cluster-select {
@@ -1712,7 +1818,7 @@ onUnmounted(() => {
 /* 统计卡片 */
 .stats-grid {
   display: grid;
-  grid-template-columns: 140px repeat(4, 1fr);
+  grid-template-columns: minmax(280px, 1.35fr) repeat(4, 1fr);
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -1739,10 +1845,51 @@ onUnmounted(() => {
   background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
 }
 
+.score-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #c0c4cc;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.score-formula code {
+  color: #d4af37;
+  overflow-wrap: anywhere;
+}
+
+.inspection-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #606266;
+  background: #f5f7fa;
+  font-size: 13px;
+}
+
+.origin-scheduled-time,
+.history-scheduled-for {
+  color: #909399;
+  font-size: 12px;
+}
+
+.history-schedule-name {
+  margin-top: 5px;
+  color: #606266;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .score-circle {
   position: relative;
   width: 100px;
   height: 100px;
+  flex-shrink: 0;
 }
 
 .score-circle svg {
@@ -1995,6 +2142,59 @@ onUnmounted(() => {
   margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid #ebeef5;
+}
+
+.batch-export-actions {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.history-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  color: #606266;
+}
+
+.history-export-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.target-list {
+  max-width: 100%;
+  line-height: 20px;
+}
+
+.target-line,
+.target-total {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-total {
+  color: #909399;
+  font-size: 12px;
+}
+
+:global(.history-dialog) {
+  max-width: 1600px;
+}
+
+:global(.inspection-target-tooltip) {
+  max-width: min(720px, 80vw);
+}
+
+:global(.inspection-target-tooltip .target-tooltip-content) {
+  max-height: 50vh;
+  overflow: auto;
+  line-height: 22px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 分页 */

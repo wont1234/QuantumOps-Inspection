@@ -29,12 +29,16 @@ import (
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/server"
+	"github.com/ydcloud-dy/opshub/plugins/kubernetes/service"
 )
 
 // Plugin Kubernetes 插件实现
 type Plugin struct {
-	db   *gorm.DB
-	name string
+	db                *gorm.DB
+	name              string
+	clusterService    *service.ClusterService
+	inspectionService *service.InspectionService
+	scheduler         *service.InspectionScheduler
 }
 
 // New 创建插件实例
@@ -75,7 +79,6 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 		&model.K8sUserRoleBinding{},
 		&model.UserKubeConfig{},
 		&model.TerminalSession{},
-		&model.ClusterInspection{},
 	}
 
 	for _, m := range migrationModels {
@@ -85,19 +88,34 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 			}
 		}
 	}
-
+	// 巡检表每次启动都增量迁移，确保旧库补列和索引。
+	if err := db.AutoMigrate(&model.ClusterInspectionSchedule{}, &model.ClusterInspection{}); err != nil {
+		return err
+	}
+	if p.inspectionService == nil {
+		p.clusterService = service.NewClusterService(db)
+		p.inspectionService = service.NewInspectionService(db, p.clusterService)
+		p.scheduler = service.NewInspectionScheduler(db, p.inspectionService)
+	}
+	p.scheduler.Start()
 	return nil
 }
 
 // Disable 禁用插件
 func (p *Plugin) Disable(db *gorm.DB) error {
-	// 清理插件资源（如果需要）
+	if p.scheduler != nil {
+		p.scheduler.Stop()
+	}
 	return nil
 }
 
 // RegisterRoutes 注册路由
 func (p *Plugin) RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
-	server.RegisterRoutes(router, db)
+	if p.inspectionService == nil {
+		server.RegisterRoutes(router, db)
+		return
+	}
+	server.RegisterRoutesWithServices(router, db, p.clusterService, p.inspectionService, p.scheduler)
 }
 
 // GetMenus 获取菜单配置

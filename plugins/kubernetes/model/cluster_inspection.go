@@ -26,7 +26,7 @@ import (
 // ClusterInspection 集群巡检记录表
 type ClusterInspection struct {
 	ID           uint64     `gorm:"primaryKey" json:"id"`
-	ClusterID    uint64     `gorm:"not null;index;comment:集群ID" json:"clusterId"`
+	ClusterID    uint64     `gorm:"not null;index;uniqueIndex:idx_inspection_schedule_batch,priority:3;comment:集群ID" json:"clusterId"`
 	ClusterName  string     `gorm:"type:varchar(100);comment:集群名称" json:"clusterName"`
 	Status       string     `gorm:"type:varchar(20);comment:巡检状态(pending/running/completed/failed)" json:"status"`
 	Score        int        `gorm:"type:int;comment:健康评分(0-100)" json:"score"`
@@ -37,7 +37,11 @@ type ClusterInspection struct {
 	Duration     int        `gorm:"type:int;comment:巡检耗时(秒)" json:"duration"`
 	ReportData   string     `gorm:"type:longtext;comment:巡检报告JSON数据" json:"reportData"`
 	UserID       uint64     `gorm:"index;comment:巡检发起人ID" json:"userId"`
-	StartTime    time.Time  `gorm:"comment:开始时间" json:"startTime"`
+	Source       string     `gorm:"type:varchar(30);not null;default:manual;index;comment:来源" json:"source"`
+	ScheduleID   *uint64    `gorm:"uniqueIndex:idx_inspection_schedule_batch,priority:1;comment:定时计划ID" json:"scheduleId,omitempty"`
+	ScheduleName string     `gorm:"-" json:"scheduleName,omitempty"`
+	ScheduledFor *time.Time `gorm:"type:datetime;uniqueIndex:idx_inspection_schedule_batch,priority:2;comment:计划周期" json:"scheduledFor,omitempty"`
+	StartTime    *time.Time `gorm:"comment:开始时间" json:"startTime"`
 	EndTime      *time.Time `gorm:"comment:结束时间" json:"endTime"`
 	CreatedAt    time.Time  `gorm:"type:datetime" json:"createdAt"`
 	UpdatedAt    time.Time  `gorm:"type:datetime" json:"updatedAt"`
@@ -54,6 +58,12 @@ const (
 	InspectionStatusRunning   = "running"
 	InspectionStatusCompleted = "completed"
 	InspectionStatusFailed    = "failed"
+)
+
+const (
+	InspectionSourceManual         = "manual"
+	InspectionSourceScheduleAuto   = "schedule_auto"
+	InspectionSourceScheduleManual = "schedule_manual"
 )
 
 // CheckStatus 检查项状态

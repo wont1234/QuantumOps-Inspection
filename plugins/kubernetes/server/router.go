@@ -26,16 +26,23 @@ import (
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/service"
 )
 
-// RegisterRoutes 注册路由
+// RegisterRoutes 保留独立注册入口；插件启用时改用共享服务实例。
 func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
-	clusterHandler := NewClusterHandler(db)
 	clusterService := service.NewClusterService(db)
+	inspectionService := service.NewInspectionService(db, clusterService)
+	scheduler := service.NewInspectionScheduler(db, inspectionService)
+	RegisterRoutesWithServices(router, db, clusterService, inspectionService, scheduler)
+}
+
+func RegisterRoutesWithServices(router *gin.RouterGroup, db *gorm.DB, clusterService *service.ClusterService, inspectionService *service.InspectionService, scheduler *service.InspectionScheduler) {
+	clusterHandler := NewClusterHandler(db)
 	resourceHandler := NewResourceHandler(clusterService, db)
 	roleHandler := NewRoleHandler(db)
 	roleBindingHandler := NewRoleBindingHandler(db)
 	arthasHandler := NewArthasHandler(clusterService, db)
-	inspectionHandler := NewInspectionHandler(clusterService, db)
+	inspectionHandler := NewInspectionHandler(clusterService, db, inspectionService)
 	inspectionConfigHandler := NewInspectionConfigHandler(db, clusterService)
+	inspectionScheduleHandler := NewInspectionScheduleHandler(scheduler)
 
 	clusters := router.Group("/kubernetes")
 	{
@@ -322,13 +329,21 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		inspection := clusters.Group("/inspection")
 		{
 			inspection.POST("/auto-bind-datasources", inspectionConfigHandler.AutoBindDatasources)
+			inspection.GET("/schedules", inspectionScheduleHandler.List)
+			inspection.POST("/schedules", inspectionScheduleHandler.Create)
+			inspection.PUT("/schedules/:scheduleId", inspectionScheduleHandler.Update)
+			inspection.DELETE("/schedules/:scheduleId", inspectionScheduleHandler.Delete)
+			inspection.POST("/schedules/:scheduleId/toggle", inspectionScheduleHandler.Toggle)
+			inspection.POST("/schedules/:scheduleId/run", inspectionScheduleHandler.Run)
 			inspection.POST("/start", inspectionHandler.StartInspection)
 			inspection.GET("/progress/:inspectionId", inspectionHandler.GetInspectionProgress)
 			inspection.POST("/progress/batch", inspectionHandler.GetBatchInspectionProgress)
 			inspection.GET("/result/:inspectionId", inspectionHandler.GetInspectionResult)
 			inspection.GET("/history", inspectionHandler.GetInspectionHistory)
+			inspection.POST("/batch-delete", inspectionHandler.BatchDeleteInspections)
 			inspection.DELETE("/:inspectionId", inspectionHandler.DeleteInspection)
 			inspection.GET("/export/:inspectionId", inspectionHandler.ExportInspection)
+			inspection.POST("/export/batch", inspectionHandler.ExportInspectionBatch)
 		}
 
 	}

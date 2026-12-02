@@ -1,90 +1,43 @@
 <template>
   <div class="relative min-h-screen w-full flex flex-col lg:flex-row bg-slate-50 text-slate-900 overflow-hidden">
     <!-- Left Showcase Panel (Light Architectural SaaS Canvas + 3D Particle Space) -->
-    <section class="relative hidden lg:flex lg:w-[54%] flex-col justify-between p-10 xl:p-14 border-r border-slate-200/90 overflow-hidden">
-      <K8sSpatialCanvas mode="login" :particle-count="1200" />
+    <section class="relative hidden lg:flex lg:w-[54%] flex-col p-10 xl:p-14 border-r border-slate-200/90 overflow-hidden">
+      <K8sSpatialCanvas mode="login" :particle-count="700" />
+      <div
+        class="absolute inset-0 z-[1] pointer-events-none"
+        style="background: linear-gradient(90deg, rgba(248,250,252,.94) 0%, rgba(248,250,252,.72) 42%, rgba(248,250,252,0) 72%)"
+      />
 
       <!-- Top Brand Header -->
-      <div class="relative z-10 flex items-center justify-between gap-4">
+      <div class="relative z-10 flex items-center">
         <BrandLogo size="lg" show-subtitle />
-        <UiBadge variant="primary" dot pulse>Enterprise Cloud Ops</UiBadge>
       </div>
 
-      <!-- Center Hero & Feature Cards -->
-      <div class="relative z-10 max-w-xl my-auto py-8">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-xs text-xs font-medium text-slate-600 mb-5">
-          <ShieldCheck class="w-3.5 h-3.5 text-blue-600" />
-          <span>统一可观测 · 多集群编排 · 零信任堡垒审计</span>
-        </div>
-
+      <!-- Center Hero & Compact Chips (positioned slightly upward, leaving bottom-right open for 3D geometry) -->
+      <div class="relative z-10 max-w-xl my-auto pb-[12vh]">
         <h1 class="text-[34px] xl:text-[38px] font-bold tracking-tight text-slate-900 leading-[1.2] m-0">
-          面向现代运维团队的
-          <span class="text-blue-600">云原生基础设施</span>
-          控制台
+          <span class="block whitespace-nowrap">面向现代运维团队的</span>
+          <span class="block whitespace-nowrap"><span class="text-blue-600">云原生基础设施</span>控制台</span>
         </h1>
 
-        <p class="mt-4 text-[15px] text-slate-600 leading-relaxed mb-8">
-          将主机资产、Kubernetes 多集群巡检、实时指标告警与日志检索收敛到同一套轻量直观的工作台，让每一次排障都清晰可控。
+        <p class="mt-4 text-[15px] text-slate-600 leading-relaxed mb-6 max-w-md">
+          主机、Kubernetes、告警与日志，收敛到同一个工作台。
         </p>
 
-        <div class="grid gap-3.5">
-          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div class="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-              <Server class="w-4.5 h-4.5" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-semibold text-slate-900">主机资产与 Web 终端审计</span>
-                <span class="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
-                  SSH / Asciinema
-                </span>
-              </div>
-              <p class="text-xs text-slate-500 mt-1 mb-0">
-                集中纳管多云主机与凭据权限，完整录屏与操作留痕保障生产合规。
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-              <Boxes class="w-4.5 h-4.5" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-semibold text-slate-900">Kubernetes 多集群深度巡检</span>
-                <span class="text-[11px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-full">
-                  K8s Inspection
-                </span>
-              </div>
-              <p class="text-xs text-slate-500 mt-1 mb-0">
-                一站式洞察节点负载、工作负载诊断与配置合规状态，一键生成巡检报告。
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div class="w-9 h-9 rounded-lg bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-              <Activity class="w-4.5 h-4.5" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-semibold text-slate-900">可观测告警与日志中心</span>
-                <span class="text-[11px] font-mono text-sky-700 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-full">
-                  Alert & Logs
-                </span>
-              </div>
-              <p class="text-xs text-slate-500 mt-1 mb-0">
-                联动故障中心、拨测巡检与高吞吐日志检索，缩短故障定位时间。
-              </p>
-            </div>
-          </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
+            <Server class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <span>主机与终端审计</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
+            <Boxes class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>K8s 多集群巡检</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
+            <Activity class="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span>告警与日志</span>
+          </span>
         </div>
-      </div>
-
-      <!-- Bottom Security Footer -->
-      <div class="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-4 border-t border-slate-200/70">
-        <span>支持 LDAP 域认证 · OAuth2 SSO · MFA 两步验证</span>
-        <span class="font-mono text-slate-400">ARM64 / x86_64 Ready</span>
       </div>
     </section>
 
@@ -101,7 +54,7 @@
             欢迎回来
           </h2>
           <p class="text-sm text-slate-500 mt-1.5 mb-0">
-            登录您的 {{ systemStore.displayName }} 工作台账号以继续
+            使用工作台账号登录
           </p>
         </div>
 
@@ -110,6 +63,7 @@
           :model="loginForm"
           :rules="rules"
           label-position="top"
+          hide-required-asterisk
           class="stratos-login-form"
           size="large"
           @submit.prevent="handleLogin"
@@ -151,6 +105,7 @@
                 @click="refreshCaptcha"
               >
                 <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="w-full h-full object-cover" />
+                <span v-else-if="captchaError" class="text-xs text-rose-500">点击重试</span>
                 <span v-else class="text-xs text-slate-400">加载中...</span>
               </button>
             </div>
@@ -165,9 +120,8 @@
             <span>已启用 LDAP 认证，支持使用企业域账号直接登录</span>
           </div>
 
-          <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center mb-5">
             <el-checkbox v-model="loginForm.remember">记住登录名</el-checkbox>
-            <span class="text-xs text-slate-400">安全加密会话</span>
           </div>
 
           <el-form-item class="mb-0">
@@ -182,7 +136,7 @@
           </el-form-item>
         </el-form>
 
-        <p class="mt-8 text-center text-xs text-slate-400">
+        <p class="lg:hidden mt-8 text-center text-xs text-slate-400">
           {{ systemStore.displayName }} · {{ systemStore.displayDescription }}
         </p>
       </div>
@@ -195,10 +149,9 @@ import { reactive, ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, type FormInstance } from 'element-plus'
 import { User, Lock, Key, Connection } from '@element-plus/icons-vue'
-import { Activity, Boxes, Server, ShieldCheck } from 'lucide-vue-next'
+import { Activity, Boxes, Server } from 'lucide-vue-next'
 import BrandLogo from '@/components/brand/BrandLogo.vue'
 import K8sSpatialCanvas from '@/components/three/K8sSpatialCanvas.vue'
-import UiBadge from '@/components/ui/UiBadge.vue'
 import { useUserStore } from '@/stores/user'
 import { useSystemStore } from '@/stores/system'
 import request from '@/utils/request'
@@ -215,6 +168,7 @@ const loading = ref(false)
 const captchaImage = ref('')
 const captchaId = ref('')
 const captchaEnabled = ref(true)
+const captchaError = ref(false)
 const ldapEnabled = ref(false)
 
 const loginForm = reactive({
@@ -254,14 +208,15 @@ const loadPublicConfig = async () => {
 const refreshCaptcha = async () => {
   if (!captchaEnabled.value) return
 
+  captchaError.value = false
   try {
     captchaImage.value = ''
     const res: any = await request.get('/api/v1/captcha')
     captchaImage.value = res.image
     captchaId.value = res.captchaId
     loginForm.captchaId = res.captchaId
-  } catch (error) {
-    ElMessage.error('获取验证码失败')
+  } catch {
+    captchaError.value = true
   }
 }
 

@@ -24,7 +24,7 @@
             {{ selectedCluster ? (selectedCluster.alias || selectedCluster.name) : 'Kubernetes 集群控制台' }}
           </h1>
           <p class="mt-1.5 mb-0 text-[13px] text-slate-600 leading-relaxed">
-            实时聚合节点算力水位、工作负载状态、Pod 实例运行态势与核心事件，点击任意 Pod 可直达 7-Tab 诊断工作台。
+            节点、工作负载、Pod 与事件的实时态势
           </p>
         </div>
 
@@ -79,7 +79,6 @@
               label="集群 CPU 使用率"
               unit="%"
               :usage="clusterStats?.cpuUsage ?? avgNodeCpuPercent"
-              :request="55"
               :limit="100"
             />
           </div>
@@ -105,7 +104,6 @@
               label="集群内存使用率"
               unit="%"
               :usage="clusterStats?.memoryUsage ?? avgNodeMemoryPercent"
-              :request="60"
               :limit="100"
             />
           </div>
@@ -169,7 +167,6 @@
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 class="text-[15px] font-semibold text-slate-900 m-0">节点 CPU / 内存负载排行</h2>
-            <p class="text-xs text-slate-500 mt-0.5 mb-0">按当前节点实时资源使用率聚合对比</p>
           </div>
           <UiButton variant="ghost" size="sm" @click="router.push('/kubernetes/nodes')">
             <span>节点管理</span>
@@ -185,7 +182,6 @@
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 class="text-[15px] font-semibold text-slate-900 m-0">Pod 运行相位分布</h2>
-            <p class="text-xs text-slate-500 mt-0.5 mb-0">Running / Pending / Failed / Succeeded 实时占比</p>
           </div>
           <UiButton variant="ghost" size="sm" @click="router.push('/kubernetes/workloads')">
             <span>工作负载</span>

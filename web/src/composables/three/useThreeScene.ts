@@ -282,7 +282,7 @@ export function useThreeScene(
       map: spriteTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.6,
       depthWrite: false
     })
 
@@ -303,7 +303,7 @@ export function useThreeScene(
     linesMat = new THREE.LineBasicMaterial({
       color: 0x2563eb,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.1,
       depthWrite: false
     })
     const lineSegments = new THREE.LineSegments(linesGeo, linesMat)
@@ -332,14 +332,19 @@ export function useThreeScene(
       }
     `
 
+    const baseGroupX = options.mode === 'hero' ? 11 : options.mode === 'login' ? 10 : 0
+    const baseGroupY = options.mode === 'login' ? -8 : 0.5
     const controlGroup = new THREE.Group()
-    controlGroup.position.set(options.mode === 'hero' ? 11 : 0, 0.5, -2)
+    controlGroup.position.set(baseGroupX, baseGroupY, -2)
+    if (options.mode === 'login') {
+      controlGroup.scale.setScalar(1.25)
+    }
 
     coreGeo = new THREE.IcosahedronGeometry(options.mode === 'hero' ? 5.8 : 6.4, 1)
     coreMat = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color('#2563EB') },
-        uOpacity: { value: 0.42 }
+        uOpacity: { value: 0.26 }
       },
       vertexShader: fresnelVertexShader,
       fragmentShader: fresnelFragmentShader,
@@ -350,11 +355,11 @@ export function useThreeScene(
     const coreMesh = new THREE.Mesh(coreGeo, coreMat)
     controlGroup.add(coreMesh)
 
-    knotGeo = new THREE.TorusKnotGeometry(options.mode === 'hero' ? 3.1 : 3.4, 0.75, 72, 12)
+    knotGeo = new THREE.TorusKnotGeometry(options.mode === 'hero' ? 3.1 : 3.4, 0.75, 48, 8)
     knotMat = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color('#0EA5E9') },
-        uOpacity: { value: 0.34 }
+        uOpacity: { value: 0.2 }
       },
       vertexShader: fresnelVertexShader,
       fragmentShader: fresnelFragmentShader,
@@ -444,7 +449,7 @@ export function useThreeScene(
       // Control Plane float & rotation
       controlGroup.rotation.y += dt * 0.14
       controlGroup.rotation.x = Math.sin(elapsedTotal * 0.45) * 0.14
-      controlGroup.position.y = 0.5 + Math.sin(elapsedTotal * 0.9) * 0.55
+      controlGroup.position.y = baseGroupY + Math.sin(elapsedTotal * 0.9) * 0.55
       knotMesh.rotation.z -= dt * 0.22
 
       // Particle drift & error pulse

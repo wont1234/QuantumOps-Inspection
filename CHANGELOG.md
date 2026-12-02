@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v2.1.1] - 2026-12-02
+
+### 登录页 3D 构图避让、文案精简与集群总览细节修复
+- **Three.js 3D 空间构图与透明度优化（`useThreeScene.ts`）**：将 `login` 模式下的 Control Plane 线框几何体移至左栏右下角并适度放大出血（`position(10, -8, -2)`、`scale 1.25`），使用 `baseGroupY` 保留模式基准高度避免每帧动画覆盖；降低线框、粒子与邻近连线的不透明度并精简 TorusKnot 分段数，彻底消除几何体对主标题与副标题的视觉遮挡。
+- **登录页可读性与减字重构（`Login.vue`）**：新增左侧渐隐可读性遮罩并下调粒子预算至 700；移除顶部徽章、eyebrow 胶囊、3 张大功能卡片及底部冗余信息，收敛为品牌 Logo、两行受控不拆词 H1、单句副标题与 3 个紧凑能力胶囊；移除登录表单必填星号、冗余页脚与「安全加密会话」文案，并为图形验证码补充失败态「点击重试」交互。
+- **Kubernetes 集群总览去噪与真实口径对齐（`ClusterOverview.vue`）**：精简 Hero 副标题，移除与图表图例重复的两个图表副标题；移除 `ResourceMetricBar` 上写死的 `:request="55"` / `:request="60"` 假数据绑定，避免渲染失真的 Request 阈值标线。
+
 ## ✨ [v2.1.0] - 2026-12-02
 
 ### Kubernetes 四层设计体系（材质 → 动效 → 3D 空间 → 组件系统）与核心视图重构

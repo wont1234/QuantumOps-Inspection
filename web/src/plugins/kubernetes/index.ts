@@ -171,7 +171,7 @@ class KubernetesPlugin implements Plugin {
             path: 'overview',
             name: 'K8sOverview',
             component: () => import('@/views/kubernetes/ClusterOverview.vue'),
-            meta: { title: '集群总览' },
+            meta: { title: '集群总览', workbenchShell: true },
           },
           {
             path: 'clusters',
@@ -207,7 +207,7 @@ class KubernetesPlugin implements Plugin {
             path: 'clusters/:clusterId/namespaces/:namespace/pods/:podName',
             name: 'K8sPodDetailPage',
             component: () => import('@/views/kubernetes/PodDetailPage.vue'),
-            meta: { title: 'Pod 详情', activeMenu: '/kubernetes/workloads' },
+            meta: { title: 'Pod 详情', activeMenu: '/kubernetes/workloads', workbenchShell: true },
           },
           {
             path: 'events',

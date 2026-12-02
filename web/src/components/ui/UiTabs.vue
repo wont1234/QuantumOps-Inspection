@@ -7,32 +7,32 @@
         :ref="(el) => setTabRef(tab.key, el)"
         type="button"
         :disabled="tab.disabled"
-        class="relative inline-flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed border-0 bg-transparent"
+        class="relative inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
         :class="
           tab.key === modelValue
-            ? 'text-blue-600 font-semibold'
-            : 'text-slate-500 hover:text-slate-900'
+            ? 'text-zinc-900 font-semibold'
+            : 'text-zinc-500 hover:text-zinc-900'
         "
         @click="!tab.disabled && selectTab(tab.key)"
       >
-        <component v-if="tab.icon" :is="tab.icon" class="w-4 h-4 shrink-0" />
+        <component v-if="tab.icon" :is="tab.icon" class="w-3.5 h-3.5 shrink-0" />
         <span>{{ tab.label }}</span>
         <span
           v-if="tab.badge !== undefined"
-          class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums"
+          class="inline-flex items-center justify-center min-w-[18px] h-4 px-1.5 rounded-[4px] text-[11px] font-semibold tabular-nums"
           :class="
             tab.key === modelValue
-              ? 'bg-blue-50 text-blue-700'
-              : 'bg-slate-100 text-slate-600'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-zinc-100 text-zinc-600'
           "
         >
           {{ tab.badge }}
         </span>
       </button>
 
-      <!-- Spring-animated indicator bar -->
+      <!-- Spring-animated 2px indicator bar -->
       <span
-        class="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-blue-600 transition-all"
+        class="pointer-events-none absolute bottom-0 h-[2px] bg-zinc-900 transition-all"
         :style="{
           left: `${indicator.left}px`,
           width: `${indicator.width}px`,

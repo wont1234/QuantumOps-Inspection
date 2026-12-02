@@ -1,25 +1,17 @@
 <template>
-  <div class="relative rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-50 p-5 space-y-4">
-    <!-- Layer 3: 3D Topology Spatial Backdrop -->
-    <K8sSpatialCanvas
-      mode="topology"
-      :particle-count="1200"
-      :health="healthDist"
-    />
-
-    <!-- Glass Control Toolbar -->
-    <div class="relative z-10 mat-glass rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="rounded-[6px] border border-zinc-200 bg-[#FAFAFA] p-4 space-y-4">
+    <div class="rounded-[6px] border border-zinc-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2">
-          <GitFork class="w-4.5 h-4.5 text-blue-600" />
-          <h1 class="text-base font-bold text-slate-900 m-0">集群实时空间拓扑</h1>
+          <GitFork class="w-4 h-4 text-zinc-700" />
+          <h1 class="text-sm font-semibold text-zinc-900 m-0">集群实时资源拓扑</h1>
         </div>
-        <p class="text-xs text-slate-600 mt-0.5 mb-0">
-          Control Plane → Node → Workload → Pod 全链路层级映射，点击节点或 Pod 可立即跳转详情排查。
+        <p class="text-xs text-zinc-500 mt-0.5 mb-0">
+          Control Plane → Node → Workload → Pod 全链路层级映射，点击节点或 Pod 可直接跳转排障。
         </p>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
         <ClusterSwitcher v-model="selectedClusterId" :clusters="clusters" />
         <NamespaceSelector
           v-model="selectedNamespaces"
@@ -33,7 +25,7 @@
       </div>
     </div>
 
-    <div v-if="errorState" class="relative z-10">
+    <div v-if="errorState">
       <UiErrorState
         :kind="errorState.kind"
         :message="errorState.message"
@@ -41,17 +33,16 @@
       />
     </div>
 
-    <div v-else class="relative z-10">
-      <ResourceTopology
-        :cluster="currentCluster"
-        :nodes="nodes"
-        :workloads="filteredWorkloads"
-        :pods="filteredPods"
-        :loading="loading"
-        @select-node="goNodeDetail"
-        @select-pod="goPodDetail"
-      />
-    </div>
+    <ResourceTopology
+      v-else
+      :cluster="currentCluster"
+      :nodes="nodes"
+      :workloads="filteredWorkloads"
+      :pods="filteredPods"
+      :loading="loading"
+      @select-node="goNodeDetail"
+      @select-pod="goPodDetail"
+    />
   </div>
 </template>
 
@@ -71,8 +62,6 @@ import {
   type PodInfo,
   type WorkloadInfo
 } from '@/api/kubernetes'
-import type { HealthDistribution } from '@/composables/three/useThreeScene'
-import K8sSpatialCanvas from '@/components/three/K8sSpatialCanvas.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiErrorState from '@/components/ui/UiErrorState.vue'
 import ClusterSwitcher from '@/components/k8s/ClusterSwitcher.vue'
@@ -106,19 +95,6 @@ const filteredPods = computed(() => {
   if (selectedNamespaces.value.length === 0) return pods.value
   const nsSet = new Set(selectedNamespaces.value)
   return pods.value.filter((p) => nsSet.has(p.namespace))
-})
-
-const healthDist = computed<HealthDistribution>(() => {
-  const healthy = pods.value.filter((p) => String(p.status).toLowerCase() === 'running').length
-  const warning = pods.value.filter((p) => String(p.status).toLowerCase() === 'pending').length
-  const error = pods.value.filter((p) =>
-    ['failed', 'crashloopbackoff', 'oomkilled', 'error'].includes(String(p.status).toLowerCase())
-  ).length
-  return {
-    healthy: Math.max(1, healthy),
-    warning,
-    error
-  }
 })
 
 const loadTopology = async () => {

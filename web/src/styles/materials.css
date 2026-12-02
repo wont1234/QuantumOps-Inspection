@@ -1,29 +1,20 @@
 :root {
-  /* Layer 1: Multi-layer slate shadows (zero heavy single black shadows) */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 20px -4px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 4px 8px rgba(15, 23, 42, 0.05), 0 16px 36px -8px rgba(15, 23, 42, 0.12);
-  --shadow-xl: 0 8px 16px rgba(15, 23, 42, 0.06), 0 24px 56px -12px rgba(15, 23, 42, 0.18);
+  /* Layer 1: Subtle multi-layer neutral zinc shadows */
+  --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04), 0 3px 10px rgba(9, 9, 11, 0.04);
+  --shadow-md: 0 2px 4px rgba(9, 9, 11, 0.04), 0 8px 18px -4px rgba(9, 9, 11, 0.08);
+  --shadow-lg: 0 4px 8px rgba(9, 9, 11, 0.05), 0 16px 32px -8px rgba(9, 9, 11, 0.12);
+  --shadow-xl: 0 8px 16px rgba(9, 9, 11, 0.06), 0 24px 48px -12px rgba(9, 9, 11, 0.16);
 }
 
-/* Frosted glass for overlays, headers, command palette, login card, and hero glass strips */
+/* Solid elevated overlay surface (no glass blur over business content) */
 .mat-glass {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--shadow-md);
+  background: var(--saas-surface);
+  border: 1px solid var(--saas-border);
+  box-shadow: var(--shadow-md);
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .mat-glass {
-    background: var(--saas-surface);
-    border-color: var(--saas-border);
-  }
-}
-
-/* Solid readable business card surface */
+/* Solid readable business card surface (6px crisp radius) */
 .mat-surface-card {
   background: var(--saas-surface);
   border: 1px solid var(--saas-border);
@@ -37,40 +28,43 @@
 
 .mat-surface-card-hover:hover {
   border-color: var(--saas-border-strong);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
-/* Layered low-saturation mesh gradient over #F8FAFC */
+/* Calm neutral canvas (no marketing color washes) */
 .mat-mesh {
   background-color: var(--saas-bg);
-  background-image:
-    radial-gradient(at 12% 18%, rgba(37, 99, 235, 0.1) 0px, transparent 52%),
-    radial-gradient(at 88% 14%, rgba(14, 165, 233, 0.09) 0px, transparent 48%),
-    radial-gradient(at 78% 84%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
-    radial-gradient(at 24% 88%, rgba(16, 185, 129, 0.05) 0px, transparent 45%);
 }
 
-/* 32px architectural hairline grid with radial edge fadeout */
+/* Subtle 24px engineering blueprint grid */
 .mat-grid::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
-  background-size: 32px 32px;
-  -webkit-mask-image: radial-gradient(ellipse 82% 76% at 50% 45%, #000000 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 82% 76% at 50% 45%, #000000 45%, transparent 100%);
+    linear-gradient(to right, rgba(113, 113, 122, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(113, 113, 122, 0.09) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* Inline SVG feTurbulence subtle paper grain (zero external assets) */
 .mat-grain::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.038;
+  opacity: 0.025;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
   background-repeat: repeat;
+}
+
+/* Crisp keyboard focus ring across engineering surfaces */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--saas-brand);
+  outline-offset: 1px;
 }

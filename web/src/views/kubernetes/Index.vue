@@ -1,19 +1,19 @@
 <template>
   <div class="space-y-4">
-    <!-- Floating Glass Sub-Navigation Bar for Kubernetes Console -->
+    <!-- Crisp Hairline Sub-Navigation Bar (solid white, 2px indicator) -->
     <nav
-      class="mat-glass rounded-xl px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+      class="bg-white border border-zinc-200 rounded-[6px] px-2.5 h-10 flex items-center gap-1 overflow-x-auto no-scrollbar"
       aria-label="Kubernetes 模块导航"
     >
       <router-link
         v-for="item in navItems"
         :key="item.path"
         :to="item.path"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-150"
+        class="relative inline-flex items-center gap-1.5 h-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors border-b-2"
         :class="
           isNavActive(item.path)
-            ? 'bg-blue-600 text-white shadow-[var(--shadow-xs)]'
-            : 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
+            ? 'text-zinc-900 font-semibold border-zinc-900'
+            : 'text-zinc-500 border-transparent hover:text-zinc-900'
         "
       >
         <component :is="item.icon" class="w-3.5 h-3.5 shrink-0" />
@@ -45,7 +45,7 @@ import {
 const route = useRoute()
 
 const navItems = [
-  { label: '集群总览', path: '/kubernetes/overview', icon: Activity },
+  { label: 'Workbench 总览', path: '/kubernetes/overview', icon: Activity },
   { label: '集群管理', path: '/kubernetes/clusters', icon: Server },
   { label: '节点管理', path: '/kubernetes/nodes', icon: Cpu },
   { label: '工作负载', path: '/kubernetes/workloads', icon: Boxes },

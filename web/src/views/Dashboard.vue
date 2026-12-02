@@ -1,10 +1,10 @@
 <template>
   <div ref="dashboardRoot" class="space-y-5 text-slate-900">
     <!-- Top Hero Bar -->
-    <section class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between rounded-[6px] border border-zinc-200 bg-white px-5 py-4 shadow-[var(--shadow-xs)]">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+          <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-600 bg-zinc-100 border border-zinc-200 px-2 py-0.5 rounded-[4px]">
             {{ systemStore.displayName }} Overview
           </span>
           <UiBadge
@@ -16,16 +16,16 @@
           </UiBadge>
         </div>
 
-        <h1 class="mt-2.5 mb-0 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+        <h1 class="mt-2 mb-0 text-lg sm:text-xl font-semibold tracking-tight text-zinc-900">
           {{ greetingText }}，{{ userDisplayName }}
         </h1>
-        <p class="mt-1 mb-0 text-[13.5px] text-slate-500">
+        <p class="mt-1 mb-0 text-xs text-zinc-500">
           聚合主机资产、Kubernetes 多集群规模、审计趋势与实时告警，直观掌握全局运行态势。
         </p>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap shrink-0">
-        <span class="text-xs text-slate-400 font-mono mr-1">
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
+        <span class="text-xs text-zinc-400 font-mono mr-1">
           更新于 {{ lastUpdated }}
         </span>
         <UiButton variant="outline" size="md" :disabled="refreshing" @click="refreshDashboard">
@@ -35,9 +35,9 @@
         <UiButton
           variant="primary"
           size="md"
-          @click="router.push(activeAlertCount > 0 ? '/monitor/fault-centers' : '/asset/hosts')"
+          @click="router.push('/kubernetes/overview')"
         >
-          <span>{{ activeAlertCount > 0 ? '处理活跃告警' : '进入主机管理' }}</span>
+          <span>进入 K8s Workbench</span>
           <ArrowRight class="w-3.5 h-3.5" />
         </UiButton>
       </div>
@@ -54,26 +54,26 @@
       >
         <div class="flex items-start justify-between gap-3">
           <div>
-            <span class="text-xs font-medium text-slate-500">纳管主机</span>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span class="text-xs font-medium text-zinc-500">纳管主机</span>
+            <div class="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 tabular-nums">
               {{ hostTotalCount }}
             </div>
           </div>
-          <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <Server class="w-5 h-5" />
+          <div class="w-9 h-9 rounded-[6px] bg-zinc-100 border border-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+            <Server class="w-4 h-4" />
           </div>
         </div>
         <div class="mt-4">
           <div class="flex items-center justify-between text-xs mb-1.5">
-            <span class="text-slate-500">
-              在线 <strong class="text-slate-700 font-semibold tabular-nums">{{ hostOnlineCount }}</strong> ·
-              离线 <strong class="text-slate-700 font-semibold tabular-nums">{{ hostOfflineCount }}</strong>
+            <span class="text-zinc-500">
+              在线 <strong class="text-zinc-800 font-semibold tabular-nums">{{ hostOnlineCount }}</strong> ·
+              离线 <strong class="text-zinc-800 font-semibold tabular-nums">{{ hostOfflineCount }}</strong>
             </span>
-            <span class="font-semibold text-blue-600 tabular-nums">{{ hostOnlineRate }}%</span>
+            <span class="font-semibold text-zinc-900 tabular-nums">{{ hostOnlineRate }}%</span>
           </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
             <div
-              class="h-full rounded-full bg-blue-600 transition-all duration-500"
+              class="h-full rounded-full bg-zinc-900 transition-all duration-500"
               :style="{ width: `${hostOnlineRate}%` }"
             />
           </div>
@@ -85,24 +85,24 @@
         hoverable
         padding="md"
         class="cursor-pointer group"
-        @click="router.push('/kubernetes/clusters')"
+        @click="router.push('/kubernetes/overview')"
       >
         <div class="flex items-start justify-between gap-3">
           <div>
-            <span class="text-xs font-medium text-slate-500">K8s 集群</span>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span class="text-xs font-medium text-zinc-500">K8s 集群</span>
+            <div class="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 tabular-nums">
               {{ clusters.length }}
             </div>
           </div>
-          <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <Boxes class="w-5 h-5" />
+          <div class="w-9 h-9 rounded-[6px] bg-zinc-100 border border-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+            <Boxes class="w-4 h-4" />
           </div>
         </div>
         <div class="mt-4 flex items-center gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+          <span class="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded-[4px] tabular-nums">
             节点 {{ totalNodeCount }}
           </span>
-          <span class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md tabular-nums">
+          <span class="inline-flex items-center gap-1 text-xs font-medium text-zinc-800 bg-zinc-100 px-2 py-0.5 rounded-[4px] tabular-nums">
             Pod {{ totalPodCount }}
           </span>
         </div>
@@ -117,18 +117,18 @@
       >
         <div class="flex items-start justify-between gap-3">
           <div>
-            <span class="text-xs font-medium text-slate-500">今日操作审计</span>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <span class="text-xs font-medium text-zinc-500">今日操作审计</span>
+            <div class="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 tabular-nums">
               {{ todayOperationCount }}
             </div>
           </div>
-          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <FileClock class="w-5 h-5" />
+          <div class="w-9 h-9 rounded-[6px] bg-zinc-100 border border-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+            <FileClock class="w-4 h-4" />
           </div>
         </div>
         <div class="mt-4 flex items-center justify-between text-xs">
-          <span class="text-slate-500">近 7 日累计操作</span>
-          <span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md tabular-nums">
+          <span class="text-zinc-500">近 7 日累计操作</span>
+          <span class="font-semibold text-zinc-800 bg-zinc-100 px-2 py-0.5 rounded-[4px] tabular-nums">
             {{ sevenDayOperationSum }} 次
           </span>
         </div>
@@ -444,42 +444,42 @@ const quickAccess = [
     desc: '资产连接与分组',
     path: '/asset/hosts',
     icon: markRaw(Server),
-    iconBoxClass: 'bg-blue-50 border-blue-100 text-blue-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   },
   {
-    label: 'K8s 集群',
-    desc: '节点与工作负载',
-    path: '/kubernetes/clusters',
+    label: 'K8s 工作台',
+    desc: 'IDE 风格集群排障',
+    path: '/kubernetes/overview',
     icon: markRaw(Boxes),
-    iconBoxClass: 'bg-indigo-50 border-indigo-100 text-indigo-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   },
   {
     label: '操作审计',
     desc: '全链路行为留痕',
     path: '/audit/operation-logs',
     icon: markRaw(FileText),
-    iconBoxClass: 'bg-emerald-50 border-emerald-100 text-emerald-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   },
   {
     label: '故障中心',
     desc: '告警聚合与处置',
     path: '/monitor/fault-centers',
     icon: markRaw(BellRing),
-    iconBoxClass: 'bg-rose-50 border-rose-100 text-rose-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   },
   {
     label: '凭据管理',
     desc: '账号与 SSH 密钥',
     path: '/asset/credentials',
     icon: markRaw(KeyRound),
-    iconBoxClass: 'bg-amber-50 border-amber-100 text-amber-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   },
   {
     label: '云账号',
     desc: '多云基础设施接入',
     path: '/asset/cloud-accounts',
     icon: markRaw(Cloud),
-    iconBoxClass: 'bg-sky-50 border-sky-100 text-sky-600'
+    iconBoxClass: 'bg-zinc-100 border-zinc-200 text-zinc-700'
   }
 ]
 
@@ -744,7 +744,7 @@ const renderK8sResourceChart = () => {
   const podCounts = clusters.value.map(getPodCount)
 
   chart.setOption({
-    color: ['#2563EB', '#38BDF8'],
+    color: ['#18181B', '#71717A'],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
@@ -758,7 +758,7 @@ const renderK8sResourceChart = () => {
       itemWidth: 10,
       itemHeight: 10,
       textStyle: {
-        color: '#64748B',
+        color: '#71717A',
         fontSize: 12
       }
     },
@@ -792,10 +792,10 @@ const renderK8sResourceChart = () => {
         type: 'bar',
         data: nodeCounts.length > 0 ? nodeCounts : [0],
         itemStyle: {
-          color: '#2563EB',
-          borderRadius: [5, 5, 0, 0]
+          color: '#18181B',
+          borderRadius: [4, 4, 0, 0]
         },
-        barMaxWidth: 28,
+        barMaxWidth: 26,
         barGap: '24%'
       },
       {
@@ -803,10 +803,10 @@ const renderK8sResourceChart = () => {
         type: 'bar',
         data: podCounts.length > 0 ? podCounts : [0],
         itemStyle: {
-          color: '#38BDF8',
-          borderRadius: [5, 5, 0, 0]
+          color: '#A1A1AA',
+          borderRadius: [4, 4, 0, 0]
         },
-        barMaxWidth: 28,
+        barMaxWidth: 26,
         barGap: '24%'
       }
     ]
@@ -852,13 +852,13 @@ const renderOperationTrendChart = () => {
         smooth: 0.35,
         data: counts,
         symbol: 'circle',
-        symbolSize: 6,
-        itemStyle: { color: '#2563EB' },
-        lineStyle: { width: 2.5, color: '#2563EB' },
+        symbolSize: 5,
+        itemStyle: { color: '#18181B' },
+        lineStyle: { width: 2, color: '#18181B' },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(37, 99, 235, 0.18)' },
-            { offset: 1, color: 'rgba(37, 99, 235, 0.01)' }
+            { offset: 0, color: 'rgba(24, 24, 27, 0.12)' },
+            { offset: 1, color: 'rgba(24, 24, 27, 0.01)' }
           ])
         }
       }

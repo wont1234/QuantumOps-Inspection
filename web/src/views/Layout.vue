@@ -1,23 +1,33 @@
 <template>
-  <div class="stratos-shell h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
-    <!-- Light SaaS Collapsible Sidebar -->
+  <!-- Dedicated 5-Pane IDE Workbench Shell (prevents double-sidebar nesting) -->
+  <div v-if="isWorkbenchShell" class="h-screen w-full overflow-hidden bg-[#FAFAFA] text-zinc-900">
+    <NoPermission v-if="hasNoPermission" />
+    <router-view v-else v-slot="{ Component, route: viewRoute }">
+      <Transition name="route-fade" mode="out-in">
+        <component :is="Component" :key="`${viewRoute.fullPath}-${viewRefreshKey}`" />
+      </Transition>
+    </router-view>
+  </div>
+
+  <div v-else class="stratos-shell h-screen w-full flex overflow-hidden bg-[#FAFAFA] text-zinc-900">
+    <!-- Light Engineering Collapsible Sidebar -->
     <aside
       v-if="!hideSidebar"
-      class="stratos-sidebar shrink-0 h-full bg-white border-r border-slate-200/90 flex flex-col transition-[width] duration-200 ease-out z-20"
-      :style="{ width: isCollapsed ? '68px' : '248px' }"
+      class="stratos-sidebar shrink-0 h-full bg-[#F4F4F5] border-r border-zinc-200 flex flex-col transition-[width] duration-200 ease-out z-20"
+      :style="{ width: isCollapsed ? '60px' : '238px' }"
     >
       <!-- Brand Header -->
       <div
-        class="h-14 px-3.5 border-b border-slate-100 flex items-center shrink-0 cursor-pointer"
+        class="h-12 px-3 border-b border-zinc-200 flex items-center shrink-0 cursor-pointer"
         :class="isCollapsed ? 'justify-center px-0' : 'justify-between'"
         @click="router.push('/dashboard')"
       >
-        <BrandLogo :collapsed="isCollapsed" size="md" />
+        <BrandLogo :collapsed="isCollapsed" size="sm" />
         <span
           v-if="!isCollapsed"
-          class="text-[10.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 border border-blue-100"
+          class="font-mono text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-white text-zinc-600 border border-zinc-200"
         >
-          Cloud
+          IDE
         </span>
       </div>
 
@@ -88,25 +98,25 @@
       </div>
 
       <!-- Bottom Workspace User Card -->
-      <div class="border-t border-slate-100 p-2.5 shrink-0">
+      <div class="border-t border-zinc-200 p-2 shrink-0">
         <el-dropdown trigger="click" placement="top-start" class="w-full" @command="handleUserCommand">
           <button
             type="button"
-            class="w-full flex items-center rounded-xl transition-colors duration-150 hover:bg-slate-100/90 cursor-pointer border-0 bg-transparent text-left"
-            :class="isCollapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2.5 py-2'"
+            class="w-full flex items-center rounded-[6px] transition-colors duration-150 hover:bg-zinc-200/70 cursor-pointer border-0 bg-transparent text-left"
+            :class="isCollapsed ? 'justify-center p-1.5' : 'gap-2 px-2 py-1.5'"
           >
-            <el-avatar :size="34" :src="avatarUrl" :key="userStore.avatarTimestamp" class="shrink-0 bg-blue-600 text-white text-xs font-semibold">
+            <el-avatar :size="30" :src="avatarUrl" :key="userStore.avatarTimestamp" class="shrink-0 bg-zinc-900 text-white text-xs font-semibold">
               {{ userInitial }}
             </el-avatar>
             <div v-if="!isCollapsed" class="flex-1 min-w-0">
-              <div class="text-[13px] font-semibold text-slate-900 truncate leading-tight">
+              <div class="text-[12.5px] font-semibold text-zinc-900 truncate leading-tight">
                 {{ userStore.userInfo?.realName || userStore.userInfo?.username || '运维工程师' }}
               </div>
-              <div class="text-[11.5px] text-slate-500 truncate mt-0.5 leading-tight">
+              <div class="text-[11px] text-zinc-500 truncate mt-0.5 leading-tight">
                 {{ userRoleDisplay }}
               </div>
             </div>
-            <ChevronsUpDown v-if="!isCollapsed" class="w-4 h-4 text-slate-400 shrink-0" />
+            <ChevronsUpDown v-if="!isCollapsed" class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
           </button>
 
           <template #dropdown>
@@ -127,38 +137,38 @@
 
     <!-- Main Workspace Area -->
     <div class="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
-      <!-- Sticky Top Header -->
+      <!-- Sticky Top Header (Solid crisp surface, 48px) -->
       <header
         v-if="!hideSidebar"
-        class="mat-glass h-14 shrink-0 border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 z-10"
+        class="h-12 shrink-0 bg-white border-b border-zinc-200 px-4 sm:px-5 flex items-center justify-between gap-4 z-10"
       >
-        <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
-            class="w-8 h-8 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            class="w-7 h-7 rounded-[6px] border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
             :title="isCollapsed ? '展开侧边栏' : '收起侧边栏'"
             @click="toggleSidebar"
           >
-            <PanelLeftOpen v-if="isCollapsed" class="w-4 h-4" />
-            <PanelLeftClose v-else class="w-4 h-4" />
+            <PanelLeftOpen v-if="isCollapsed" class="w-3.5 h-3.5" />
+            <PanelLeftClose v-else class="w-3.5 h-3.5" />
           </button>
 
-          <div class="h-4 w-px bg-slate-200 hidden sm:block shrink-0" />
+          <div class="h-4 w-px bg-zinc-200 hidden sm:block shrink-0" />
 
-          <nav class="flex items-center gap-1.5 text-[13px] min-w-0 truncate" aria-label="面包屑导航">
+          <nav class="flex items-center gap-1.5 text-[12.5px] min-w-0 truncate" aria-label="面包屑导航">
             <router-link
               to="/dashboard"
-              class="text-slate-500 hover:text-slate-900 font-medium transition-colors shrink-0"
+              class="text-zinc-500 hover:text-zinc-900 font-medium transition-colors shrink-0"
             >
               首页
             </router-link>
             <template v-for="crumb in breadcrumbSegments" :key="crumb">
-              <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
-              <span class="text-slate-500 truncate">{{ crumb }}</span>
+              <ChevronRight class="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+              <span class="text-zinc-500 truncate">{{ crumb }}</span>
             </template>
             <template v-if="currentRoute.meta?.title && currentRoute.path !== '/dashboard'">
-              <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
-              <span class="text-slate-900 font-semibold truncate">
+              <ChevronRight class="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+              <span class="text-zinc-900 font-semibold truncate">
                 {{ currentRoute.meta.title }}
               </span>
             </template>
@@ -166,74 +176,70 @@
         </div>
 
         <!-- Right Quick Command & Utilities -->
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            class="h-8.5 px-3 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-700 inline-flex items-center gap-2.5 text-[12.5px] transition-all cursor-pointer"
+            class="h-7.5 px-2.5 rounded-[6px] border border-zinc-200 bg-zinc-50 hover:bg-white hover:border-zinc-300 text-zinc-500 hover:text-zinc-800 inline-flex items-center gap-2 text-xs transition-all cursor-pointer"
             @click="commandOpen = true"
           >
-            <SearchIcon class="w-3.5 h-3.5 text-slate-400" />
-            <span class="hidden md:inline">搜索菜单或功能...</span>
+            <SearchIcon class="w-3.5 h-3.5 text-zinc-400" />
+            <span class="hidden md:inline">搜索菜单或资源...</span>
             <UiKbd class="hidden sm:inline-flex">Ctrl K</UiKbd>
           </button>
 
           <button
             type="button"
-            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-blue-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+            class="w-7.5 h-7.5 rounded-[6px] border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 inline-flex items-center justify-center transition-colors cursor-pointer"
             title="故障中心"
             @click="router.push('/monitor/fault-centers')"
           >
-            <Bell class="w-4 h-4" />
+            <Bell class="w-3.5 h-3.5" />
           </button>
 
           <button
             type="button"
-            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 inline-flex items-center justify-center transition-colors cursor-pointer"
+            class="w-7.5 h-7.5 rounded-[6px] border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 inline-flex items-center justify-center transition-colors cursor-pointer"
             title="刷新当前页面"
             @click="refreshActiveView"
           >
-            <RotateCw class="w-4 h-4" :class="{ 'animate-spin': isRefreshing }" />
+            <RotateCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isRefreshing }" />
           </button>
 
           <button
             type="button"
-            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 hidden sm:inline-flex items-center justify-center transition-colors cursor-pointer"
+            class="w-7.5 h-7.5 rounded-[6px] border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 hidden sm:inline-flex items-center justify-center transition-colors cursor-pointer"
             :title="isFullscreen ? '退出全屏' : '全屏模式'"
             @click="toggleFullscreen"
           >
-            <Minimize2 v-if="isFullscreen" class="w-4 h-4" />
-            <Maximize2 v-else class="w-4 h-4" />
+            <Minimize2 v-if="isFullscreen" class="w-3.5 h-3.5" />
+            <Maximize2 v-else class="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
 
-      <!-- Workspace Multi-Tabs Bar -->
+      <!-- Workspace Multi-Tabs Bar (2px bottom active indicator) -->
       <div
         v-if="!hideSidebar && visitedTabs.length > 0"
-        class="h-9.5 shrink-0 bg-white/75 border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-3"
+        class="h-8.5 shrink-0 bg-[#FAFAFA] border-b border-zinc-200 px-4 sm:px-5 flex items-center justify-between gap-3"
       >
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 min-w-0">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 h-full">
           <div
             v-for="tab in visitedTabs"
             :key="tab.path"
-            class="group inline-flex items-center gap-1.5 h-6.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer shrink-0 border"
+            class="group relative inline-flex items-center gap-1.5 h-full px-2.5 text-xs font-medium transition-colors cursor-pointer shrink-0 border-b-2"
             :class="
               isTabActive(tab.path)
-                ? 'bg-blue-50/90 text-blue-700 border-blue-200/80 shadow-[0_1px_2px_rgba(37,99,235,0.08)]'
-                : 'bg-transparent text-slate-500 border-transparent hover:bg-slate-100 hover:text-slate-800'
+                ? 'bg-white text-zinc-900 font-semibold border-zinc-900'
+                : 'bg-transparent text-zinc-500 border-transparent hover:bg-zinc-100/80 hover:text-zinc-800'
             "
             @click="router.push(tab.path)"
             @auxclick.middle.prevent="!tab.affix && closeTab(tab.path)"
           >
-            <span
-              class="w-1.5 h-1.5 rounded-full shrink-0 transition-colors"
-              :class="isTabActive(tab.path) ? 'bg-blue-600' : 'bg-slate-300 group-hover:bg-slate-400'"
-            />
             <span class="max-w-[140px] truncate">{{ tab.title }}</span>
             <button
               v-if="!tab.affix"
               type="button"
-              class="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 inline-flex items-center justify-center cursor-pointer border-0 bg-transparent"
+              class="ml-0.5 rounded-[4px] p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800 inline-flex items-center justify-center cursor-pointer border-0 bg-transparent"
               title="关闭标签"
               @click.stop="closeTab(tab.path)"
             >
@@ -245,7 +251,7 @@
         <button
           v-if="visitedTabs.length > 2"
           type="button"
-          class="text-[11.5px] text-slate-400 hover:text-slate-700 whitespace-nowrap px-2 py-0.5 rounded hover:bg-slate-100 transition-colors cursor-pointer border-0 bg-transparent shrink-0"
+          class="text-[11px] text-zinc-500 hover:text-zinc-900 whitespace-nowrap px-2 py-0.5 rounded-[4px] hover:bg-zinc-200/60 transition-colors cursor-pointer border-0 bg-transparent shrink-0"
           @click="closeOtherTabs"
         >
           关闭其他
@@ -255,7 +261,7 @@
       <!-- Main Route View -->
       <main
         class="flex-1 min-h-0 overflow-auto"
-        :class="hideSidebar ? 'p-0 bg-[#0b1120] overflow-hidden' : 'p-4 sm:p-5 lg:p-6 bg-slate-50'"
+        :class="hideSidebar ? 'p-0 bg-[#0b1120] overflow-hidden' : 'p-4 sm:p-5 bg-[#FAFAFA]'"
       >
         <NoPermission v-if="hasNoPermission" />
         <router-view v-else v-slot="{ Component, route: viewRoute }">
@@ -430,6 +436,10 @@ const activeMenu = computed(() => {
 
 const hideSidebar = computed(() => {
   return route.meta?.hideSidebar === true || false
+})
+
+const isWorkbenchShell = computed(() => {
+  return route.meta?.workbenchShell === true
 })
 
 const avatarUrl = computed(() => {
@@ -1106,49 +1116,61 @@ onMounted(async () => {
 
 .stratos-menu :deep(.el-menu-item),
 .stratos-menu :deep(.el-sub-menu__title) {
-  height: 38px !important;
-  line-height: 38px !important;
-  margin: 2px 10px !important;
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  border-radius: 8px !important;
-  font-size: 13.5px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  margin: 2px 8px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
   font-weight: 500;
-  color: #475569 !important;
+  color: #52525B !important;
   background-color: transparent !important;
-  transition: background-color 0.14s ease, color 0.14s ease !important;
+  position: relative;
+  transition: background-color 0.12s ease, color 0.12s ease !important;
 }
 
 .stratos-menu.el-menu--collapse :deep(.el-menu-item),
 .stratos-menu.el-menu--collapse :deep(.el-sub-menu__title) {
-  margin: 4px 10px !important;
+  margin: 3px 8px !important;
   padding: 0 !important;
   justify-content: center;
 }
 
 .stratos-menu :deep(.el-menu-item:hover),
 .stratos-menu :deep(.el-sub-menu__title:hover) {
-  background-color: #F1F5F9 !important;
-  color: #0F172A !important;
+  background-color: #E4E4E7 !important;
+  color: #18181B !important;
 }
 
 .stratos-menu :deep(.el-menu-item.is-active) {
-  background-color: #EFF6FF !important;
-  color: #1D4ED8 !important;
+  background-color: #E4E4E7 !important;
+  color: #18181B !important;
   font-weight: 600;
 }
 
+.stratos-menu :deep(.el-menu-item.is-active)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background-color: #18181B;
+  border-radius: 2px;
+}
+
 .stratos-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
-  color: #0F172A !important;
+  color: #18181B !important;
   font-weight: 600;
 }
 
 .stratos-menu :deep(.el-menu-item .el-icon),
 .stratos-menu :deep(.el-sub-menu__title .el-icon) {
-  font-size: 16px !important;
-  margin-right: 10px !important;
-  color: #64748B;
-  transition: color 0.14s ease;
+  font-size: 15px !important;
+  margin-right: 8px !important;
+  color: #71717A;
+  transition: color 0.12s ease;
 }
 
 .stratos-menu.el-menu--collapse :deep(.el-menu-item .el-icon),
@@ -1157,30 +1179,30 @@ onMounted(async () => {
 }
 
 .stratos-menu :deep(.el-menu-item.is-active .el-icon) {
-  color: #2563EB !important;
+  color: #18181B !important;
 }
 
 .stratos-menu :deep(.el-menu--inline) {
   position: relative;
-  margin-left: 20px;
+  margin-left: 18px;
   padding-left: 6px;
-  border-left: 1px solid #E2E8F0;
+  border-left: 1px solid #E4E4E7;
 }
 
 .stratos-menu :deep(.el-menu--inline .el-menu-item) {
-  height: 35px !important;
-  line-height: 35px !important;
-  margin: 2px 10px 2px 4px !important;
-  padding-left: 12px !important;
-  font-size: 13px !important;
+  height: 31px !important;
+  line-height: 31px !important;
+  margin: 1px 8px 1px 4px !important;
+  padding-left: 10px !important;
+  font-size: 12.5px !important;
 }
 
 .stratos-menu :deep(.nested-sub-menu > .el-sub-menu__title) {
-  height: 35px !important;
-  line-height: 35px !important;
-  margin: 2px 10px 2px 4px !important;
-  padding-left: 12px !important;
-  font-size: 13px !important;
+  height: 31px !important;
+  line-height: 31px !important;
+  margin: 1px 8px 1px 4px !important;
+  padding-left: 10px !important;
+  font-size: 12.5px !important;
 }
 
 .stratos-menu :deep(.nested-sub-menu .el-menu--inline) {

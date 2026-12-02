@@ -8,52 +8,29 @@
       :src="systemStore.systemLogo"
       :alt="systemStore.displayName"
       :class="markSizeClass"
-      class="rounded-lg object-contain shrink-0"
+      class="rounded-[6px] object-contain shrink-0"
     />
     <span
       v-else
       :class="markSizeClass"
-      class="inline-flex items-center justify-center shrink-0 rounded-xl shadow-[0_2px_8px_rgba(37,99,235,0.22)]"
+      class="inline-flex items-center justify-center shrink-0 rounded-[6px]"
       aria-hidden="true"
     >
-      <svg viewBox="0 0 64 64" fill="none" class="w-full h-full">
-        <defs>
-          <linearGradient :id="gradBgId" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#2563EB" />
-            <stop offset="100%" stop-color="#4F46E5" />
-          </linearGradient>
-        </defs>
-        <rect x="0" y="0" width="64" height="64" rx="16" :fill="`url(#${gradBgId})`" />
-        <path d="M32 13L49 22.5L32 32L15 22.5L32 13Z" fill="#FFFFFF" />
-        <path
-          d="M15 32L32 41.5L49 32"
-          stroke="#FFFFFF"
-          stroke-opacity="0.88"
-          stroke-width="3.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-        <path
-          d="M19 41.5L32 49L45 41.5"
-          stroke="#BFDBFE"
-          stroke-opacity="0.94"
-          stroke-width="3.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
+      <svg viewBox="0 0 32 32" fill="none" class="w-full h-full">
+        <rect width="32" height="32" rx="7" fill="#18181B" />
+        <path d="M8 11.8L18.8 7.5L24 11.1L13.2 15.4L8 11.8Z" fill="#FFFFFF" />
+        <path d="M8 20.9L18.8 16.6L24 20.2L13.2 24.5L8 20.9Z" fill="#FFFFFF" fill-opacity="0.72" />
       </svg>
     </span>
 
     <div v-if="!collapsed" class="min-w-0 flex flex-col">
-      <div class="flex items-center gap-1.5">
-        <span :class="titleSizeClass" class="font-bold tracking-tight text-slate-900 leading-none truncate">
-          {{ systemStore.displayName }}
-        </span>
-      </div>
+      <span :class="titleSizeClass" class="font-semibold tracking-tight text-zinc-900 leading-none truncate">
+        {{ systemStore.displayName }}
+      </span>
       <span
         v-if="showSubtitle"
         :class="subtitleSizeClass"
-        class="text-slate-500 font-medium leading-tight mt-1 truncate"
+        class="text-zinc-500 font-medium leading-tight mt-1 truncate"
       >
         {{ systemStore.displayDescription }}
       </span>
@@ -62,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed } from 'vue'
 import { useSystemStore } from '@/stores/system'
 
 const props = withDefaults(
@@ -79,23 +56,21 @@ const props = withDefaults(
 )
 
 const systemStore = useSystemStore()
-const uid = useId()
-const gradBgId = computed(() => `stratos-bg-${uid}`)
 
 const markSizeClass = computed(() => {
-  if (props.size === 'sm') return 'w-7 h-7'
-  if (props.size === 'lg') return 'w-10 h-10'
-  return 'w-8 h-8'
+  if (props.size === 'sm') return 'w-6 h-6'
+  if (props.size === 'lg') return 'w-9 h-9'
+  return 'w-7 h-7'
 })
 
 const titleSizeClass = computed(() => {
-  if (props.size === 'sm') return 'text-[15px]'
-  if (props.size === 'lg') return 'text-[22px]'
-  return 'text-[17px]'
+  if (props.size === 'sm') return 'text-[14px]'
+  if (props.size === 'lg') return 'text-[20px]'
+  return 'text-[15.5px]'
 })
 
 const subtitleSizeClass = computed(() => {
-  if (props.size === 'lg') return 'text-[12.5px]'
+  if (props.size === 'lg') return 'text-[12px]'
   return 'text-[11px]'
 })
 </script>

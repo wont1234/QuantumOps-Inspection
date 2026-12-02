@@ -1,4 +1,4 @@
-/* Base reset & Element Plus Modern Light SaaS skinning */
+/* Base reset & Element Plus Light Engineering Tooling skinning */
 * {
   box-sizing: border-box;
 }
@@ -44,8 +44,7 @@ select {
 
 .el-overlay {
   overflow: hidden !important;
-  background-color: rgba(15, 23, 42, 0.35) !important;
-  backdrop-filter: blur(2px);
+  background-color: rgba(9, 9, 11, 0.28) !important;
 }
 
 .el-overlay-dialog {
@@ -62,8 +61,8 @@ select {
 .el-button {
   font-weight: 500;
   letter-spacing: 0;
-  border-radius: 8px;
-  transition: all 0.16s ease;
+  border-radius: 6px;
+  transition: all 0.14s ease;
 }
 
 .el-button--default {
@@ -75,7 +74,7 @@ select {
 
 .el-button--default:hover,
 .el-button--default:focus {
-  background-color: #F8FAFC;
+  background-color: #F4F4F5;
   border-color: var(--saas-border-strong);
   color: var(--saas-text);
 }
@@ -84,7 +83,7 @@ select {
   background-color: var(--saas-brand);
   border-color: var(--saas-brand);
   color: #FFFFFF;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+  box-shadow: var(--saas-shadow-xs);
 }
 
 .el-button--primary:hover,
@@ -95,17 +94,17 @@ select {
 }
 
 .el-button--primary.is-plain {
-  background-color: var(--saas-brand-soft);
-  border-color: var(--saas-brand-border);
-  color: var(--saas-brand-hover);
+  background-color: #F4F4F5;
+  border-color: var(--saas-border-strong);
+  color: var(--saas-text);
   box-shadow: none;
 }
 
 .el-button--primary.is-plain:hover,
 .el-button--primary.is-plain:focus {
-  background-color: var(--saas-brand);
+  background-color: #E4E4E7;
   border-color: var(--saas-brand);
-  color: #FFFFFF;
+  color: var(--saas-text);
 }
 
 .el-button--text,
@@ -117,10 +116,10 @@ select {
 .el-input__wrapper,
 .el-select__wrapper,
 .el-textarea__inner {
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #FFFFFF;
   box-shadow: 0 0 0 1px var(--saas-border) inset;
-  transition: box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: box-shadow 0.14s ease, background-color 0.14s ease;
 }
 
 .el-input__wrapper:hover,
@@ -132,23 +131,23 @@ select {
 .el-input__wrapper.is-focus,
 .el-select__wrapper.is-focused,
 .el-textarea__inner:focus {
-  box-shadow: 0 0 0 1px var(--saas-brand) inset, 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 1px var(--saas-brand) inset, 0 0 0 2px rgba(24, 24, 27, 0.1);
 }
 
-/* Tables */
+/* Tables (compact engineering density, solid surface) */
 .el-table {
-  --el-table-border-color: #F1F5F9;
-  --el-table-header-bg-color: #F8FAFC;
-  --el-table-row-hover-bg-color: #F8FAFC;
+  --el-table-border-color: #F4F4F5;
+  --el-table-header-bg-color: #FAFAFA;
+  --el-table-row-hover-bg-color: #F4F4F5;
   color: var(--saas-text-secondary);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .el-table th.el-table__cell {
-  background-color: #F8FAFC;
-  color: #475569;
+  background-color: #FAFAFA;
+  color: #52525B;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 12px;
   border-bottom: 1px solid var(--saas-border);
 }
 
@@ -160,14 +159,14 @@ select {
 /* Cards */
 .el-card {
   border: 1px solid var(--saas-border);
-  border-radius: var(--saas-radius-lg);
+  border-radius: 6px;
   box-shadow: var(--saas-shadow-xs);
   background: #FFFFFF;
 }
 
 /* Dialogs & Drawers */
 .el-dialog {
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--saas-border);
   box-shadow: var(--saas-shadow-lg);
   overflow: hidden;
@@ -175,60 +174,60 @@ select {
 
 .el-dialog__header {
   margin-right: 0;
-  padding: 16px 20px;
-  border-bottom: 1px solid #F1F5F9;
-  background: #FFFFFF;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--saas-border);
+  background: #FAFAFA;
 }
 
 .el-dialog__title {
   color: var(--saas-text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .el-dialog__body {
-  padding: 20px;
+  padding: 18px;
 }
 
 .el-dialog__footer {
-  padding: 14px 20px;
-  border-top: 1px solid #F1F5F9;
-  background: #F8FAFC;
+  padding: 12px 18px;
+  border-top: 1px solid var(--saas-border);
+  background: #FAFAFA;
 }
 
 .el-drawer__header {
   margin-bottom: 0;
-  padding: 16px 20px;
-  border-bottom: 1px solid #F1F5F9;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--saas-border);
   color: var(--saas-text);
   font-weight: 600;
 }
 
 /* Tags & Badges */
 .el-tag {
-  border-radius: 6px;
+  border-radius: 4px;
   font-weight: 500;
 }
 
 /* Dropdown & Popover */
 .el-dropdown-menu,
 .el-popper.is-light {
-  border-radius: 10px !important;
+  border-radius: 6px !important;
   border: 1px solid var(--saas-border) !important;
   box-shadow: var(--saas-shadow-md) !important;
 }
 
 .el-dropdown-menu__item {
-  border-radius: 6px;
-  margin: 2px 6px;
-  padding: 6px 12px;
-  font-size: 13px;
+  border-radius: 4px;
+  margin: 2px 4px;
+  padding: 5px 10px;
+  font-size: 12.5px;
   color: var(--saas-text-secondary);
 }
 
 .el-dropdown-menu__item:hover,
 .el-dropdown-menu__item:focus {
-  background-color: #F1F5F9 !important;
+  background-color: #F4F4F5 !important;
   color: var(--saas-text) !important;
 }
 
@@ -239,13 +238,13 @@ select {
 }
 
 .el-tabs__item.is-active {
-  color: var(--saas-brand);
+  color: var(--saas-text);
   font-weight: 600;
 }
 
 .el-tabs__active-bar {
-  background-color: var(--saas-brand);
-  border-radius: 999px;
+  background-color: var(--saas-indicator);
+  height: 2px;
 }
 
 /* Pagination */
@@ -267,21 +266,21 @@ select {
 .opshub-readonly-disabled.el-button,
 .opshub-readonly-disabled.el-button:hover,
 .opshub-readonly-disabled.el-button:focus {
-  color: #94A3B8 !important;
-  border-color: #CBD5E1 !important;
-  background: #F1F5F9 !important;
+  color: #A1A1AA !important;
+  border-color: #D4D4D8 !important;
+  background: #F4F4F5 !important;
   box-shadow: none !important;
 }
 
 .opshub-readonly-disabled.el-dropdown-menu__item {
-  color: #94A3B8 !important;
+  color: #A1A1AA !important;
   background: transparent !important;
 }
 
 /* Clean Scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -289,10 +288,10 @@ select {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D4D4D8;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #A1A1AA;
 }

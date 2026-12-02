@@ -35,12 +35,11 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 ## 🌟 核心亮点
 
-### 🌟 现代浅色 SaaS 视觉体系（Stratos / 云枢运维平台）
+### 🌟 浅色工程工具风格与「Kubernetes Ops Workbench」IDE 工作台（Stratos / 云枢运维平台）
 
-- **全新设计系统与组件原语**：基于 Vue 3.5 + Tailwind CSS v4 + shadcn 风格原语 + Element Plus 深度定制现代浅色 SaaS 主题，全站采用本地无 CDN 字体与图标资源，完全兼容离线 / 内网及 Linux ARM64 环境部署。
-- **高效率工作台外壳**：支持可折叠白底导航、顶部多标签页切换、`Ctrl+K / Cmd+K` 全局命令面板快捷跳转与实时页面刷新。
-- **全新品牌与 Bento 概览大盘**：统一重塑 `Stratos · 云枢运维平台` 品牌标识、分栏登录页与 Bento Grid 运维总览工作台（支持点击下钻、等宽数字排版与图表自适应重排）。
-- **Kubernetes 四层空间控制台**：按「CSS 材质 → 弹性动效 → Three.js 3D 空间（独立分包 + FPS 自适应 + WebGL 回退）→ K8s 标准化组件系统」打造集群总览、7-Tab Pod 详情（概览/容器/监控/日志/终端/事件/YAML Diff）、事件中心与空间拓扑视图。
+- **单色极简品牌与工程工具风设计体系**：采用参考 VS Code Light / JetBrains 新 UI / Linear 的低噪浅色中性面板（`#FAFAFA` / `#F4F4F5` / `#FFFFFF`）、1px 细分隔线、6px 锐利圆角与 2px 选中指示条，全站无外部 CDN 依赖，完全兼容离线 / 内网与 Linux ARM64 部署。
+- **五栏 Kubernetes Ops Workbench IDE**：集成了 `48px` Activity Bar、可收起资源导航树（集群/命名空间/工作负载/Pod/节点）、支持 `Pod 概览 / 日志 / 终端 / YAML` **并排分屏**的多标签工作区、底部 `Problems / Events / Logs` 诊断抽屉、右侧上下文属性 `Inspector` 以及 `Ctrl/Cmd+K` 全局资源跳转。
+- **严谨六态与只读保护**：全量保留 loading 骨架屏/无闪烁刷新、empty/filtered、error 分类重试、partial 集群提示、stale 过期提醒与 readonly 写操作拦截。
 
 ### 🔌 插件化架构
 

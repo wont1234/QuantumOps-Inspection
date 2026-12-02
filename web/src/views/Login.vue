@@ -1,60 +1,154 @@
 <template>
-  <div class="relative min-h-screen w-full flex flex-col lg:flex-row bg-slate-50 text-slate-900 overflow-hidden">
-    <!-- Left Showcase Panel (Light Architectural SaaS Canvas + 3D Particle Space) -->
-    <section class="relative hidden lg:flex lg:w-[54%] flex-col p-10 xl:p-14 border-r border-slate-200/90 overflow-hidden">
-      <K8sSpatialCanvas mode="login" :particle-count="700" />
+  <div class="min-h-screen w-full flex flex-col lg:flex-row bg-white text-zinc-900">
+    <!-- Left Engineering Specification Panel (NO 3D, NO glassmorphism, NO colorful gradients) -->
+    <section class="relative hidden lg:flex lg:w-[54%] flex-col justify-between p-10 xl:p-14 bg-[#F4F4F5] border-r border-zinc-200 overflow-hidden">
+      <!-- Subtle 24px engineering grid -->
       <div
-        class="absolute inset-0 z-[1] pointer-events-none"
-        style="background: linear-gradient(90deg, rgba(248,250,252,.94) 0%, rgba(248,250,252,.72) 42%, rgba(248,250,252,0) 72%)"
+        class="pointer-events-none absolute inset-0 opacity-60"
+        style="
+          background-image:
+            linear-gradient(to right, rgba(161, 161, 170, 0.16) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(161, 161, 170, 0.16) 1px, transparent 1px);
+          background-size: 24px 24px;
+        "
       />
 
       <!-- Top Brand Header -->
-      <div class="relative z-10 flex items-center">
+      <div class="relative z-10 flex items-center justify-between gap-4">
         <BrandLogo size="lg" show-subtitle />
+        <span class="font-mono text-[11px] font-medium text-zinc-600 bg-white border border-zinc-200 px-2.5 py-1 rounded-[6px]">
+          Ops Workbench v2.2
+        </span>
       </div>
 
-      <!-- Center Hero & Compact Chips (positioned slightly upward, leaving bottom-right open for 3D geometry) -->
-      <div class="relative z-10 max-w-xl my-auto pb-[12vh]">
-        <h1 class="text-[34px] xl:text-[38px] font-bold tracking-tight text-slate-900 leading-[1.2] m-0">
-          <span class="block whitespace-nowrap">面向现代运维团队的</span>
-          <span class="block whitespace-nowrap"><span class="text-blue-600">云原生基础设施</span>控制台</span>
-        </h1>
-
-        <p class="mt-4 text-[15px] text-slate-600 leading-relaxed mb-6 max-w-md">
-          主机、Kubernetes、告警与日志，收敛到同一个工作台。
-        </p>
-
-        <div class="flex flex-wrap gap-2">
-          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
-            <Server class="w-3.5 h-3.5 text-blue-600 shrink-0" />
-            <span>主机与终端审计</span>
-          </span>
-          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
-            <Boxes class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span>K8s 多集群巡检</span>
-          </span>
-          <span class="inline-flex items-center gap-1.5 bg-white/80 border border-slate-200 rounded-full px-3 py-1 text-xs text-slate-600">
-            <Activity class="w-3.5 h-3.5 text-sky-600 shrink-0" />
-            <span>告警与日志</span>
-          </span>
+      <!-- Center Headline + Authentic IDE Workbench Wireframe Preview -->
+      <div class="relative z-10 max-w-xl my-auto py-6 space-y-6">
+        <div>
+          <h1 class="text-[28px] xl:text-[32px] font-semibold tracking-tight text-zinc-900 leading-[1.25] m-0">
+            像使用桌面 IDE 一样<br />洞察与编排云原生基础设施
+          </h1>
+          <p class="mt-3 text-[13.5px] text-zinc-600 leading-relaxed mb-0">
+            将 Kubernetes 多集群资源树、Pod 并排诊断、实时事件流与主机堡垒审计整合进低噪高密度的浅色工程工作台。
+          </p>
         </div>
+
+        <!-- Static Engineering IDE Schematic Card -->
+        <div class="rounded-[6px] border border-zinc-200 bg-white shadow-[var(--shadow-sm)] overflow-hidden">
+          <!-- Window Top Strip -->
+          <div class="h-8 px-3 border-b border-zinc-200 bg-[#FAFAFA] flex items-center justify-between text-[11px] text-zinc-500">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-zinc-300" />
+              <span class="w-2 h-2 rounded-full bg-zinc-300" />
+              <span class="w-2 h-2 rounded-full bg-zinc-300" />
+              <span class="ml-2 font-mono text-zinc-700 font-medium">stratos-workbench · prod-cn-east-1</span>
+            </div>
+            <span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded-[4px] border border-zinc-200 bg-white text-zinc-600">
+              ⌘K
+            </span>
+          </div>
+
+          <!-- Mini 5-Pane Layout Preview -->
+          <div class="grid grid-cols-12 h-[220px] text-[11px]">
+            <!-- Activity Bar -->
+            <div class="col-span-1 bg-[#F4F4F5] border-r border-zinc-200 flex flex-col items-center py-2.5 gap-2.5">
+              <div class="w-5 h-5 rounded-[4px] bg-zinc-900 text-white flex items-center justify-center">
+                <LayoutGrid class="w-3 h-3" />
+              </div>
+              <FolderTree class="w-3.5 h-3.5 text-zinc-500" />
+              <ScrollText class="w-3.5 h-3.5 text-zinc-500" />
+              <Terminal class="w-3.5 h-3.5 text-zinc-500" />
+              <Activity class="w-3.5 h-3.5 text-zinc-500" />
+            </div>
+
+            <!-- Resource Tree -->
+            <div class="col-span-3 bg-[#FAFAFA] border-r border-zinc-200 p-2.5 space-y-1.5 font-mono">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Resources</div>
+              <div class="px-1.5 py-1 rounded-[4px] bg-zinc-200/80 text-zinc-900 font-semibold border-l-2 border-zinc-900 truncate">
+                prod-cn-east
+              </div>
+              <div class="pl-2 space-y-1 text-zinc-600">
+                <div class="flex items-center gap-1.5 truncate">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <span class="truncate">api-gateway-7f8d</span>
+                </div>
+                <div class="flex items-center gap-1.5 truncate">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <span class="truncate">ingress-nginx-2k</span>
+                </div>
+                <div class="flex items-center gap-1.5 truncate">
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                  <span class="truncate">worker-billing-9a</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center Workspace + Bottom Panel -->
+            <div class="col-span-5 bg-white border-r border-zinc-200 flex flex-col">
+              <div class="h-7 border-b border-zinc-200 bg-[#FAFAFA] flex items-center px-2 gap-2 text-[10.5px]">
+                <span class="px-2 py-0.5 bg-white border-b-2 border-zinc-900 font-semibold text-zinc-900">
+                  Pod 概览
+                </span>
+                <span class="text-zinc-500">Logs</span>
+                <span class="text-zinc-500">YAML</span>
+              </div>
+              <div class="flex-1 p-2.5 font-mono text-[10.5px] text-zinc-600 space-y-1">
+                <div class="text-zinc-900 font-semibold">api-gateway-7f8d9b-x4m2</div>
+                <div class="tabular-nums text-zinc-500">IP: 10.244.3.18 · Node: k8s-node-04</div>
+                <div class="pt-1 flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" />Running
+                  </span>
+                  <span class="tabular-nums text-zinc-500">CPU 142m / 500m</span>
+                </div>
+              </div>
+              <div class="h-14 border-t border-zinc-200 bg-[#FAFAFA] px-2.5 py-1.5 font-mono text-[10px] text-zinc-500 space-y-0.5">
+                <div class="text-zinc-800 font-semibold">Events (2) · Problems (1)</div>
+                <div class="truncate">14:22:08 Normal · Pulled container image</div>
+              </div>
+            </div>
+
+            <!-- Right Inspector -->
+            <div class="col-span-3 bg-[#FAFAFA] p-2.5 space-y-1.5 font-mono">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Inspector</div>
+              <div class="text-zinc-900 font-semibold truncate">Pod 属性</div>
+              <div class="flex justify-between text-[10px] text-zinc-500">
+                <span>QoS</span>
+                <span class="text-zinc-800">Burstable</span>
+              </div>
+              <div class="flex justify-between text-[10px] text-zinc-500 tabular-nums">
+                <span>Restarts</span>
+                <span class="text-zinc-800">0</span>
+              </div>
+              <div class="pt-1 flex gap-1">
+                <span class="px-1.5 py-0.5 rounded-[4px] border border-zinc-200 bg-white text-[10px] text-zinc-700">Logs</span>
+                <span class="px-1.5 py-0.5 rounded-[4px] border border-zinc-200 bg-white text-[10px] text-zinc-700">Exec</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Monospace Meta -->
+      <div class="relative z-10 flex items-center justify-between text-xs text-zinc-500 pt-4 border-t border-zinc-200 font-mono">
+        <span>LDAP · OAuth2 SSO · MFA 两步验证</span>
+        <span class="text-zinc-400">Linux ARM64 / x86_64 Offline</span>
       </div>
     </section>
 
-    <!-- Right Auth Form Panel (Glassmorphic Card) -->
-    <section class="relative flex-1 flex flex-col justify-center items-center px-6 py-10 sm:px-10 bg-white lg:bg-slate-50/40">
-      <div class="mat-glass w-full max-w-[420px] rounded-2xl p-7 sm:p-8 shadow-[var(--shadow-lg)]">
+    <!-- Right Solid White Auth Surface -->
+    <section class="flex-1 flex flex-col justify-center items-center px-6 py-10 sm:px-10 bg-white">
+      <div class="w-full max-w-[380px]">
         <!-- Mobile Brand Header -->
         <div class="lg:hidden mb-8 flex items-center justify-between">
           <BrandLogo size="md" show-subtitle />
         </div>
 
-        <div class="mb-7">
-          <h2 class="text-2xl font-bold tracking-tight text-slate-900 m-0">
-            欢迎回来
+        <div class="mb-6">
+          <h2 class="text-xl font-semibold tracking-tight text-zinc-900 m-0">
+            登录工作台
           </h2>
-          <p class="text-sm text-slate-500 mt-1.5 mb-0">
-            使用工作台账号登录
+          <p class="text-xs text-zinc-500 mt-1.5 mb-0">
+            输入您的 {{ systemStore.displayName }} 工程账号凭证以继续
           </p>
         </div>
 
@@ -63,7 +157,6 @@
           :model="loginForm"
           :rules="rules"
           label-position="top"
-          hide-required-asterisk
           class="stratos-login-form"
           size="large"
           @submit.prevent="handleLogin"
@@ -90,7 +183,7 @@
           </el-form-item>
 
           <el-form-item v-if="captchaEnabled" label="图形验证码" prop="captchaCode">
-            <div class="flex items-stretch gap-2.5 w-full">
+            <div class="flex items-stretch gap-2 w-full">
               <el-input
                 v-model="loginForm.captchaCode"
                 placeholder="请输入验证码"
@@ -100,35 +193,34 @@
               />
               <button
                 type="button"
-                class="w-[126px] h-[40px] shrink-0 rounded-lg border border-slate-200 bg-slate-50 hover:border-slate-300 overflow-hidden flex items-center justify-center cursor-pointer transition-colors p-0"
+                class="w-[120px] h-[40px] shrink-0 rounded-[6px] border border-zinc-200 bg-zinc-50 hover:border-zinc-300 overflow-hidden flex items-center justify-center cursor-pointer transition-colors p-0"
                 title="点击刷新验证码"
                 @click="refreshCaptcha"
               >
                 <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="w-full h-full object-cover" />
-                <span v-else-if="captchaError" class="text-xs text-rose-500">点击重试</span>
-                <span v-else class="text-xs text-slate-400">加载中...</span>
+                <span v-else class="text-xs text-zinc-400">加载中...</span>
               </button>
             </div>
           </el-form-item>
 
-          <!-- LDAP Notice -->
           <div
             v-if="ldapEnabled"
-            class="mb-4 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-3 py-2 text-xs text-blue-700"
+            class="mb-4 flex items-center gap-2 rounded-[6px] border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700"
           >
             <el-icon class="shrink-0"><Connection /></el-icon>
-            <span>已启用 LDAP 认证，支持使用企业域账号直接登录</span>
+            <span>已启用 LDAP 认证，支持使用企业域账号登录</span>
           </div>
 
-          <div class="flex items-center mb-5">
+          <div class="flex items-center justify-between mb-5">
             <el-checkbox v-model="loginForm.remember">记住登录名</el-checkbox>
+            <span class="font-mono text-[11px] text-zinc-400">TLS / RBAC</span>
           </div>
 
           <el-form-item class="mb-0">
             <el-button
               type="primary"
               :loading="loading"
-              class="w-full h-11 text-[14.5px] font-semibold rounded-lg"
+              class="w-full h-10 text-[13.5px] font-semibold rounded-[6px]"
               @click="handleLogin"
             >
               登录控制台
@@ -136,7 +228,7 @@
           </el-form-item>
         </el-form>
 
-        <p class="lg:hidden mt-8 text-center text-xs text-slate-400">
+        <p class="mt-8 text-center text-xs text-zinc-400 font-mono">
           {{ systemStore.displayName }} · {{ systemStore.displayDescription }}
         </p>
       </div>
@@ -149,9 +241,8 @@ import { reactive, ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, type FormInstance } from 'element-plus'
 import { User, Lock, Key, Connection } from '@element-plus/icons-vue'
-import { Activity, Boxes, Server } from 'lucide-vue-next'
+import { Activity, FolderTree, LayoutGrid, ScrollText, Terminal } from 'lucide-vue-next'
 import BrandLogo from '@/components/brand/BrandLogo.vue'
-import K8sSpatialCanvas from '@/components/three/K8sSpatialCanvas.vue'
 import { useUserStore } from '@/stores/user'
 import { useSystemStore } from '@/stores/system'
 import request from '@/utils/request'
@@ -168,7 +259,6 @@ const loading = ref(false)
 const captchaImage = ref('')
 const captchaId = ref('')
 const captchaEnabled = ref(true)
-const captchaError = ref(false)
 const ldapEnabled = ref(false)
 
 const loginForm = reactive({
@@ -208,15 +298,14 @@ const loadPublicConfig = async () => {
 const refreshCaptcha = async () => {
   if (!captchaEnabled.value) return
 
-  captchaError.value = false
   try {
     captchaImage.value = ''
     const res: any = await request.get('/api/v1/captcha')
     captchaImage.value = res.image
     captchaId.value = res.captchaId
     loginForm.captchaId = res.captchaId
-  } catch {
-    captchaError.value = true
+  } catch (error) {
+    ElMessage.error('获取验证码失败')
   }
 }
 
@@ -319,19 +408,19 @@ onMounted(async () => {
 
 <style scoped>
 .stratos-login-form :deep(.el-form-item__label) {
-  color: #334155;
-  font-size: 13px;
+  color: #27272A;
+  font-size: 12.5px;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   line-height: 1.4;
 }
 
 .stratos-login-form :deep(.el-form-item) {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .stratos-login-form :deep(.el-input__wrapper) {
-  height: 42px;
+  height: 40px;
   padding: 0 12px;
 }
 </style>

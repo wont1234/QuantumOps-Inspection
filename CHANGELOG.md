@@ -9,6 +9,18 @@ All notable changes to this project will be documented in this file.
 - **登录页可读性与减字重构（`Login.vue`）**：新增左侧渐隐可读性遮罩并下调粒子预算至 700；移除顶部徽章、eyebrow 胶囊、3 张大功能卡片及底部冗余信息，收敛为品牌 Logo、两行受控不拆词 H1、单句副标题与 3 个紧凑能力胶囊；移除登录表单必填星号、冗余页脚与「安全加密会话」文案，并为图形验证码补充失败态「点击重试」交互。
 - **Kubernetes 集群总览去噪与真实口径对齐（`ClusterOverview.vue`）**：精简 Hero 副标题，移除与图表图例重复的两个图表副标题；移除 `ResourceMetricBar` 上写死的 `:request="55"` / `:request="60"` 假数据绑定，避免渲染失真的 Request 阈值标线。
 
+## ✨ [v2.2.0] - 2026-12-02
+
+### Light Engineering Tooling 视觉统一 & 五栏「Kubernetes Ops Workbench」IDE 工作台
+- **品牌标识重构（Strata Mark 单色极简几何标）**：重绘 `web/public/stratos-favicon.svg` 与 `BrandLogo.vue` 为 `#18181B` 高对比单色几何双折层标志，在 16px Favicon 与 36px 品牌尺寸下保持锐利辨识度。
+- **全站工程工具风格统一（基于既有 `--saas-*` / `--el-*` Token）**：整体收紧为 VS Code Light Modern / JetBrains New UI / Linear 克制风格（`#FAFAFA` 画布、`#F4F4F5` 辅助栏、`#FFFFFF` 实底编辑与表格区、`#E4E4E7` 1px 细分隔线、`6px` 圆角、`2px` 选中指示条、键盘 `focus-visible` 高亮环），去除 3D 画布与业务区毛玻璃，健康状态色专用于资源状态指示。
+- **主界面与登录页同步改版**：重做 `Login.vue`（左栏 IDE 五栏架构线框图 + 右栏纯白碳墨认证表单）、`Layout.vue`（支持 K8s Workbench 独立全屏壳层避免双侧栏套娃）、`Dashboard.vue` 与 `ClusterTopology.vue`。
+- **Kubernetes Ops Workbench 五栏 IDE（`components/k8s/workbench/`）**：
+  - 左侧 `48px` Activity Bar（总览 / 资源 / 日志 / 终端 / 事件 / 设置）+ 可收起第二栏资源导航树（集群 / 命名空间 / 工作负载 / Pod / 节点）；
+  - 中央多标签工作区支持 `Pod 概览 / 日志 / 终端 / YAML` **分屏并排**；
+  - 底部可折叠诊断面板（`Problems` / `Events` / `Logs`）与右侧上下文属性 `Inspector` 实时联动；
+  - 落地新版集群总览（`/kubernetes/overview`）与 Pod 详情（`/kubernetes/clusters/:clusterId/namespaces/:namespace/pods/:podName`），完整保留 loading / empty / error / stale / partial / readonly 六态与 `Ctrl+K/B/J/I` 快捷键。
+
 ## ✨ [v2.1.0] - 2026-12-02
 
 ### Kubernetes 四层设计体系（材质 → 动效 → 3D 空间 → 组件系统）与核心视图重构

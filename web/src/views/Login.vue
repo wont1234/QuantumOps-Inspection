@@ -1,130 +1,218 @@
 <template>
-  <div class="login-container">
-    <!-- 左侧：品牌展示区 -->
-    <div class="brand-section">
-      <div class="curved-divider"></div>
-      <div class="brand-content">
-        <h1 class="brand-title">{{ systemStore.systemName }} {{ systemStore.systemDescription }}</h1>
-        <div class="brand-slogan">
-          <span>高效</span>
-          <span>安全</span>
-          <span>便捷</span>
+  <div class="min-h-screen w-full flex flex-col lg:flex-row bg-white text-slate-900">
+    <!-- Left Showcase Panel (Light Architectural SaaS Canvas) -->
+    <section class="relative hidden lg:flex lg:w-[54%] flex-col justify-between p-10 xl:p-14 bg-slate-50 border-r border-slate-200/90 overflow-hidden">
+      <!-- Subtle architectural dot-grid & soft ambient radial glow -->
+      <div
+        class="pointer-events-none absolute inset-0 opacity-70"
+        style="
+          background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+          background-size: 24px 24px;
+        "
+      />
+      <div
+        class="pointer-events-none absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full blur-3xl"
+        style="background: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, transparent 70%);"
+      />
+      <div
+        class="pointer-events-none absolute -bottom-24 right-0 w-[420px] h-[420px] rounded-full blur-3xl"
+        style="background: radial-gradient(circle, rgba(79, 70, 229, 0.09) 0%, transparent 70%);"
+      />
+
+      <!-- Top Brand Header -->
+      <div class="relative z-10 flex items-center justify-between gap-4">
+        <BrandLogo size="lg" show-subtitle />
+        <UiBadge variant="primary" dot pulse>Enterprise Cloud Ops</UiBadge>
+      </div>
+
+      <!-- Center Hero & Feature Cards -->
+      <div class="relative z-10 max-w-xl my-auto py-8">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-xs text-xs font-medium text-slate-600 mb-5">
+          <ShieldCheck class="w-3.5 h-3.5 text-blue-600" />
+          <span>统一可观测 · 多集群编排 · 零信任堡垒审计</span>
         </div>
-        <p class="brand-subtitle">一键通达所有应用</p>
-        <div class="brand-illustration">
-          <svg viewBox="0 0 400 300" class="illustration-svg">
-            <!-- 平台基座 -->
-            <rect x="100" y="200" width="200" height="20" rx="4" fill="url(#goldGradient)" opacity="0.4"/>
-            <rect x="120" y="180" width="160" height="20" rx="4" fill="url(#goldGradient)" opacity="0.6"/>
-            <rect x="140" y="160" width="120" height="20" rx="4" fill="url(#goldGradient)" opacity="0.8"/>
 
-            <!-- 服务器/中心节点 -->
-            <rect x="180" y="100" width="40" height="60" rx="4" fill="url(#goldGradient)" opacity="0.9"/>
-            <circle cx="200" cy="90" r="15" fill="url(#goldGradient)" opacity="0.8"/>
+        <h1 class="text-[34px] xl:text-[38px] font-bold tracking-tight text-slate-900 leading-[1.2] m-0">
+          面向现代运维团队的
+          <span class="text-blue-600">云原生基础设施</span>
+          控制台
+        </h1>
 
-            <!-- 连接线 -->
-            <line x1="200" y1="75" x2="150" y2="50" stroke="url(#goldGradient)" stroke-width="2" opacity="0.7"/>
-            <line x1="200" y1="75" x2="250" y2="50" stroke="url(#goldGradient)" stroke-width="2" opacity="0.7"/>
-            <line x1="200" y1="75" x2="200" y2="40" stroke="url(#goldGradient)" stroke-width="2" opacity="0.7"/>
+        <p class="mt-4 text-[15px] text-slate-600 leading-relaxed mb-8">
+          将主机资产、Kubernetes 多集群巡检、实时指标告警与日志检索收敛到同一套轻量直观的工作台，让每一次排障都清晰可控。
+        </p>
 
-            <!-- 小图标节点 -->
-            <circle cx="150" cy="50" r="8" fill="url(#goldGradient)" opacity="0.9"/>
-            <circle cx="250" cy="50" r="8" fill="url(#goldGradient)" opacity="0.9"/>
-            <circle cx="200" cy="40" r="8" fill="url(#goldGradient)" opacity="0.9"/>
+        <div class="grid gap-3.5">
+          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div class="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+              <Server class="w-4.5 h-4.5" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-900">主机资产与 Web 终端审计</span>
+                <span class="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
+                  SSH / Asciinema
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1 mb-0">
+                集中纳管多云主机与凭据权限，完整录屏与操作留痕保障生产合规。
+              </p>
+            </div>
+          </div>
 
-            <!-- 装饰元素 -->
-            <rect x="80" y="220" width="30" height="30" rx="4" fill="url(#goldGradient)" opacity="0.3"/>
-            <rect x="290" y="220" width="30" height="30" rx="4" fill="url(#goldGradient)" opacity="0.3"/>
+          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <Boxes class="w-4.5 h-4.5" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-900">Kubernetes 多集群深度巡检</span>
+                <span class="text-[11px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-full">
+                  K8s Inspection
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1 mb-0">
+                一站式洞察节点负载、工作负载诊断与配置合规状态，一键生成巡检报告。
+              </p>
+            </div>
+          </div>
 
-            <!-- 定义渐变 -->
-            <defs>
-              <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#D4AF37;stop-opacity:1" />
-                <stop offset="50%" style="stop-color:#FFD700;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#FFA500;stop-opacity:1" />
-              </linearGradient>
-            </defs>
-          </svg>
+          <div class="flex items-start gap-3.5 p-4 rounded-xl bg-white/95 border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div class="w-9 h-9 rounded-lg bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+              <Activity class="w-4.5 h-4.5" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-900">可观测告警与日志中心</span>
+                <span class="text-[11px] font-mono text-sky-700 bg-sky-50 border border-sky-200/70 px-2 py-0.5 rounded-full">
+                  Alert & Logs
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1 mb-0">
+                联动故障中心、拨测巡检与高吞吐日志检索，缩短故障定位时间。
+              </p>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- 右侧：登录表单区 -->
-    <div class="login-section">
-      <div class="login-wrapper">
-        <div class="login-header">
-          <h2>用户登录</h2>
-          <div class="header-line"></div>
+      <!-- Bottom Security Footer -->
+      <div class="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-4 border-t border-slate-200/70">
+        <span>支持 LDAP 域认证 · OAuth2 SSO · MFA 两步验证</span>
+        <span class="font-mono text-slate-400">ARM64 / x86_64 Ready</span>
+      </div>
+    </section>
+
+    <!-- Right Auth Form Panel -->
+    <section class="flex-1 flex flex-col justify-center items-center px-6 py-10 sm:px-10 bg-white">
+      <div class="w-full max-w-[400px]">
+        <!-- Mobile Brand Header -->
+        <div class="lg:hidden mb-8 flex items-center justify-between">
+          <BrandLogo size="md" show-subtitle />
         </div>
 
-        <el-form :model="loginForm" :rules="rules" ref="formRef" class="login-form" size="large">
-          <el-form-item prop="username">
+        <div class="mb-7">
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 m-0">
+            欢迎回来
+          </h2>
+          <p class="text-sm text-slate-500 mt-1.5 mb-0">
+            登录您的 {{ systemStore.displayName }} 工作台账号以继续
+          </p>
+        </div>
+
+        <el-form
+          ref="formRef"
+          :model="loginForm"
+          :rules="rules"
+          label-position="top"
+          class="stratos-login-form"
+          size="large"
+          @submit.prevent="handleLogin"
+        >
+          <el-form-item label="用户名" prop="username">
             <el-input
               v-model="loginForm.username"
-              placeholder="请输入用户名"
+              placeholder="请输入用户名或邮箱"
               :prefix-icon="User"
+              autocomplete="username"
             />
           </el-form-item>
 
-          <el-form-item prop="password">
+          <el-form-item label="密码" prop="password">
             <el-input
               v-model="loginForm.password"
               type="password"
-              placeholder="请输入密码"
+              placeholder="请输入登录密码"
               show-password
               :prefix-icon="Lock"
+              autocomplete="current-password"
               @keyup.enter="handleLogin"
             />
           </el-form-item>
 
-          <el-form-item prop="captchaCode" v-if="captchaEnabled">
-            <div class="captcha-wrapper">
+          <el-form-item v-if="captchaEnabled" label="图形验证码" prop="captchaCode">
+            <div class="flex items-stretch gap-2.5 w-full">
               <el-input
                 v-model="loginForm.captchaCode"
                 placeholder="请输入验证码"
                 :prefix-icon="Key"
+                class="flex-1"
                 @keyup.enter="handleLogin"
               />
-              <div class="captcha-image" @click="refreshCaptcha">
-                <img v-if="captchaImage" :src="captchaImage" alt="验证码" />
-                <span v-else class="captcha-loading">加载中...</span>
-              </div>
+              <button
+                type="button"
+                class="w-[126px] h-[40px] shrink-0 rounded-lg border border-slate-200 bg-slate-50 hover:border-slate-300 overflow-hidden flex items-center justify-center cursor-pointer transition-colors p-0"
+                title="点击刷新验证码"
+                @click="refreshCaptcha"
+              >
+                <img v-if="captchaImage" :src="captchaImage" alt="验证码" class="w-full h-full object-cover" />
+                <span v-else class="text-xs text-slate-400">加载中...</span>
+              </button>
             </div>
           </el-form-item>
 
-          <!-- LDAP 提示 -->
-          <div v-if="ldapEnabled" class="ldap-hint">
-            <el-icon><Connection /></el-icon>
-            <span>已启用 LDAP 认证，支持使用域账号登录</span>
+          <!-- LDAP Notice -->
+          <div
+            v-if="ldapEnabled"
+            class="mb-4 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-3 py-2 text-xs text-blue-700"
+          >
+            <el-icon class="shrink-0"><Connection /></el-icon>
+            <span>已启用 LDAP 认证，支持使用企业域账号直接登录</span>
           </div>
 
-          <el-form-item>
-            <div class="form-options">
-              <el-checkbox v-model="loginForm.remember">记住登录名</el-checkbox>
-            </div>
-          </el-form-item>
+          <div class="flex items-center justify-between mb-5">
+            <el-checkbox v-model="loginForm.remember">记住登录名</el-checkbox>
+            <span class="text-xs text-slate-400">安全加密会话</span>
+          </div>
 
-          <el-form-item>
+          <el-form-item class="mb-0">
             <el-button
               type="primary"
-              @click="handleLogin"
               :loading="loading"
-              class="login-button"
+              class="w-full h-11 text-[14.5px] font-semibold rounded-lg"
+              @click="handleLogin"
             >
-              登录
+              登录控制台
             </el-button>
           </el-form-item>
         </el-form>
+
+        <p class="mt-8 text-center text-xs text-slate-400">
+          {{ systemStore.displayName }} · {{ systemStore.displayDescription }}
+        </p>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage, FormInstance } from 'element-plus'
+import { ElMessage, type FormInstance } from 'element-plus'
 import { User, Lock, Key, Connection } from '@element-plus/icons-vue'
+import { Activity, Boxes, Server, ShieldCheck } from 'lucide-vue-next'
+import BrandLogo from '@/components/brand/BrandLogo.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
 import { useUserStore } from '@/stores/user'
 import { useSystemStore } from '@/stores/system'
 import request from '@/utils/request'
@@ -140,8 +228,8 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const captchaImage = ref('')
 const captchaId = ref('')
-const captchaEnabled = ref(true) // 默认开启验证码
-const ldapEnabled = ref(false) // LDAP是否启用
+const captchaEnabled = ref(true)
+const ldapEnabled = ref(false)
 
 const loginForm = reactive({
   username: '',
@@ -151,7 +239,6 @@ const loginForm = reactive({
   remember: false
 })
 
-// 动态验证规则
 const rules = computed(() => ({
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
@@ -160,14 +247,12 @@ const rules = computed(() => ({
     : []
 }))
 
-// 加载公开配置
 const loadPublicConfig = async () => {
   try {
     const res = await getPublicConfig()
     if (res) {
       captchaEnabled.value = res.enableCaptcha !== false
       ldapEnabled.value = res.ldapEnabled === true
-      // 更新系统配置store（用于显示系统名称、Logo、更新页面标题和favicon）
       systemStore.updateConfig({
         systemName: res.systemName,
         systemLogo: res.systemLogo,
@@ -176,12 +261,10 @@ const loadPublicConfig = async () => {
     }
   } catch (error) {
     console.error('加载公开配置失败', error)
-    // 默认开启验证码
     captchaEnabled.value = true
   }
 }
 
-// 获取验证码
 const refreshCaptcha = async () => {
   if (!captchaEnabled.value) return
 
@@ -221,11 +304,8 @@ const handleLogin = async () => {
           captchaCode: loginForm.captchaCode
         })
 
-        // 检查是否需要MFA验证
         if (res.requireMfa) {
-          // 将mfaToken存入sessionStorage，避免URL传递的问题
           sessionStorage.setItem('mfaToken', res.mfaToken)
-          // 跳转到MFA验证页面
           await router.push({
             path: '/mfa/verify',
             query: {
@@ -235,16 +315,13 @@ const handleLogin = async () => {
           return
         }
 
-        // 检查是否需要强制设置MFA
         if (res.requireSetup) {
-          // 设置强制MFA标记，路由守卫会用此标记阻止访问其他页面
           localStorage.setItem('mfa_setup_required', 'true')
           ElMessage.warning('系统已开启强制MFA，请先设置两步验证')
           await router.push('/mfa-settings')
           return
         }
 
-        // 如果选择了记住登录名，保存到本地
         if (loginForm.remember) {
           localStorage.setItem('rememberedUsername', loginForm.username)
         } else {
@@ -254,40 +331,29 @@ const handleLogin = async () => {
         ElMessage.success('登录成功')
         await warmUserMenuCache()
 
-        // 检查是否有重定向URL（用于OAuth2 SSO流程）
         const redirectUrl = route.query.redirect as string
         if (redirectUrl) {
-          // 如果是外部URL（OAuth2授权回调），直接跳转
           if (redirectUrl.startsWith('http://') || redirectUrl.startsWith('https://')) {
             window.location.href = redirectUrl
           } else {
-            // 内部路由
             await router.push(redirectUrl)
           }
         } else {
           await router.push('/')
         }
       } catch (error: any) {
-
-        // 提取错误消息 - 支持多种错误对象格式
         let errorMessage = '登录失败'
         if (error) {
-          // 优先使用message字段
           if (error.message && typeof error.message === 'string' && error.message !== '400') {
             errorMessage = error.message
-          }
-          // 其次尝试response.data.message
-          else if (error.response && error.response.data && error.response.data.message) {
+          } else if (error.response && error.response.data && error.response.data.message) {
             errorMessage = error.response.data.message
-          }
-          // 如果message字段是"400"等状态码字符串，尝试其他字段
-          else if (error.response && error.response.data && error.response.data.data) {
+          } else if (error.response && error.response.data && error.response.data.data) {
             errorMessage = error.response.data.data
           }
         }
 
         ElMessage.error(errorMessage)
-        // 登录失败后刷新验证码
         refreshCaptcha()
         loginForm.captchaCode = ''
       } finally {
@@ -311,387 +377,20 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.login-container {
-  display: flex;
-  min-height: 100vh;
-  background: #ffffff;
-  position: relative;
-  overflow: hidden;
-}
-
-/* 左侧品牌区 - 黑白风格 */
-.brand-section {
-  flex: 0 0 62%;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-}
-
-/* 微妙的灰色渐变背景 */
-.brand-section::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background:
-    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.03) 0%, transparent 50%),
-    radial-gradient(circle at 80% 70%, rgba(255, 255, 255, 0.02) 0%, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.015) 0%, transparent 60%);
-  animation: shimmer 15s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  0%, 100% { opacity: 0.8; }
-  50% { opacity: 1; }
-}
-
-/* 曲线分割效果 - 金色保留 */
-.curved-divider {
-  position: absolute;
-  right: -15%;
-  top: 0;
-  width: 30%;
-  height: 100%;
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(255, 215, 0, 0.15) 50%, rgba(255, 165, 0, 0.2) 100%);
-  clip-path: polygon(
-    30% 0%,
-    70% 0%,
-    100% 5%,
-    100% 95%,
-    70% 100%,
-    30% 100%,
-    0% 95%,
-    0% 5%
-  );
-  box-shadow: -10px 0 30px rgba(212, 175, 55, 0.35);
-}
-
-.brand-section::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  right: -20%;
-  width: 80%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.02) 0%, transparent 70%);
-  animation: float 20s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-20px) rotate(5deg); }
-}
-
-.brand-content {
-  text-align: center;
-  color: #ffffff;
-  z-index: 1;
-  padding: 60px;
-}
-
-.brand-title {
-  font-size: 52px;
-  font-weight: 700;
-  margin-bottom: 40px;
-  letter-spacing: 3px;
-  color: #ffffff;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-}
-
-.brand-slogan {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  margin-bottom: 30px;
-  font-size: 32px;
-  font-weight: 600;
-}
-
-.brand-slogan span {
-  padding: 12px 28px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #ffffff;
-}
-
-.brand-subtitle {
-  font-size: 20px;
-  opacity: 0.9;
-  margin-bottom: 80px;
-  letter-spacing: 2px;
-  font-weight: 300;
-  color: #cccccc;
-}
-
-.brand-illustration {
-  max-width: 450px;
-  margin: 0 auto;
-}
-
-.illustration-svg {
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.3));
-}
-
-/* 右侧登录区 - 白色背景 */
-.login-section {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  background: #ffffff;
-  padding: 60px 80px;
-  position: relative;
-}
-
-/* 金色边框装饰保留 */
-.login-section::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 10%;
-  width: 2px;
-  height: 80%;
-  background: linear-gradient(180deg, transparent 0%, rgba(212, 175, 55, 0.6) 50%, transparent 100%);
-}
-
-.login-wrapper {
-  width: 100%;
-  max-width: 450px;
-}
-
-.login-header {
-  margin-bottom: 50px;
-}
-
-.login-header h2 {
-  font-size: 32px;
-  font-weight: 600;
-  color: #1a1a1a;
-  margin-bottom: 20px;
-}
-
-.header-line {
-  width: 70px;
-  height: 4px;
-  background: linear-gradient(90deg, #D4AF37, #FFD700, #FFA500);
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.4);
-}
-
-.login-form {
-  margin-top: 40px;
-}
-
-.login-form :deep(.el-form-item) {
-  margin-bottom: 32px;
-}
-
-/* 黑白风格输入框 - 金色图标保留 */
-.login-form :deep(.el-input__wrapper) {
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 0 0 1px #e0e0e0 inset;
-  transition: all 0.3s;
-}
-
-.login-form :deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #cccccc inset;
-}
-
-.login-form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #D4AF37 inset, 0 0 15px rgba(212, 175, 55, 0.2);
-  background: #fafafa;
-}
-
-.login-form :deep(.el-input__inner) {
-  font-size: 16px;
-  color: #1a1a1a;
-}
-
-.login-form :deep(.el-input__inner)::placeholder {
-  color: #999999;
-}
-
-.login-form :deep(.el-input__prefix-inner) {
-  color: #D4AF37;
-}
-
-/* 验证码样式 */
-.captcha-wrapper {
-  display: flex;
-  gap: 14px;
-  width: 100%;
-}
-
-.captcha-wrapper :deep(.el-input) {
-  flex: 1;
-}
-
-.captcha-image {
-  flex-shrink: 0;
-  width: 140px;
-  height: 48px;
-  border: 1px solid #e0e0e0;
-  border-radius: 10px;
-  overflow: hidden;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fafafa;
-  transition: all 0.3s;
-}
-
-.captcha-image:hover {
-  border-color: #D4AF37;
-  background: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.25);
-}
-
-.captcha-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.captcha-loading {
+.stratos-login-form :deep(.el-form-item__label) {
+  color: #334155;
   font-size: 13px;
-  color: #999999;
+  font-weight: 600;
+  margin-bottom: 6px;
+  line-height: 1.4;
 }
 
-/* 表单选项 */
-.form-options {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  width: 100%;
+.stratos-login-form :deep(.el-form-item) {
+  margin-bottom: 18px;
 }
 
-.form-options :deep(.el-checkbox__label) {
-  font-size: 15px;
-  color: #666666;
-}
-
-.form-options :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background-color: #D4AF37;
-  border-color: #D4AF37;
-}
-
-.form-options :deep(.el-checkbox__inner) {
-  border-color: #d0d0d0;
-}
-
-/* 登录按钮 - 黑白风格，金色装饰 */
-.login-button {
-  width: 100%;
-  height: 52px;
-  font-size: 17px;
-  font-weight: 500;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-  border: 2px solid #D4AF37;
-  color: #D4AF37;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 0 0 0 rgba(212, 175, 55, 0);
-  transition: all 0.3s;
-}
-
-.login-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15), 0 0 20px rgba(212, 175, 55, 0.3);
-  background: linear-gradient(135deg, #D4AF37 0%, #FFD700 100%);
-  color: #1a1a1a;
-  border-color: #FFD700;
-}
-
-.login-button:active {
-  transform: translateY(0);
-}
-
-/* 响应式设计 */
-@media (max-width: 1200px) {
-  .brand-section {
-    flex: 0 0 55%;
-  }
-
-  .brand-title {
-    font-size: 44px;
-  }
-
-  .brand-slogan {
-    font-size: 28px;
-    gap: 30px;
-  }
-}
-
-@media (max-width: 768px) {
-  .login-container {
-    flex-direction: column;
-  }
-
-  .brand-section {
-    flex: none;
-    min-height: 45vh;
-  }
-
-  .curved-divider {
-    display: none;
-  }
-
-  .brand-title {
-    font-size: 32px;
-  }
-
-  .brand-slogan {
-    font-size: 20px;
-    gap: 20px;
-  }
-
-  .brand-slogan span {
-    padding: 8px 16px;
-  }
-
-  .brand-illustration {
-    max-width: 280px;
-  }
-
-  .login-section {
-    padding: 30px 40px;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .login-wrapper {
-    padding: 20px;
-  }
-}
-
-/* LDAP 提示 */
-.ldap-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  background: linear-gradient(135deg, #f6f8fc 0%, #eef2f9 100%);
-  border: 1px solid #d9e2ef;
-  border-radius: 8px;
-  font-size: 12px;
-  color: #606266;
-}
-
-.ldap-hint .el-icon {
-  color: #409eff;
-  font-size: 14px;
+.stratos-login-form :deep(.el-input__wrapper) {
+  height: 42px;
+  padding: 0 12px;
 }
 </style>

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { getPublicConfig, getBasicConfig } from '@/api/system'
+import { BRAND, resolveBrandDescription, resolveBrandName } from '@/config/brand'
 
 interface SystemState {
   systemName: string
@@ -10,11 +11,16 @@ interface SystemState {
 
 export const useSystemStore = defineStore('system', {
   state: (): SystemState => ({
-    systemName: 'QuantumOps',
+    systemName: BRAND.name,
     systemLogo: '',
-    systemDescription: '量子运维平台',
+    systemDescription: BRAND.cnName,
     loaded: false
   }),
+
+  getters: {
+    displayName: (state) => resolveBrandName(state.systemName),
+    displayDescription: (state) => resolveBrandDescription(state.systemDescription)
+  },
 
   actions: {
     // 加载公开配置（无需认证）
@@ -22,9 +28,9 @@ export const useSystemStore = defineStore('system', {
       try {
         const res = await getPublicConfig()
         if (res) {
-          this.systemName = res.systemName || 'QuantumOps'
+          this.systemName = resolveBrandName(res.systemName)
           this.systemLogo = res.systemLogo || ''
-          this.systemDescription = res.systemDescription || '量子运维平台'
+          this.systemDescription = resolveBrandDescription(res.systemDescription)
           this.loaded = true
           this.updatePageMeta()
         }
@@ -38,9 +44,9 @@ export const useSystemStore = defineStore('system', {
       try {
         const res = await getBasicConfig()
         if (res) {
-          this.systemName = res.systemName || 'QuantumOps'
+          this.systemName = resolveBrandName(res.systemName)
           this.systemLogo = res.systemLogo || ''
-          this.systemDescription = res.systemDescription || '量子运维平台'
+          this.systemDescription = resolveBrandDescription(res.systemDescription)
           this.loaded = true
           this.updatePageMeta()
         }
@@ -52,23 +58,23 @@ export const useSystemStore = defineStore('system', {
     // 更新配置（保存后调用）
     updateConfig(config: { systemName?: string; systemLogo?: string; systemDescription?: string }) {
       if (config.systemName !== undefined) {
-        this.systemName = config.systemName
+        this.systemName = resolveBrandName(config.systemName)
       }
       if (config.systemLogo !== undefined) {
         this.systemLogo = config.systemLogo
       }
       if (config.systemDescription !== undefined) {
-        this.systemDescription = config.systemDescription
+        this.systemDescription = resolveBrandDescription(config.systemDescription)
       }
       this.updatePageMeta()
     },
 
     // 更新页面标题和favicon
     updatePageMeta() {
-      // 更新页面标题
-      document.title = this.systemName || 'QuantumOps'
+      const name = this.displayName
+      const desc = this.displayDescription
+      document.title = desc ? `${name} · ${desc}` : name
 
-      // 更新favicon
       if (this.systemLogo) {
         const link = document.querySelector("link[rel*='icon']") as HTMLLinkElement
         if (link) {

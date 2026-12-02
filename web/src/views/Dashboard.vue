@@ -1,177 +1,373 @@
 <template>
-  <div class="dashboard">
-    <section class="dashboard-command">
-      <div class="command-copy">
-        <div class="command-eyebrow">
-          <span class="page-mark">
-            <el-icon><DataAnalysis /></el-icon>
+  <div ref="dashboardRoot" class="space-y-5 text-slate-900">
+    <!-- Top Hero Bar -->
+    <section class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+            {{ systemStore.displayName }} Overview
           </span>
-          <span>QuantumOps Overview</span>
+          <UiBadge
+            :variant="activeAlertCount > 0 ? 'danger' : 'success'"
+            dot
+            pulse
+          >
+            {{ activeAlertCount > 0 ? `${activeAlertCount} 条待处理告警` : '平台运行健康' }}
+          </UiBadge>
         </div>
-        <h1>运维总览</h1>
-        <p>聚合资产、集群、操作审计与告警事件，快速识别当前平台运行状态。</p>
+
+        <h1 class="mt-2.5 mb-0 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          {{ greetingText }}，{{ userDisplayName }}
+        </h1>
+        <p class="mt-1 mb-0 text-[13.5px] text-slate-500">
+          聚合主机资产、Kubernetes 多集群规模、审计趋势与实时告警，直观掌握全局运行态势。
+        </p>
       </div>
-      <div class="command-actions">
-        <span class="sync-chip"><i></i>实时概览</span>
-        <el-button class="refresh-btn" plain @click="refreshDashboard">
-          <el-icon><Refresh /></el-icon>
-          刷新数据
-        </el-button>
+
+      <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+        <span class="text-xs text-slate-400 font-mono mr-1">
+          更新于 {{ lastUpdated }}
+        </span>
+        <UiButton variant="outline" size="md" :disabled="refreshing" @click="refreshDashboard">
+          <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
+          <span>刷新数据</span>
+        </UiButton>
+        <UiButton
+          variant="primary"
+          size="md"
+          @click="router.push(activeAlertCount > 0 ? '/monitor/fault-centers' : '/asset/hosts')"
+        >
+          <span>{{ activeAlertCount > 0 ? '处理活跃告警' : '进入主机管理' }}</span>
+          <ArrowRight class="w-3.5 h-3.5" />
+        </UiButton>
       </div>
     </section>
 
-    <section class="stats-grid">
-      <article
-        v-for="(stat, index) in topStats"
-        :key="index"
-        class="stat-card"
-        :style="{ '--stat-color': stat.color, '--stat-bg': stat.bg }"
+    <!-- 4-Column KPI Bento Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Hosts -->
+      <UiCard
+        hoverable
+        padding="md"
+        class="cursor-pointer group"
+        @click="router.push('/asset/hosts')"
       >
-        <div class="stat-card-top">
-          <div class="stat-info">
-            <span class="stat-label">{{ stat.label }}</span>
-            <strong class="stat-value">{{ stat.value }}</strong>
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-medium text-slate-500">纳管主机</span>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {{ hostTotalCount }}
+            </div>
           </div>
-          <div class="stat-icon">
-            <el-icon :size="25">
-              <component :is="stat.icon" />
-            </el-icon>
+          <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Server class="w-5 h-5" />
           </div>
         </div>
-        <div class="stat-card-bottom">
-          <span>{{ stat.caption }}</span>
-          <em>{{ stat.badge }}</em>
+        <div class="mt-4">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-slate-500">
+              在线 <strong class="text-slate-700 font-semibold tabular-nums">{{ hostOnlineCount }}</strong> ·
+              离线 <strong class="text-slate-700 font-semibold tabular-nums">{{ hostOfflineCount }}</strong>
+            </span>
+            <span class="font-semibold text-blue-600 tabular-nums">{{ hostOnlineRate }}%</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              class="h-full rounded-full bg-blue-600 transition-all duration-500"
+              :style="{ width: `${hostOnlineRate}%` }"
+            />
+          </div>
         </div>
-      </article>
+      </UiCard>
+
+      <!-- KPI 2: K8s Clusters -->
+      <UiCard
+        hoverable
+        padding="md"
+        class="cursor-pointer group"
+        @click="router.push('/kubernetes/clusters')"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-medium text-slate-500">K8s 集群</span>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {{ clusters.length }}
+            </div>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Boxes class="w-5 h-5" />
+          </div>
+        </div>
+        <div class="mt-4 flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+            节点 {{ totalNodeCount }}
+          </span>
+          <span class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md tabular-nums">
+            Pod {{ totalPodCount }}
+          </span>
+        </div>
+      </UiCard>
+
+      <!-- KPI 3: Operation Audit -->
+      <UiCard
+        hoverable
+        padding="md"
+        class="cursor-pointer group"
+        @click="router.push('/audit/operation-logs')"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-medium text-slate-500">今日操作审计</span>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {{ todayOperationCount }}
+            </div>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <FileClock class="w-5 h-5" />
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-between text-xs">
+          <span class="text-slate-500">近 7 日累计操作</span>
+          <span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md tabular-nums">
+            {{ sevenDayOperationSum }} 次
+          </span>
+        </div>
+      </UiCard>
+
+      <!-- KPI 4: Active Alerts -->
+      <UiCard
+        hoverable
+        padding="md"
+        class="cursor-pointer group"
+        @click="router.push('/monitor/fault-centers')"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-medium text-slate-500">活跃告警事件</span>
+            <div
+              class="mt-2 text-3xl font-bold tracking-tight tabular-nums"
+              :class="activeAlertCount > 0 ? 'text-rose-600' : 'text-slate-900'"
+            >
+              {{ activeAlertCount }}
+            </div>
+          </div>
+          <div
+            class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform"
+            :class="
+              activeAlertCount > 0
+                ? 'bg-rose-50 border-rose-100 text-rose-600'
+                : 'bg-slate-50 border-slate-200 text-slate-600'
+            "
+          >
+            <BellRing class="w-5 h-5" />
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-between text-xs">
+          <span class="text-slate-500 tabular-nums">今日触发 {{ alertTodayCount }}</span>
+          <span class="font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+            启用规则 {{ alertEventStats.enabledRules }}/{{ alertEventStats.totalRules }}
+          </span>
+        </div>
+      </UiCard>
     </section>
 
-    <section class="dashboard-grid">
-      <article class="dashboard-panel host-panel">
-        <header class="panel-header">
+    <!-- Analytics Row 1: K8s Scale & Host Health -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- K8s Resource Overview -->
+      <UiCard padding="none" class="xl:col-span-7 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
           <div>
-            <h2>主机状态分布</h2>
-            <p>在线与离线资产占比</p>
+            <h2 class="text-[15px] font-semibold text-slate-900 m-0">K8s 集群资源分布</h2>
+            <p class="text-xs text-slate-500 mt-0.5 mb-0">各集群节点与 Pod 实例规模对比</p>
           </div>
-          <button class="panel-link" @click="$router.push('/asset/hosts')">
-            查看全部
-            <el-icon><ArrowRight /></el-icon>
-          </button>
-        </header>
-        <div class="panel-body host-panel-body">
-          <div ref="hostStatusChart" class="chart-container chart-container-donut"></div>
-          <div class="status-breakdown">
-            <div class="status-rate">
-              <span>在线率</span>
-              <strong>{{ hostOnlineRate }}%</strong>
-            </div>
-            <div class="status-row">
-              <span><i class="dot online"></i>在线主机</span>
-              <strong>{{ hostOnlineCount }}</strong>
-            </div>
-            <div class="status-row">
-              <span><i class="dot offline"></i>离线主机</span>
-              <strong>{{ hostOfflineCount }}</strong>
-            </div>
-            <div class="status-row muted">
-              <span>资产总量</span>
-              <strong>{{ hostTotalCount }}</strong>
-            </div>
-          </div>
+          <UiButton variant="ghost" size="sm" @click="router.push('/kubernetes/clusters')">
+            <span>查看集群</span>
+            <ArrowRight class="w-3.5 h-3.5" />
+          </UiButton>
         </div>
-      </article>
 
-      <article class="dashboard-panel">
-        <header class="panel-header">
-          <div>
-            <h2>K8s 集群资源概览</h2>
-            <p>节点与 Pod 规模对比</p>
+        <div class="p-5">
+          <div class="grid grid-cols-3 gap-3 mb-4">
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+              <span class="text-[11.5px] text-slate-500 block">集群数量</span>
+              <strong class="text-lg font-bold text-slate-900 tabular-nums mt-0.5 block">{{ clusters.length }}</strong>
+            </div>
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+              <span class="text-[11.5px] text-slate-500 block">节点总数</span>
+              <strong class="text-lg font-bold text-slate-900 tabular-nums mt-0.5 block">{{ totalNodeCount }}</strong>
+            </div>
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+              <span class="text-[11.5px] text-slate-500 block">Pod 总数</span>
+              <strong class="text-lg font-bold text-slate-900 tabular-nums mt-0.5 block">{{ totalPodCount }}</strong>
+            </div>
           </div>
-          <button class="panel-link" @click="$router.push('/kubernetes/clusters')">
-            查看全部
-            <el-icon><ArrowRight /></el-icon>
-          </button>
-        </header>
-        <div class="panel-metrics">
+
+          <div ref="k8sResourceChart" class="w-full h-[260px]" />
+        </div>
+      </UiCard>
+
+      <!-- Host Status Distribution -->
+      <UiCard padding="none" class="xl:col-span-5 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
           <div>
-            <strong>{{ totalNodeCount }}</strong>
-            <span>节点总数</span>
+            <h2 class="text-[15px] font-semibold text-slate-900 m-0">主机资产健康度</h2>
+            <p class="text-xs text-slate-500 mt-0.5 mb-0">Agent 实时连通性与在线率</p>
           </div>
-          <div>
-            <strong>{{ totalPodCount }}</strong>
-            <span>Pod 总数</span>
+          <UiButton variant="ghost" size="sm" @click="router.push('/asset/hosts')">
+            <span>主机列表</span>
+            <ArrowRight class="w-3.5 h-3.5" />
+          </UiButton>
+        </div>
+
+        <div class="p-5 grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
+          <div class="sm:col-span-7">
+            <div ref="hostStatusChart" class="w-full h-[250px]" />
           </div>
-          <div>
-            <strong>{{ clusters.length }}</strong>
-            <span>集群数量</span>
+          <div class="sm:col-span-5 space-y-2.5">
+            <div class="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5">
+              <span class="text-xs text-slate-500 block">整体在线率</span>
+              <strong class="text-2xl font-bold text-slate-900 tabular-nums mt-1 block">
+                {{ hostOnlineRate }}%
+              </strong>
+            </div>
+            <div class="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
+              <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-emerald-500" />
+                在线主机
+              </span>
+              <strong class="text-sm font-semibold text-slate-900 tabular-nums">{{ hostOnlineCount }}</strong>
+            </div>
+            <div class="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
+              <span class="inline-flex items-center gap-1.5 text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-slate-300" />
+                离线主机
+              </span>
+              <strong class="text-sm font-semibold text-slate-900 tabular-nums">{{ hostOfflineCount }}</strong>
+            </div>
+            <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+              <span class="text-slate-500">资产总量</span>
+              <strong class="text-sm font-semibold text-slate-700 tabular-nums">{{ hostTotalCount }}</strong>
+            </div>
           </div>
         </div>
-        <div ref="k8sResourceChart" class="chart-container"></div>
-      </article>
+      </UiCard>
     </section>
 
-    <section class="dashboard-grid dashboard-grid-lower">
-      <article class="dashboard-panel trend-panel">
-        <header class="panel-header">
+    <!-- Analytics Row 2: Operation Trend & Alerts -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Operation Audit Trend -->
+      <UiCard padding="none" class="xl:col-span-7 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
           <div>
-            <h2>操作趋势</h2>
-            <p>最近 7 天操作记录</p>
+            <h2 class="text-[15px] font-semibold text-slate-900 m-0">操作审计趋势</h2>
+            <p class="text-xs text-slate-500 mt-0.5 mb-0">最近 7 天平台操作行为频次变化</p>
           </div>
-          <button class="panel-link" @click="$router.push('/audit/operation-logs')">
-            查看全部
-            <el-icon><ArrowRight /></el-icon>
-          </button>
-        </header>
-        <div ref="operationTrendChart" class="chart-container"></div>
-      </article>
-
-      <article class="dashboard-panel alert-panel">
-        <header class="panel-header">
-          <div>
-            <h2>告警统计</h2>
-            <p>按告警类型聚合</p>
-          </div>
-          <button class="panel-link" @click="$router.push('/monitor/fault-centers')">
-            查看全部
-            <el-icon><ArrowRight /></el-icon>
-          </button>
-        </header>
-        <div class="alert-summary">
-          <div>
-            <span>今日事件</span>
-            <strong>{{ alertTodayCount }}</strong>
-          </div>
-          <div>
-            <span>预告警</span>
-            <strong>{{ alertPendingCount }}</strong>
+          <div class="flex items-center gap-2">
+            <UiBadge variant="neutral">峰值 {{ sevenDayPeakCount }} 次/日</UiBadge>
+            <UiButton variant="ghost" size="sm" @click="router.push('/audit/operation-logs')">
+              <span>操作日志</span>
+              <ArrowRight class="w-3.5 h-3.5" />
+            </UiButton>
           </div>
         </div>
-        <div ref="alertStatsChart" class="chart-container chart-container-donut"></div>
-      </article>
+        <div class="p-5">
+          <div ref="operationTrendChart" class="w-full h-[260px]" />
+        </div>
+      </UiCard>
+
+      <!-- Alert Distribution & Recent Events -->
+      <UiCard padding="none" class="xl:col-span-5 overflow-hidden">
+        <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-[15px] font-semibold text-slate-900 m-0">告警状态与分布</h2>
+            <p class="text-xs text-slate-500 mt-0.5 mb-0">按数据源与严重等级实时聚合</p>
+          </div>
+          <UiButton variant="ghost" size="sm" @click="router.push('/monitor/fault-centers')">
+            <span>故障中心</span>
+            <ArrowRight class="w-3.5 h-3.5" />
+          </UiButton>
+        </div>
+
+        <div class="p-5">
+          <div class="grid grid-cols-3 gap-2.5 mb-4">
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span class="text-[11px] text-slate-500 block">今日事件</span>
+              <strong class="text-base font-bold text-slate-900 tabular-nums">{{ alertTodayCount }}</strong>
+            </div>
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span class="text-[11px] text-slate-500 block">预告警规则</span>
+              <strong class="text-base font-bold text-amber-600 tabular-nums">{{ alertPendingCount }}</strong>
+            </div>
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span class="text-[11px] text-slate-500 block">触发中规则</span>
+              <strong class="text-base font-bold text-rose-600 tabular-nums">{{ alertEventStats.firingRules }}</strong>
+            </div>
+          </div>
+
+          <template v-if="alertEvents.length > 0">
+            <div ref="alertStatsChart" class="w-full h-[180px]" />
+            <div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
+              <div
+                v-for="evt in recentActiveAlerts"
+                :key="evt.id"
+                class="flex items-center justify-between gap-2 text-xs rounded-lg bg-slate-50 px-3 py-2"
+              >
+                <span class="font-medium text-slate-700 truncate">
+                  {{ evt.ruleName || evt.alertTitle || '未命名告警' }}
+                </span>
+                <UiBadge :variant="severityBadgeVariant(evt.severity)">
+                  {{ evt.severity || '告警' }}
+                </UiBadge>
+              </div>
+            </div>
+          </template>
+
+          <div
+            v-else
+            class="h-[210px] rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 flex flex-col items-center justify-center text-center px-4"
+          >
+            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2.5">
+              <CheckCircle2 class="w-5 h-5" />
+            </div>
+            <p class="text-sm font-semibold text-slate-800 m-0">当前无活跃告警事件</p>
+            <p class="text-xs text-slate-500 mt-1 mb-0">所有监控数据源与规则运行平稳</p>
+          </div>
+        </div>
+      </UiCard>
     </section>
 
-    <section class="quick-access-panel">
-      <header class="panel-header">
+    <!-- Quick Workspace Launchpad -->
+    <section class="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2>快速入口</h2>
-          <p>常用运维入口集中访问</p>
+          <h2 class="text-[15px] font-semibold text-slate-900 m-0">高频工作台入口</h2>
+          <p class="text-xs text-slate-500 mt-0.5 mb-0">常用运维与管理模块一键直达</p>
         </div>
-      </header>
-      <div class="quick-access-grid">
+      </div>
+
+      <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <button
           v-for="item in quickAccess"
           :key="item.path"
-          class="quick-item"
-          :style="{ '--quick-color': item.color, '--quick-bg': item.bg }"
-          @click="$router.push(item.path)"
+          type="button"
+          class="group flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 text-left transition-all duration-150 hover:border-blue-200 hover:bg-blue-50/30 hover:shadow-xs cursor-pointer"
+          @click="router.push(item.path)"
         >
-          <span class="quick-icon">
-            <el-icon><component :is="item.icon" /></el-icon>
+          <span
+            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border"
+            :class="item.iconBoxClass"
+          >
+            <component :is="item.icon" class="w-4.5 h-4.5" />
           </span>
-          <span class="quick-copy">
-            <strong>{{ item.label }}</strong>
-            <em>{{ item.desc }}</em>
+          <span class="min-w-0 flex-1">
+            <strong class="block text-[13.5px] font-semibold text-slate-800 group-hover:text-blue-700 truncate">
+              {{ item.label }}
+            </strong>
+            <em class="block text-[11.5px] text-slate-400 not-italic truncate mt-0.5">
+              {{ item.desc }}
+            </em>
           </span>
-          <el-icon class="quick-arrow"><ArrowRight /></el-icon>
+          <ArrowRight class="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all shrink-0" />
         </button>
       </div>
     </section>
@@ -180,17 +376,25 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, nextTick, markRaw, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import * as echarts from 'echarts'
 import {
-  OfficeBuilding,
-  Connection,
-  Document,
-  Warning,
-  Key,
-  Cloudy,
-  Refresh,
-  DataAnalysis,
-  ArrowRight
-} from '@element-plus/icons-vue'
+  ArrowRight,
+  BellRing,
+  Boxes,
+  CheckCircle2,
+  Cloud,
+  FileClock,
+  FileText,
+  KeyRound,
+  RefreshCw,
+  Server
+} from 'lucide-vue-next'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import { useSystemStore } from '@/stores/system'
+import { useUserStore } from '@/stores/user'
 import { getHostList } from '@/api/host'
 import { getClusterList } from '@/api/kubernetes'
 import { getOperationLogList } from '@/api/audit'
@@ -200,102 +404,26 @@ import {
   type MonitorAlertEvent,
   type MonitorAlertEventStats
 } from '@/api/monitor-datasource'
-import * as echarts from 'echarts'
+import {
+  SAAS_AXIS_LABEL,
+  SAAS_AXIS_LINE,
+  SAAS_CHART_COLORS,
+  SAAS_SPLIT_LINE,
+  SAAS_TOOLTIP
+} from '@/utils/echarts-theme'
 
-const topStats = ref([
-  {
-    label: '主机总数',
-    value: '0',
-    icon: markRaw(OfficeBuilding),
-    color: '#2563eb',
-    bg: '#eff6ff',
-    caption: '纳管资产',
-    badge: '在线状态'
-  },
-  {
-    label: 'K8s集群',
-    value: '0',
-    icon: markRaw(Connection),
-    color: '#16a34a',
-    bg: '#ecfdf3',
-    caption: '集群资源',
-    badge: '节点 / Pod'
-  },
-  {
-    label: '今日操作',
-    value: '0',
-    icon: markRaw(Document),
-    color: '#d97706',
-    bg: '#fffbeb',
-    caption: '审计记录',
-    badge: '今日'
-  },
-  {
-    label: '活跃告警',
-    value: '0',
-    icon: markRaw(Warning),
-    color: '#dc2626',
-    bg: '#fef2f2',
-    caption: '告警事件',
-    badge: '待处理'
-  }
-])
+const router = useRouter()
+const systemStore = useSystemStore()
+const userStore = useUserStore()
 
-const quickAccess = [
-  {
-    label: '主机管理',
-    desc: '资产连接与分组',
-    path: '/asset/hosts',
-    icon: markRaw(OfficeBuilding),
-    color: '#2563eb',
-    bg: '#eff6ff'
-  },
-  {
-    label: 'K8s 集群',
-    desc: '集群资源与状态',
-    path: '/kubernetes/clusters',
-    icon: markRaw(Connection),
-    color: '#16a34a',
-    bg: '#ecfdf3'
-  },
-  {
-    label: '操作日志',
-    desc: '审计追踪',
-    path: '/audit/operation-logs',
-    icon: markRaw(Document),
-    color: '#d97706',
-    bg: '#fffbeb'
-  },
-  {
-    label: '故障中心',
-    desc: '告警事件处理',
-    path: '/monitor/fault-centers',
-    icon: markRaw(Warning),
-    color: '#dc2626',
-    bg: '#fef2f2'
-  },
-  {
-    label: '凭据管理',
-    desc: '账号与密钥',
-    path: '/asset/credentials',
-    icon: markRaw(Key),
-    color: '#7c3aed',
-    bg: '#f5f3ff'
-  },
-  {
-    label: '云账号',
-    desc: '多云接入',
-    path: '/asset/cloud-accounts',
-    icon: markRaw(Cloudy),
-    color: '#0891b2',
-    bg: '#ecfeff'
-  }
-]
-
+const dashboardRoot = ref<HTMLElement>()
 const hostStatusChart = ref<HTMLElement>()
 const k8sResourceChart = ref<HTMLElement>()
 const operationTrendChart = ref<HTMLElement>()
 const alertStatsChart = ref<HTMLElement>()
+
+const refreshing = ref(false)
+const lastUpdated = ref('--:--:--')
 
 const hosts = ref<any[]>([])
 const clusters = ref<any[]>([])
@@ -310,6 +438,62 @@ const alertEventStats = ref<MonitorAlertEventStats>({
   unresolvedEvents: 0
 })
 
+const quickAccess = [
+  {
+    label: '主机管理',
+    desc: '资产连接与分组',
+    path: '/asset/hosts',
+    icon: markRaw(Server),
+    iconBoxClass: 'bg-blue-50 border-blue-100 text-blue-600'
+  },
+  {
+    label: 'K8s 集群',
+    desc: '节点与工作负载',
+    path: '/kubernetes/clusters',
+    icon: markRaw(Boxes),
+    iconBoxClass: 'bg-indigo-50 border-indigo-100 text-indigo-600'
+  },
+  {
+    label: '操作审计',
+    desc: '全链路行为留痕',
+    path: '/audit/operation-logs',
+    icon: markRaw(FileText),
+    iconBoxClass: 'bg-emerald-50 border-emerald-100 text-emerald-600'
+  },
+  {
+    label: '故障中心',
+    desc: '告警聚合与处置',
+    path: '/monitor/fault-centers',
+    icon: markRaw(BellRing),
+    iconBoxClass: 'bg-rose-50 border-rose-100 text-rose-600'
+  },
+  {
+    label: '凭据管理',
+    desc: '账号与 SSH 密钥',
+    path: '/asset/credentials',
+    icon: markRaw(KeyRound),
+    iconBoxClass: 'bg-amber-50 border-amber-100 text-amber-600'
+  },
+  {
+    label: '云账号',
+    desc: '多云基础设施接入',
+    path: '/asset/cloud-accounts',
+    icon: markRaw(Cloud),
+    iconBoxClass: 'bg-sky-50 border-sky-100 text-sky-600'
+  }
+]
+
+const greetingText = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 12) return '早上好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+
+const userDisplayName = computed(() => {
+  return userStore.userInfo?.realName || userStore.userInfo?.username || '运维工程师'
+})
+
 const isHostOnline = (host: any) => {
   const status = String(host?.status ?? '').toLowerCase()
   return host?.status === 1 || ['online', 'running', 'active', 'success'].includes(status)
@@ -322,6 +506,7 @@ const hostOnlineRate = computed(() => {
   if (!hostTotalCount.value) return 0
   return Math.round((hostOnlineCount.value / hostTotalCount.value) * 100)
 })
+
 const pickNumber = (source: Record<string, any>, keys: string[]) => {
   for (const key of keys) {
     const raw = source?.[key]
@@ -333,18 +518,41 @@ const pickNumber = (source: Record<string, any>, keys: string[]) => {
   }
   return 0
 }
+
 const getNodeCount = (cluster: any) => pickNumber(cluster, ['nodeCount', 'node_count', 'totalNodes', 'nodes'])
 const getPodCount = (cluster: any) => pickNumber(cluster, ['podCount', 'pod_count', 'totalPods', 'pods'])
 const totalNodeCount = computed(() => clusters.value.reduce((sum, item: any) => sum + getNodeCount(item), 0))
 const totalPodCount = computed(() => clusters.value.reduce((sum, item: any) => sum + getPodCount(item), 0))
+
+const todayOperationCount = computed(() => operationTrend.value[operationTrend.value.length - 1]?.count || 0)
+const sevenDayOperationSum = computed(() => operationTrend.value.reduce((sum, item) => sum + item.count, 0))
+const sevenDayPeakCount = computed(() => Math.max(0, ...operationTrend.value.map(i => i.count)))
+
+const activeAlertCount = computed(() => alertEventStats.value.unresolvedEvents || 0)
 const alertTodayCount = computed(() => alertEventStats.value.todayEvents || 0)
 const alertPendingCount = computed(() => alertEventStats.value.pendingRules || 0)
+const recentActiveAlerts = computed(() => alertEvents.value.slice(0, 3))
+
+const severityBadgeVariant = (severity?: string) => {
+  const s = String(severity || '').toLowerCase()
+  if (s.includes('critical') || s.includes('p0') || s.includes('high') || s.includes('严重')) return 'danger'
+  if (s.includes('warn') || s.includes('p1') || s.includes('medium') || s.includes('警告')) return 'warning'
+  return 'info'
+}
 
 const formatDate = (date: Date) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+const updateTimestamp = () => {
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  lastUpdated.value = `${hh}:${mm}:${ss}`
 }
 
 const getChart = (target?: HTMLElement) => {
@@ -372,16 +580,14 @@ const fetchHosts = async () => {
     if (res) {
       if (res.list && Array.isArray(res.list)) {
         hosts.value = res.list
-        topStats.value[0].value = String(res.total || res.list.length || 0)
       } else if (Array.isArray(res)) {
         hosts.value = res
-        topStats.value[0].value = String(res.length || 0)
       }
     }
     await nextTick()
     renderHostStatusChart()
-  } catch (error) {
-    topStats.value[0].value = '0'
+  } catch {
+    hosts.value = []
   }
 }
 
@@ -391,16 +597,14 @@ const fetchClusters = async () => {
     if (res) {
       if (res.list && Array.isArray(res.list)) {
         clusters.value = res.list
-        topStats.value[1].value = String(res.total || res.list.length || 0)
       } else if (Array.isArray(res)) {
         clusters.value = res
-        topStats.value[1].value = String(res.length || 0)
       }
     }
     await nextTick()
     renderK8sResourceChart()
-  } catch (error) {
-    topStats.value[1].value = '0'
+  } catch {
+    clusters.value = []
   }
 }
 
@@ -431,11 +635,10 @@ const fetchOperationLogs = async () => {
       ...day,
       count: Number((results[index] as any)?.total || 0)
     }))
-    topStats.value[2].value = String(operationTrend.value[operationTrend.value.length - 1]?.count || 0)
     await nextTick()
     renderOperationTrendChart()
-  } catch (error) {
-    topStats.value[2].value = '0'
+  } catch {
+    operationTrend.value = []
   }
 }
 
@@ -454,7 +657,6 @@ const fetchAlertEvents = async () => {
         todayEvents: Number(stats.todayEvents || 0),
         unresolvedEvents: Number(stats.unresolvedEvents || 0)
       }
-      topStats.value[3].value = String(alertEventStats.value.unresolvedEvents || 0)
     }
     if (eventsRes?.list && Array.isArray(eventsRes.list)) {
       alertEvents.value = eventsRes.list
@@ -465,8 +667,8 @@ const fetchAlertEvents = async () => {
     }
     await nextTick()
     renderAlertStatsChart()
-  } catch (error) {
-    topStats.value[3].value = '0'
+  } catch {
+    alertEvents.value = []
   }
 }
 
@@ -474,23 +676,22 @@ const renderHostStatusChart = () => {
   const chart = getChart(hostStatusChart.value)
   if (!chart) return
 
-  const option = {
-    color: ['#16a34a', '#cbd5e1'],
+  chart.setOption({
+    color: ['#10B981', '#E2E8F0'],
     tooltip: {
       trigger: 'item',
       formatter: '{b}: {c} ({d}%)',
-      backgroundColor: 'rgba(17, 24, 39, 0.92)',
-      borderWidth: 0,
-      textStyle: { color: '#fff' }
+      ...SAAS_TOOLTIP
     },
     legend: {
       bottom: 0,
       left: 'center',
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 16,
+      itemWidth: 8,
+      itemHeight: 8,
+      icon: 'circle',
+      itemGap: 18,
       textStyle: {
-        color: '#475467',
+        color: '#64748B',
         fontSize: 12
       }
     },
@@ -498,35 +699,40 @@ const renderHostStatusChart = () => {
       {
         name: '主机状态',
         type: 'pie',
-        radius: ['54%', '76%'],
-        center: ['50%', '45%'],
+        radius: ['58%', '78%'],
+        center: ['50%', '44%'],
         avoidLabelOverlap: false,
         itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 4
+          borderRadius: 8,
+          borderColor: '#FFFFFF',
+          borderWidth: 3
         },
         label: {
           show: true,
           position: 'center',
-          formatter: `${hostOnlineRate.value}%\n在线率`,
-          lineHeight: 24,
-          color: '#111827',
-          fontSize: 22,
-          fontWeight: 760
+          formatter: `{val|${hostOnlineRate.value}%}\n{sub|在线率}`,
+          rich: {
+            val: {
+              fontSize: 22,
+              fontWeight: 700,
+              color: '#0F172A',
+              lineHeight: 28
+            },
+            sub: {
+              fontSize: 12,
+              color: '#64748B',
+              lineHeight: 18
+            }
+          }
         },
-        labelLine: {
-          show: false
-        },
+        labelLine: { show: false },
         data: [
-          { value: hostOnlineCount.value, name: '在线', itemStyle: { color: '#16a34a' } },
-          { value: hostOfflineCount.value, name: '离线', itemStyle: { color: '#cbd5e1' } }
+          { value: hostOnlineCount.value, name: '在线', itemStyle: { color: '#10B981' } },
+          { value: hostOfflineCount.value, name: '离线', itemStyle: { color: '#E2E8F0' } }
         ]
       }
     ]
-  }
-
-  chart.setOption(option)
+  })
 }
 
 const renderK8sResourceChart = () => {
@@ -537,57 +743,48 @@ const renderK8sResourceChart = () => {
   const nodeCounts = clusters.value.map(getNodeCount)
   const podCounts = clusters.value.map(getPodCount)
 
-  const option = {
-    color: ['#2563eb', '#16a34a'],
+  chart.setOption({
+    color: ['#2563EB', '#38BDF8'],
     tooltip: {
       trigger: 'axis',
-      axisPointer: {
-        type: 'shadow'
-      },
-      backgroundColor: 'rgba(17, 24, 39, 0.92)',
-      borderWidth: 0,
-      textStyle: { color: '#fff' }
+      axisPointer: { type: 'shadow' },
+      ...SAAS_TOOLTIP
     },
     legend: {
       data: ['节点数', 'Pod数'],
       top: 0,
-      right: 6,
+      right: 4,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
       textStyle: {
-        color: '#475467',
+        color: '#64748B',
         fontSize: 12
       }
     },
     grid: {
       left: 6,
-      right: 12,
+      right: 8,
       bottom: 4,
-      top: 42,
+      top: 38,
       containLabel: true
     },
     xAxis: {
       type: 'category',
-      data: clusterNames.length > 0 ? clusterNames : ['暂无数据'],
+      data: clusterNames.length > 0 ? clusterNames : ['暂无集群'],
       axisLabel: {
+        ...SAAS_AXIS_LABEL,
         interval: 0,
-        rotate: clusterNames.length > 3 ? 30 : 0,
-        color: '#667085',
+        rotate: clusterNames.length > 4 ? 25 : 0,
         hideOverlap: true
       },
-      axisLine: {
-        lineStyle: { color: '#e2e8f0' }
-      },
-      axisTick: {
-        show: false
-      }
+      axisLine: SAAS_AXIS_LINE,
+      axisTick: { show: false }
     },
     yAxis: {
       type: 'value',
-      axisLabel: {
-        color: '#667085'
-      },
-      splitLine: {
-        lineStyle: { color: '#edf2f7', type: 'dashed' }
-      }
+      axisLabel: SAAS_AXIS_LABEL,
+      splitLine: SAAS_SPLIT_LINE
     },
     series: [
       {
@@ -595,27 +792,25 @@ const renderK8sResourceChart = () => {
         type: 'bar',
         data: nodeCounts.length > 0 ? nodeCounts : [0],
         itemStyle: {
-          color: '#2563eb',
-          borderRadius: [6, 6, 0, 0]
+          color: '#2563EB',
+          borderRadius: [5, 5, 0, 0]
         },
-        barMaxWidth: 34,
-        barGap: '28%'
+        barMaxWidth: 28,
+        barGap: '24%'
       },
       {
         name: 'Pod数',
         type: 'bar',
         data: podCounts.length > 0 ? podCounts : [0],
         itemStyle: {
-          color: '#16a34a',
-          borderRadius: [6, 6, 0, 0]
+          color: '#38BDF8',
+          borderRadius: [5, 5, 0, 0]
         },
-        barMaxWidth: 34,
-        barGap: '28%'
+        barMaxWidth: 28,
+        barGap: '24%'
       }
     ]
-  }
-
-  chart.setOption(option)
+  })
 }
 
 const renderOperationTrendChart = () => {
@@ -625,64 +820,60 @@ const renderOperationTrendChart = () => {
   const dates = operationTrend.value.map(item => item.label)
   const counts = operationTrend.value.map(item => item.count)
 
-  const option = {
+  chart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.92)',
-      borderWidth: 0,
-      textStyle: { color: '#fff' }
+      ...SAAS_TOOLTIP
     },
     grid: {
       left: 6,
       right: 12,
       bottom: 4,
-      top: 18,
+      top: 16,
       containLabel: true
     },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: dates,
-      axisLabel: {
-        color: '#667085'
-      },
-      axisLine: {
-        lineStyle: { color: '#e2e8f0' }
-      },
-      axisTick: {
-        show: false
-      }
+      axisLabel: SAAS_AXIS_LABEL,
+      axisLine: SAAS_AXIS_LINE,
+      axisTick: { show: false }
     },
     yAxis: {
       type: 'value',
-      axisLabel: {
-        color: '#667085'
-      },
-      splitLine: {
-        lineStyle: { color: '#edf2f7', type: 'dashed' }
-      }
+      axisLabel: SAAS_AXIS_LABEL,
+      splitLine: SAAS_SPLIT_LINE
     },
     series: [
       {
         name: '操作次数',
         type: 'line',
-        smooth: true,
+        smooth: 0.35,
         data: counts,
-        areaStyle: {
-          color: 'rgba(217, 119, 6, 0.10)'
-        },
         symbol: 'circle',
         symbolSize: 6,
-        itemStyle: { color: '#d97706' },
-        lineStyle: { width: 3, color: '#d97706' }
+        itemStyle: { color: '#2563EB' },
+        lineStyle: { width: 2.5, color: '#2563EB' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(37, 99, 235, 0.18)' },
+            { offset: 1, color: 'rgba(37, 99, 235, 0.01)' }
+          ])
+        }
       }
     ]
-  }
-
-  chart.setOption(option)
+  })
 }
 
 const renderAlertStatsChart = () => {
+  if (alertEvents.value.length === 0) {
+    if (alertStatsChart.value) {
+      echarts.getInstanceByDom(alertStatsChart.value)?.dispose()
+    }
+    return
+  }
+
   const chart = getChart(alertStatsChart.value)
   if (!chart) return
 
@@ -697,24 +888,22 @@ const renderAlertStatsChart = () => {
     .sort((a, b) => b.value - a.value)
     .slice(0, 5)
 
-  const option = {
-    color: ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed'],
+  chart.setOption({
+    color: SAAS_CHART_COLORS,
     tooltip: {
       trigger: 'item',
       formatter: '{b}: {c} ({d}%)',
-      backgroundColor: 'rgba(17, 24, 39, 0.92)',
-      borderWidth: 0,
-      textStyle: { color: '#fff' }
+      ...SAAS_TOOLTIP
     },
     legend: {
-      bottom: 0,
-      left: 'center',
-      data: typeData.map(d => d.name),
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 14,
+      orient: 'vertical',
+      right: 4,
+      top: 'middle',
+      itemWidth: 8,
+      itemHeight: 8,
+      icon: 'circle',
       textStyle: {
-        color: '#475467',
+        color: '#475569',
         fontSize: 12
       }
     },
@@ -722,559 +911,51 @@ const renderAlertStatsChart = () => {
       {
         name: '告警类型',
         type: 'pie',
-        radius: ['50%', '72%'],
-        center: ['50%', '43%'],
+        radius: ['52%', '76%'],
+        center: ['34%', '50%'],
         itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 4
+          borderRadius: 6,
+          borderColor: '#FFFFFF',
+          borderWidth: 2.5
         },
-        data: typeData.length > 0 ? typeData : [{ name: '暂无数据', value: 1 }],
-        emphasis: {
-          itemStyle: {
-            shadowBlur: 10,
-            shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.18)'
-          }
-        }
+        label: { show: false },
+        data: typeData
       }
     ]
+  })
+}
+
+const refreshDashboard = async () => {
+  refreshing.value = true
+  try {
+    await Promise.all([
+      fetchHosts(),
+      fetchClusters(),
+      fetchOperationLogs(),
+      fetchAlertEvents()
+    ])
+    updateTimestamp()
+  } finally {
+    refreshing.value = false
   }
-
-  chart.setOption(option)
 }
 
-const refreshDashboard = () => {
-  fetchHosts()
-  fetchClusters()
-  fetchOperationLogs()
-  fetchAlertEvents()
-}
+let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
   refreshDashboard()
   window.addEventListener('resize', resizeCharts)
+  if (dashboardRoot.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      resizeCharts()
+    })
+    resizeObserver.observe(dashboardRoot.value)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeCharts)
+  resizeObserver?.disconnect()
   disposeCharts()
 })
 </script>
-
-<style scoped>
-.dashboard {
-  display: grid;
-  gap: 16px;
-  color: #111827;
-}
-
-.dashboard-command {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 118px;
-  padding: 22px 26px;
-  background: #ffffff;
-  border: 1px solid #e1e7ef;
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-
-.command-copy {
-  min-width: 0;
-}
-
-.command-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #667085;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.page-mark {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #111827;
-  background: #ffaf35;
-  border-radius: 8px;
-}
-
-.command-copy h1 {
-  margin: 10px 0 0;
-  color: #111827;
-  font-size: 25px;
-  font-weight: 760;
-  line-height: 1.2;
-  letter-spacing: 0;
-}
-
-.command-copy p {
-  margin: 7px 0 0;
-  color: #667085;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.command-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.sync-chip {
-  height: 34px;
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #344054;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.sync-chip i {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #16a34a;
-  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.13);
-}
-
-.refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  border-radius: 8px;
-  font-weight: 650;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.stat-card {
-  position: relative;
-  min-height: 116px;
-  padding: 18px;
-  border: 1px solid #e1e7ef;
-  border-radius: 10px;
-  background: #ffffff;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  overflow: hidden;
-}
-
-.stat-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.07);
-  transform: translateY(-1px);
-}
-
-.stat-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.stat-icon {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--stat-color);
-  background: var(--stat-bg);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-}
-
-.stat-info {
-  min-width: 0;
-}
-
-.stat-value {
-  display: block;
-  margin-top: 8px;
-  color: #111827;
-  font-size: 30px;
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: 0;
-}
-
-.stat-label {
-  color: #667085;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.stat-card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
-  color: #667085;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.stat-card-bottom em {
-  padding: 3px 8px;
-  color: var(--stat-color);
-  background: var(--stat-bg);
-  border-radius: 999px;
-  font-style: normal;
-}
-
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-}
-
-.dashboard-grid-lower {
-  grid-template-columns: minmax(0, 1.2fr) minmax(360px, 0.8fr);
-}
-
-.dashboard-panel,
-.quick-access-panel {
-  min-width: 0;
-  background: #ffffff;
-  border: 1px solid #e1e7ef;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 72px;
-  padding: 16px 20px;
-  border-bottom: 1px solid #edf2f7;
-  background: #fbfcfe;
-}
-
-.panel-header h2 {
-  margin: 0;
-  color: #111827;
-  font-size: 16px;
-  font-weight: 760;
-  line-height: 1.35;
-  letter-spacing: 0;
-}
-
-.panel-header p {
-  margin: 3px 0 0;
-  color: #8a94a6;
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.panel-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 9px;
-  color: #344054;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.panel-link:hover {
-  color: #111827;
-  background: #ffffff;
-  border-color: #d8dee9;
-}
-
-.panel-body {
-  padding: 18px 20px 20px;
-}
-
-.chart-container {
-  width: 100%;
-  height: 278px;
-}
-
-.dashboard-panel > .chart-container {
-  width: calc(100% - 40px);
-  margin: 12px 20px 18px;
-}
-
-.chart-container-donut {
-  height: 260px;
-}
-
-.host-panel-body {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(160px, 190px);
-  align-items: center;
-  gap: 12px;
-}
-
-.status-breakdown {
-  display: grid;
-  gap: 10px;
-}
-
-.status-rate {
-  padding: 16px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-}
-
-.status-rate span,
-.status-row span,
-.alert-summary span,
-.panel-metrics span {
-  display: block;
-  color: #667085;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.status-rate strong {
-  display: block;
-  margin-top: 8px;
-  color: #111827;
-  font-size: 32px;
-  line-height: 1;
-}
-
-.status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 42px;
-  padding: 0 13px;
-  background: #ffffff;
-  border: 1px solid #edf2f7;
-  border-radius: 9px;
-}
-
-.status-row strong {
-  color: #111827;
-  font-size: 16px;
-}
-
-.status-row.muted {
-  background: #fbfcfe;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  margin-right: 7px;
-  border-radius: 999px;
-}
-
-.dot.online {
-  background: #16a34a;
-}
-
-.dot.offline {
-  background: #cbd5e1;
-}
-
-.panel-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 16px 20px 0;
-}
-
-.panel-metrics div,
-.alert-summary div {
-  padding: 12px 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 9px;
-}
-
-.panel-metrics strong,
-.alert-summary strong {
-  display: block;
-  margin-top: 6px;
-  color: #111827;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.alert-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 16px 20px 0;
-}
-
-.quick-access-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  padding: 16px 20px 20px;
-}
-
-.quick-item {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-height: 72px;
-  padding: 12px;
-  border-radius: 10px;
-  color: inherit;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
-}
-
-.quick-item:hover {
-  background: #fbfcfe;
-  border-color: var(--quick-color);
-  transform: translateY(-1px);
-}
-
-.quick-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--quick-color);
-  background: var(--quick-bg);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  font-size: 19px;
-}
-
-.quick-copy {
-  min-width: 0;
-  flex: 1;
-}
-
-.quick-copy strong {
-  display: block;
-  color: #344054;
-  font-size: 14px;
-  font-weight: 760;
-  white-space: nowrap;
-}
-
-.quick-copy em {
-  display: block;
-  margin-top: 3px;
-  color: #8a94a6;
-  font-size: 12px;
-  font-style: normal;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.quick-arrow {
-  color: #98a2b3;
-  font-size: 14px;
-}
-
-@media (max-width: 1200px) {
-  .stats-grid,
-  .dashboard-grid,
-  .dashboard-grid-lower {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-grid-lower {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .stat-value {
-    font-size: 26px;
-  }
-
-  .chart-container {
-    height: 252px;
-  }
-
-  .quick-access-grid {
-    grid-template-columns: repeat(3, minmax(140px, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard-command {
-    align-items: stretch;
-    flex-direction: column;
-    min-height: unset;
-    padding: 18px;
-  }
-
-  .command-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .stats-grid,
-  .dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .host-panel-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .panel-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .quick-access-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .quick-item {
-    min-height: 64px;
-    padding: 12px;
-  }
-}
-
-@media (max-width: 560px) {
-  .quick-access-grid,
-  .panel-metrics,
-  .alert-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

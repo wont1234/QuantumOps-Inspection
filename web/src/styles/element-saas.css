@@ -1,0 +1,298 @@
+/* Base reset & Element Plus Modern Light SaaS skinning */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-y: scroll;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--saas-bg);
+  color: var(--saas-text);
+}
+
+body.el-popup-parent--hidden {
+  padding-right: 0 !important;
+  overflow: hidden !important;
+  width: 100% !important;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+#app {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.el-overlay {
+  overflow: hidden !important;
+  background-color: rgba(15, 23, 42, 0.35) !important;
+  backdrop-filter: blur(2px);
+}
+
+.el-overlay-dialog {
+  overflow: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.el-overlay-dialog::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* Buttons */
+.el-button {
+  font-weight: 500;
+  letter-spacing: 0;
+  border-radius: 8px;
+  transition: all 0.16s ease;
+}
+
+.el-button--default {
+  background-color: #FFFFFF;
+  border-color: var(--saas-border);
+  color: var(--saas-text-secondary);
+  box-shadow: var(--saas-shadow-xs);
+}
+
+.el-button--default:hover,
+.el-button--default:focus {
+  background-color: #F8FAFC;
+  border-color: var(--saas-border-strong);
+  color: var(--saas-text);
+}
+
+.el-button--primary {
+  background-color: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+}
+
+.el-button--primary:hover,
+.el-button--primary:focus {
+  background-color: var(--saas-brand-hover);
+  border-color: var(--saas-brand-hover);
+  color: #FFFFFF;
+}
+
+.el-button--primary.is-plain {
+  background-color: var(--saas-brand-soft);
+  border-color: var(--saas-brand-border);
+  color: var(--saas-brand-hover);
+  box-shadow: none;
+}
+
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus {
+  background-color: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: #FFFFFF;
+}
+
+.el-button--text,
+.el-button.is-link {
+  box-shadow: none;
+}
+
+/* Form inputs & selects */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 1px var(--saas-border) inset;
+  transition: box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow: 0 0 0 1px var(--saas-border-strong) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--saas-brand) inset, 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* Tables */
+.el-table {
+  --el-table-border-color: #F1F5F9;
+  --el-table-header-bg-color: #F8FAFC;
+  --el-table-row-hover-bg-color: #F8FAFC;
+  color: var(--saas-text-secondary);
+  font-size: 13.5px;
+}
+
+.el-table th.el-table__cell {
+  background-color: #F8FAFC;
+  color: #475569;
+  font-weight: 600;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--saas-border);
+}
+
+.el-table td.el-table__cell {
+  color: var(--saas-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cards */
+.el-card {
+  border: 1px solid var(--saas-border);
+  border-radius: var(--saas-radius-lg);
+  box-shadow: var(--saas-shadow-xs);
+  background: #FFFFFF;
+}
+
+/* Dialogs & Drawers */
+.el-dialog {
+  border-radius: 14px;
+  border: 1px solid var(--saas-border);
+  box-shadow: var(--saas-shadow-lg);
+  overflow: hidden;
+}
+
+.el-dialog__header {
+  margin-right: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  background: #FFFFFF;
+}
+
+.el-dialog__title {
+  color: var(--saas-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.el-dialog__body {
+  padding: 20px;
+}
+
+.el-dialog__footer {
+  padding: 14px 20px;
+  border-top: 1px solid #F1F5F9;
+  background: #F8FAFC;
+}
+
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  color: var(--saas-text);
+  font-weight: 600;
+}
+
+/* Tags & Badges */
+.el-tag {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+/* Dropdown & Popover */
+.el-dropdown-menu,
+.el-popper.is-light {
+  border-radius: 10px !important;
+  border: 1px solid var(--saas-border) !important;
+  box-shadow: var(--saas-shadow-md) !important;
+}
+
+.el-dropdown-menu__item {
+  border-radius: 6px;
+  margin: 2px 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--saas-text-secondary);
+}
+
+.el-dropdown-menu__item:hover,
+.el-dropdown-menu__item:focus {
+  background-color: #F1F5F9 !important;
+  color: var(--saas-text) !important;
+}
+
+/* Tabs */
+.el-tabs__item {
+  color: var(--saas-text-muted);
+  font-weight: 500;
+}
+
+.el-tabs__item.is-active {
+  color: var(--saas-brand);
+  font-weight: 600;
+}
+
+.el-tabs__active-bar {
+  background-color: var(--saas-brand);
+  border-radius: 999px;
+}
+
+/* Pagination */
+.el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--saas-brand);
+  color: #FFFFFF;
+}
+
+/* Readonly Permission Guard (Preserved) */
+.opshub-readonly-disabled,
+.opshub-readonly-disabled:hover,
+.opshub-readonly-disabled:focus {
+  cursor: not-allowed !important;
+  opacity: 0.45 !important;
+  filter: grayscale(0.2);
+  pointer-events: auto !important;
+}
+
+.opshub-readonly-disabled.el-button,
+.opshub-readonly-disabled.el-button:hover,
+.opshub-readonly-disabled.el-button:focus {
+  color: #94A3B8 !important;
+  border-color: #CBD5E1 !important;
+  background: #F1F5F9 !important;
+  box-shadow: none !important;
+}
+
+.opshub-readonly-disabled.el-dropdown-menu__item {
+  color: #94A3B8 !important;
+  background: transparent !important;
+}
+
+/* Clean Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

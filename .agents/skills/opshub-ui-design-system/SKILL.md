@@ -1,0 +1,70 @@
+---
+name: opshub-ui-design-system
+description: Stratos（云枢运维平台）现代浅色 SaaS 前端设计规范与组件使用指南。在重构或新增运维平台 Vue 页面、图表、表单、弹窗或调整全局样式时必须遵循本规范，确保 170+ 页面风格统一且兼容离线部署。
+---
+
+# Stratos（云枢运维平台）现代浅色 SaaS UI 设计规范
+
+本规范沉淀自 Stratos 全站 UI 重构，适用于 `web/src/` 下全部核心模块与插件页面的新建、重构与视觉对齐。
+
+---
+
+## 1. 离线部署与基础红线（严禁违反）
+
+1. **禁止外部 CDN**：不得在 `index.html`、`style.css` 或组件中引入 Google Fonts、远程图标库或外部 CSS/JS CDN；字体使用系统本地无衬线/等宽栈，图标统一使用已打包的 `lucide-vue-next` 与 `@element-plus/icons-vue`。
+2. **禁止新增 `!important` 样式补丁**：不要继续向 `web/src/styles/legacy-compat.css` 追加覆盖补丁；新建或重构的页面直接使用 Tailwind v4 工具类与 shadcn 风格组件。
+3. **禁止硬编码业务色值**：优先使用 `web/src/styles/tokens.css` 中的 CSS 变量（`--saas-*`）或 Tailwind 语义色（`slate-*`、`blue-600`、`emerald-*`、`amber-*`、`rose-*`）。
+4. **保留只读权限守卫**：所有写操作按钮保留项目既有只读权限拦截与 `.opshub-readonly-disabled` 类兼容。
+
+---
+
+## 2. 核心设计令牌（`web/src/styles/tokens.css`）
+
+| 语义 | 色值 / 规范 | 用途 |
+| :--- | :--- | :--- |
+| 页面画布 | `#F8FAFC` (`--saas-bg`) | 主内容区、登录展示区底色 |
+| 卡片表面 | `#FFFFFF` (`--saas-surface`) | 侧边栏、卡片、表格、弹窗 |
+| 辅助底色 | `#F1F5F9` (`--saas-surface-muted`) | Hover 态、表头底色、次级容器 |
+| 边框线 | `#E2E8F0` (`--saas-border`) | 1px 细腻边框（替代厚重阴影） |
+| 主文字 / 副文字 | `#0F172A` / `#64748B` | 标题层级与辅助说明 |
+| 品牌主色 | `#2563EB` (`--saas-brand`) | 主 CTA、激活菜单、焦点环 |
+| 状态语义色 | 绿 `#10B981` / 琥珀 `#F59E0B` / 红 `#EF4444` / 蓝 `#0EA5E9` | 在线、预警、故障、信息 |
+| 圆角规范 | 按钮/输入框 `8px` · 卡片 `12px` · 弹窗 `14px` | 全站统一几何语言 |
+| 等宽数字 | `.tabular-nums` | IP、端口、资源数量、百分比、耗时 |
+
+---
+
+## 3. 品牌配置（`web/src/config/brand.ts`）
+
+- 品牌名与中文描述集中维护在 `web/src/config/brand.ts`（默认：`Stratos` / `云枢运维平台`）。
+- 图标与 Logo 统一使用 `<BrandLogo :collapsed="..." size="sm|md|lg" show-subtitle />`（`web/src/components/brand/BrandLogo.vue`）；当管理员在后端系统配置中自定义 `systemName` / `systemLogo` 时会自动透传替换。
+
+---
+
+## 4. shadcn 风格基础组件（`web/src/components/ui/`）
+
+| 组件 | 路径 | 用途 |
+| :--- | :--- | :--- |
+| `UiButton` | `web/src/components/ui/UiButton.vue` | 按钮原语（`primary` / `default` / `secondary` / `outline` / `ghost` / `soft` / `destructive`） |
+| `UiCard` | `web/src/components/ui/UiCard.vue` | 标准圆角白底卡片（支持 `padding` 与 `hoverable`） |
+| `UiBadge` | `web/src/components/ui/UiBadge.vue` | 状态药丸徽章（支持 `dot` 与 `pulse` 呼吸点） |
+| `UiKbd` | `web/src/components/ui/UiKbd.vue` | 快捷键提示标签（如 `Ctrl K`） |
+| `UiPageHeader` | `web/src/components/ui/UiPageHeader.vue` | 列表/详情页标准页头骨架（图标、标题、副标题、操作区） |
+| `UiCommandPalette` | `web/src/components/ui/UiCommandPalette.vue` | 全局 `Ctrl+K / Cmd+K` 快捷命令跳转面板 |
+
+---
+
+## 5. ECharts 视觉规范（`web/src/utils/echarts-theme.ts`）
+
+- 统一引用 `SAAS_CHART_COLORS`、`SAAS_TOOLTIP`、`SAAS_AXIS_LABEL`、`SAAS_AXIS_LINE`、`SAAS_SPLIT_LINE`。
+- 含图表的页面应使用 `ResizeObserver` 监听根容器尺寸变化，确保侧边栏折叠/展开时图表实时重排不裁剪。
+
+---
+
+## 6. 业务页面重构标准范式
+
+重构单个模块页面（如 K8s、监控、日志、资产）时遵循：
+1. 顶层容器使用 `space-y-4`；
+2. 顶部使用 `<UiPageHeader>` 展示模块标题、说明与主操作按钮；
+3. 筛选栏与表格包在 `<UiCard padding="sm">` 或 `<UiCard padding="none">` 内；
+4. 详情查看优先使用右侧 `<el-drawer>`，复杂表单保持简洁分组与明确字段标签。

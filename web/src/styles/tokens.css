@@ -1,0 +1,106 @@
+:root {
+  /* Offline system typography */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  color: #0F172A;
+  background: #F8FAFC;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Modern Light SaaS Design Tokens */
+  --saas-bg: #F8FAFC;
+  --saas-surface: #FFFFFF;
+  --saas-surface-soft: #F8FAFC;
+  --saas-surface-muted: #F1F5F9;
+  --saas-border: #E2E8F0;
+  --saas-border-soft: #EDF2F7;
+  --saas-border-strong: #CBD5E1;
+  --saas-text: #0F172A;
+  --saas-text-secondary: #334155;
+  --saas-text-muted: #64748B;
+  --saas-text-soft: #94A3B8;
+
+  --saas-brand: #2563EB;
+  --saas-brand-hover: #1D4ED8;
+  --saas-brand-active: #1E40AF;
+  --saas-brand-soft: #EFF6FF;
+  --saas-brand-border: #BFDBFE;
+
+  --saas-success: #10B981;
+  --saas-success-soft: #ECFDF5;
+  --saas-warning: #F59E0B;
+  --saas-warning-soft: #FFFBEB;
+  --saas-danger: #EF4444;
+  --saas-danger-soft: #FEF2F2;
+  --saas-info: #0EA5E9;
+  --saas-info-soft: #F0F9FF;
+
+  --saas-radius-sm: 6px;
+  --saas-radius-md: 8px;
+  --saas-radius-lg: 12px;
+  --saas-radius-xl: 16px;
+  --saas-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --saas-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --saas-shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --saas-shadow-lg: 0 20px 45px -12px rgba(15, 23, 42, 0.16);
+  --saas-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Legacy --opshub-* alias mapping for full compatibility */
+  --opshub-bg: var(--saas-bg);
+  --opshub-surface: var(--saas-surface);
+  --opshub-surface-soft: var(--saas-surface-soft);
+  --opshub-border: var(--saas-border);
+  --opshub-border-strong: var(--saas-border-strong);
+  --opshub-text: var(--saas-text);
+  --opshub-text-muted: var(--saas-text-muted);
+  --opshub-text-soft: var(--saas-text-soft);
+  --opshub-brand: var(--saas-brand);
+  --opshub-accent: var(--saas-brand);
+  --opshub-blue: var(--saas-brand);
+  --opshub-green: var(--saas-success);
+  --opshub-red: var(--saas-danger);
+  --opshub-amber: var(--saas-warning);
+  --opshub-radius: var(--saas-radius-lg);
+  --opshub-shadow: var(--saas-shadow-sm);
+
+  /* Element Plus Modern Light SaaS Token Overrides */
+  --el-color-primary: #2563EB;
+  --el-color-primary-light-3: #60A5FA;
+  --el-color-primary-light-5: #93C5FD;
+  --el-color-primary-light-7: #BFDBFE;
+  --el-color-primary-light-8: #DBEAFE;
+  --el-color-primary-light-9: #EFF6FF;
+  --el-color-primary-dark-2: #1D4ED8;
+
+  --el-color-success: #10B981;
+  --el-color-warning: #F59E0B;
+  --el-color-danger: #EF4444;
+  --el-color-info: #64748B;
+
+  --el-bg-color: #FFFFFF;
+  --el-bg-color-page: #F8FAFC;
+  --el-bg-color-overlay: #FFFFFF;
+  --el-fill-color-blank: #FFFFFF;
+  --el-fill-color-light: #F8FAFC;
+  --el-fill-color-lighter: #F1F5F9;
+
+  --el-text-color-primary: #0F172A;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748B;
+  --el-text-color-placeholder: #94A3B8;
+
+  --el-border-color: #E2E8F0;
+  --el-border-color-light: #EDF2F7;
+  --el-border-color-lighter: #F1F5F9;
+  --el-border-color-hover: #CBD5E1;
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
+
+  --el-box-shadow: var(--saas-shadow-md);
+  --el-box-shadow-light: var(--saas-shadow-sm);
+  --el-box-shadow-lighter: var(--saas-shadow-xs);
+}

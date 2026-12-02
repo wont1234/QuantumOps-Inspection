@@ -1,88 +1,114 @@
 <template>
-  <el-container class="layout-container">
-    <el-aside width="260px" v-if="!hideSidebar">
-      <div class="logo">
-        <!-- 始终显示文字Logo（系统名称） -->
-        <span class="logo-text">
-          <span class="logo-ops">{{ systemNameFirst }}</span><span class="logo-hub">{{ systemNameSecond }}</span>
+  <div class="stratos-shell h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
+    <!-- Light SaaS Collapsible Sidebar -->
+    <aside
+      v-if="!hideSidebar"
+      class="stratos-sidebar shrink-0 h-full bg-white border-r border-slate-200/90 flex flex-col transition-[width] duration-200 ease-out z-20"
+      :style="{ width: isCollapsed ? '68px' : '248px' }"
+    >
+      <!-- Brand Header -->
+      <div
+        class="h-14 px-3.5 border-b border-slate-100 flex items-center shrink-0 cursor-pointer"
+        :class="isCollapsed ? 'justify-center px-0' : 'justify-between'"
+        @click="router.push('/dashboard')"
+      >
+        <BrandLogo :collapsed="isCollapsed" size="md" />
+        <span
+          v-if="!isCollapsed"
+          class="text-[10.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 border border-blue-100"
+        >
+          Cloud
         </span>
       </div>
 
-      <el-menu
-        :default-active="activeMenu"
-        class="el-menu-vertical"
-        router
-        :unique-opened="true"
-        background-color="#001529"
-        text-color="#fff"
-        active-text-color="#fff"
-      >
-        <template v-for="menu in menuList" :key="menu.ID">
-          <!-- 有子菜单的情况 -->
-          <el-sub-menu v-if="menu.children && menu.children.length > 0" :index="String(menu.ID)" :class="{ 'menu-disabled': menu.status === 0 }">
-            <template #title>
-              <el-icon><component :is="getIcon(menu.icon)" /></el-icon>
-              <span>{{ menu.name }}</span>
-            </template>
-            <template v-for="subMenu in menu.children" :key="subMenu.ID || subMenu.id || subMenu.path">
-              <el-sub-menu
-                v-if="subMenu.children && subMenu.children.length > 0"
-                :index="String(subMenu.ID || subMenu.id || subMenu.path)"
-                :class="{ 'menu-disabled': subMenu.status === 0, 'nested-sub-menu': true }"
-              >
-                <template #title>
+      <!-- Sidebar Navigation -->
+      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-2.5">
+        <el-menu
+          :default-active="activeMenu"
+          :collapse="isCollapsed"
+          :collapse-transition="false"
+          class="stratos-menu"
+          router
+          :unique-opened="true"
+        >
+          <template v-for="menu in menuList" :key="menu.ID || menu.id || menu.path">
+            <!-- Has Submenus -->
+            <el-sub-menu
+              v-if="menu.children && menu.children.length > 0"
+              :index="String(menu.ID || menu.id || menu.path)"
+              :class="{ 'menu-disabled': menu.status === 0 }"
+            >
+              <template #title>
+                <el-icon><component :is="getIcon(menu.icon)" /></el-icon>
+                <span>{{ menu.name }}</span>
+              </template>
+              <template v-for="subMenu in menu.children" :key="subMenu.ID || subMenu.id || subMenu.path">
+                <el-sub-menu
+                  v-if="subMenu.children && subMenu.children.length > 0"
+                  :index="String(subMenu.ID || subMenu.id || subMenu.path)"
+                  :class="{ 'menu-disabled': subMenu.status === 0, 'nested-sub-menu': true }"
+                >
+                  <template #title>
+                    <el-icon><component :is="getIcon(subMenu.icon)" /></el-icon>
+                    <span>{{ subMenu.name }}</span>
+                  </template>
+                  <el-menu-item
+                    v-for="thirdMenu in subMenu.children"
+                    :key="thirdMenu.ID || thirdMenu.id || thirdMenu.path"
+                    :index="thirdMenu.status === 0 ? undefined : thirdMenu.path"
+                    :class="{ 'menu-disabled': thirdMenu.status === 0 }"
+                  >
+                    <el-icon><component :is="getIcon(thirdMenu.icon)" /></el-icon>
+                    <span>{{ thirdMenu.name }}</span>
+                  </el-menu-item>
+                </el-sub-menu>
+
+                <el-menu-item
+                  v-else
+                  :index="subMenu.status === 0 ? undefined : subMenu.path"
+                  :class="{ 'menu-disabled': subMenu.status === 0 }"
+                >
                   <el-icon><component :is="getIcon(subMenu.icon)" /></el-icon>
                   <span>{{ subMenu.name }}</span>
-                </template>
-                <el-menu-item
-                  v-for="thirdMenu in subMenu.children"
-                  :key="thirdMenu.ID || thirdMenu.id || thirdMenu.path"
-                  :index="thirdMenu.status === 0 ? undefined : thirdMenu.path"
-                  :class="{ 'menu-disabled': thirdMenu.status === 0 }"
-                >
-                  <el-icon><component :is="getIcon(thirdMenu.icon)" /></el-icon>
-                  <span>{{ thirdMenu.name }}</span>
                 </el-menu-item>
-              </el-sub-menu>
+              </template>
+            </el-sub-menu>
 
-              <el-menu-item
-                v-else
-                :index="subMenu.status === 0 ? undefined : subMenu.path"
-                :class="{ 'menu-disabled': subMenu.status === 0 }"
-              >
-                <el-icon><component :is="getIcon(subMenu.icon)" /></el-icon>
-                <span>{{ subMenu.name }}</span>
-              </el-menu-item>
-            </template>
-          </el-sub-menu>
+            <!-- Leaf Menu -->
+            <el-menu-item
+              v-else
+              :index="menu.status === 0 ? undefined : menu.path"
+              :class="{ 'menu-disabled': menu.status === 0 }"
+            >
+              <el-icon><component :is="getIcon(menu.icon)" /></el-icon>
+              <span>{{ menu.name }}</span>
+            </el-menu-item>
+          </template>
+        </el-menu>
+      </div>
 
-          <!-- 没有子菜单的情况 -->
-          <el-menu-item
-            v-else
-            :index="menu.status === 0 ? undefined : menu.path"
-            :class="{ 'menu-disabled': menu.status === 0 }"
+      <!-- Bottom Workspace User Card -->
+      <div class="border-t border-slate-100 p-2.5 shrink-0">
+        <el-dropdown trigger="click" placement="top-start" class="w-full" @command="handleUserCommand">
+          <button
+            type="button"
+            class="w-full flex items-center rounded-xl transition-colors duration-150 hover:bg-slate-100/90 cursor-pointer border-0 bg-transparent text-left"
+            :class="isCollapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2.5 py-2'"
           >
-            <el-icon><component :is="getIcon(menu.icon)" /></el-icon>
-            <span>{{ menu.name }}</span>
-          </el-menu-item>
-        </template>
-      </el-menu>
+            <el-avatar :size="34" :src="avatarUrl" :key="userStore.avatarTimestamp" class="shrink-0 bg-blue-600 text-white text-xs font-semibold">
+              {{ userInitial }}
+            </el-avatar>
+            <div v-if="!isCollapsed" class="flex-1 min-w-0">
+              <div class="text-[13px] font-semibold text-slate-900 truncate leading-tight">
+                {{ userStore.userInfo?.realName || userStore.userInfo?.username || '运维工程师' }}
+              </div>
+              <div class="text-[11.5px] text-slate-500 truncate mt-0.5 leading-tight">
+                {{ userRoleDisplay }}
+              </div>
+            </div>
+            <ChevronsUpDown v-if="!isCollapsed" class="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
 
-      <!-- 用户信息区域 - 放在底部 -->
-      <div class="user-section">
-        <el-dropdown trigger="click" @command="handleUserCommand">
-          <div class="user-info-wrapper">
-            <div class="user-avatar">
-              <el-avatar :size="40" :src="avatarUrl" :key="userStore.avatarTimestamp">
-                <el-icon><UserFilled /></el-icon>
-              </el-avatar>
-            </div>
-            <div class="user-details">
-              <div class="user-name">{{ userStore.userInfo?.realName || userStore.userInfo?.username }}</div>
-              <div class="user-role">{{ userRoleDisplay }}</div>
-            </div>
-            <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
-          </div>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="profile">
@@ -97,48 +123,192 @@
           </template>
         </el-dropdown>
       </div>
-    </el-aside>
+    </aside>
 
-    <el-container :class="{ 'fullscreen-content': hideSidebar }">
-      <el-header v-if="!hideSidebar">
-        <div class="header-content">
-          <div class="header-logo">
-            <img :src="headerImage" alt="Header" class="header-image" />
-          </div>
-          <div class="breadcrumb">
-            <el-breadcrumb separator="/">
-              <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-              <el-breadcrumb-item v-if="currentRoute.meta.title">
+    <!-- Main Workspace Area -->
+    <div class="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+      <!-- Sticky Top Header -->
+      <header
+        v-if="!hideSidebar"
+        class="h-14 shrink-0 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between gap-4 z-10"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            class="w-8 h-8 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            :title="isCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            @click="toggleSidebar"
+          >
+            <PanelLeftOpen v-if="isCollapsed" class="w-4 h-4" />
+            <PanelLeftClose v-else class="w-4 h-4" />
+          </button>
+
+          <div class="h-4 w-px bg-slate-200 hidden sm:block shrink-0" />
+
+          <nav class="flex items-center gap-1.5 text-[13px] min-w-0 truncate" aria-label="面包屑导航">
+            <router-link
+              to="/dashboard"
+              class="text-slate-500 hover:text-slate-900 font-medium transition-colors shrink-0"
+            >
+              首页
+            </router-link>
+            <template v-for="crumb in breadcrumbSegments" :key="crumb">
+              <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              <span class="text-slate-500 truncate">{{ crumb }}</span>
+            </template>
+            <template v-if="currentRoute.meta?.title && currentRoute.path !== '/dashboard'">
+              <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              <span class="text-slate-900 font-semibold truncate">
                 {{ currentRoute.meta.title }}
-              </el-breadcrumb-item>
-            </el-breadcrumb>
+              </span>
+            </template>
+          </nav>
+        </div>
+
+        <!-- Right Quick Command & Utilities -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            class="h-8.5 px-3 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-700 inline-flex items-center gap-2.5 text-[12.5px] transition-all cursor-pointer"
+            @click="commandOpen = true"
+          >
+            <SearchIcon class="w-3.5 h-3.5 text-slate-400" />
+            <span class="hidden md:inline">搜索菜单或功能...</span>
+            <UiKbd class="hidden sm:inline-flex">Ctrl K</UiKbd>
+          </button>
+
+          <button
+            type="button"
+            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-blue-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+            title="故障中心"
+            @click="router.push('/monitor/fault-centers')"
+          >
+            <Bell class="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 inline-flex items-center justify-center transition-colors cursor-pointer"
+            title="刷新当前页面"
+            @click="refreshActiveView"
+          >
+            <RotateCw class="w-4 h-4" :class="{ 'animate-spin': isRefreshing }" />
+          </button>
+
+          <button
+            type="button"
+            class="w-8.5 h-8.5 rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 hidden sm:inline-flex items-center justify-center transition-colors cursor-pointer"
+            :title="isFullscreen ? '退出全屏' : '全屏模式'"
+            @click="toggleFullscreen"
+          >
+            <Minimize2 v-if="isFullscreen" class="w-4 h-4" />
+            <Maximize2 v-else class="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Multi-Tabs Bar -->
+      <div
+        v-if="!hideSidebar && visitedTabs.length > 0"
+        class="h-9.5 shrink-0 bg-white/75 border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 min-w-0">
+          <div
+            v-for="tab in visitedTabs"
+            :key="tab.path"
+            class="group inline-flex items-center gap-1.5 h-6.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer shrink-0 border"
+            :class="
+              isTabActive(tab.path)
+                ? 'bg-blue-50/90 text-blue-700 border-blue-200/80 shadow-[0_1px_2px_rgba(37,99,235,0.08)]'
+                : 'bg-transparent text-slate-500 border-transparent hover:bg-slate-100 hover:text-slate-800'
+            "
+            @click="router.push(tab.path)"
+            @auxclick.middle.prevent="!tab.affix && closeTab(tab.path)"
+          >
+            <span
+              class="w-1.5 h-1.5 rounded-full shrink-0 transition-colors"
+              :class="isTabActive(tab.path) ? 'bg-blue-600' : 'bg-slate-300 group-hover:bg-slate-400'"
+            />
+            <span class="max-w-[140px] truncate">{{ tab.title }}</span>
+            <button
+              v-if="!tab.affix"
+              type="button"
+              class="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 inline-flex items-center justify-center cursor-pointer border-0 bg-transparent"
+              title="关闭标签"
+              @click.stop="closeTab(tab.path)"
+            >
+              <X class="w-3 h-3" />
+            </button>
           </div>
         </div>
-      </el-header>
 
-      <el-main :class="{ 'fullscreen-main': hideSidebar }">
-        <!-- 无权限时显示无权限页面 -->
+        <button
+          v-if="visitedTabs.length > 2"
+          type="button"
+          class="text-[11.5px] text-slate-400 hover:text-slate-700 whitespace-nowrap px-2 py-0.5 rounded hover:bg-slate-100 transition-colors cursor-pointer border-0 bg-transparent shrink-0"
+          @click="closeOtherTabs"
+        >
+          关闭其他
+        </button>
+      </div>
+
+      <!-- Main Route View -->
+      <main
+        class="flex-1 min-h-0 overflow-auto"
+        :class="hideSidebar ? 'p-0 bg-[#0b1120] overflow-hidden' : 'p-4 sm:p-5 lg:p-6 bg-slate-50'"
+      >
         <NoPermission v-if="hasNoPermission" />
-        <!-- 有权限时显示正常内容 -->
-        <router-view v-else v-slot="{ Component, route }">
+        <router-view v-else v-slot="{ Component, route: viewRoute }">
           <keep-alive>
-            <component :is="Component" v-if="route.path.startsWith('/aiops') || route.meta.keepAlive" :key="route.name || route.path" />
+            <component
+              :is="Component"
+              v-if="viewRoute.path.startsWith('/aiops') || viewRoute.meta.keepAlive"
+              :key="`${String(viewRoute.name || viewRoute.path)}-${viewRefreshKey}`"
+            />
           </keep-alive>
-          <component :is="Component" v-if="!route.path.startsWith('/aiops') && !route.meta.keepAlive" />
+          <component
+            :is="Component"
+            v-if="!viewRoute.path.startsWith('/aiops') && !viewRoute.meta.keepAlive"
+            :key="`${viewRoute.fullPath}-${viewRefreshKey}`"
+          />
         </router-view>
-      </el-main>
-    </el-container>
-  </el-container>
+      </main>
+    </div>
+
+    <!-- Global Command Palette (Ctrl+K / Cmd+K) -->
+    <UiCommandPalette
+      v-model:open="commandOpen"
+      :items="commandItems"
+      @select="handleCommandSelect"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSystemStore } from '@/stores/system'
 import { ElMessage } from 'element-plus'
 import NoPermission from '@/views/NoPermission.vue'
+import BrandLogo from '@/components/brand/BrandLogo.vue'
+import UiKbd from '@/components/ui/UiKbd.vue'
+import UiCommandPalette, { type CommandItem } from '@/components/ui/UiCommandPalette.vue'
 import { getMenuCacheUsername, readUserMenuCache, writeUserMenuCache } from '@/utils/menu-cache'
+import {
+  Bell,
+  ChevronRight,
+  ChevronsUpDown,
+  LayoutDashboard,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RotateCw,
+  Search as SearchIcon,
+  User as UserLucide,
+  X
+} from 'lucide-vue-next'
 import {
   HomeFilled,
   User,
@@ -148,7 +318,6 @@ import {
   Menu,
   SwitchButton,
   Switch,
-  ArrowDown,
   Platform,
   Setting,
   Document,
@@ -176,7 +345,7 @@ import {
   Timer,
   Key,
   Upload,
-  Bell,
+  Bell as ElBell,
   VideoPlay,
   AlarmClock,
   CollectionTag,
@@ -198,139 +367,152 @@ import {
 } from '@element-plus/icons-vue'
 import { getUserMenu } from '@/api/menu'
 
-// Header 图片路径（来自 public 文件夹）
-const headerImage = '/header.png'
+interface VisitedTab {
+  path: string
+  title: string
+  affix?: boolean
+}
+
+const SIDEBAR_STORAGE_KEY = 'stratos_sidebar_collapsed'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const systemStore = useSystemStore()
 
-// 系统名称分割（用于文字Logo显示）
-const systemNameFirst = computed(() => {
-  const name = systemStore.systemName || 'QuantumOps'
-  // 尝试智能分割：如果名字有明显的大写字母分隔
-  const match = name.match(/^([A-Z][a-z]*)(.*)$/)
-  if (match && match[2]) {
-    return match[1]
-  }
-  // 否则取前半部分
-  const mid = Math.ceil(name.length / 2)
-  return name.substring(0, mid)
-})
+const isCollapsed = ref(localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1')
+const commandOpen = ref(false)
+const viewRefreshKey = ref(0)
+const isRefreshing = ref(false)
+const isFullscreen = ref(false)
 
-const systemNameSecond = computed(() => {
-  const name = systemStore.systemName || 'QuantumOps'
-  const match = name.match(/^([A-Z][a-z]*)(.*)$/)
-  if (match && match[2]) {
-    return match[2]
+const visitedTabs = ref<VisitedTab[]>([
+  { path: '/dashboard', title: '工作台概览', affix: true }
+])
+
+const toggleSidebar = () => {
+  isCollapsed.value = !isCollapsed.value
+  localStorage.setItem(SIDEBAR_STORAGE_KEY, isCollapsed.value ? '1' : '0')
+}
+
+const refreshActiveView = () => {
+  isRefreshing.value = true
+  viewRefreshKey.value += 1
+  setTimeout(() => {
+    isRefreshing.value = false
+  }, 450)
+}
+
+const toggleFullscreen = async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen()
+    } else {
+      await document.exitFullscreen()
+    }
+  } catch {
+    // 浏览器限制时忽略
   }
-  const mid = Math.ceil(name.length / 2)
-  return name.substring(mid)
-})
+}
+
+const syncFullscreenState = () => {
+  isFullscreen.value = Boolean(document.fullscreenElement)
+}
 
 const activeMenu = computed(() => {
-  // 如果路由 meta 中指定了 activeMenu，使用指定的菜单路径
   if (route.meta?.activeMenu) {
     return route.meta.activeMenu as string
   }
   return route.path
 })
 
-// 是否隐藏侧边栏
 const hideSidebar = computed(() => {
   return route.meta?.hideSidebar === true || false
 })
 
-// 头像URL - 添加时间戳破坏缓存
 const avatarUrl = computed(() => {
   const avatar = userStore.userInfo?.avatar || ''
   if (!avatar) return ''
-
-  // 如果是base64图片，直接返回
   if (avatar.startsWith('data:')) return avatar
-
-  // 添加时间戳参数破坏浏览器缓存（使用 store 中的时间戳）
   const separator = avatar.includes('?') ? '&' : '?'
   return `${avatar}${separator}t=${userStore.avatarTimestamp}`
 })
 
+const userInitial = computed(() => {
+  const name = userStore.userInfo?.realName || userStore.userInfo?.username || 'S'
+  return String(name).trim().charAt(0).toUpperCase()
+})
+
 const currentRoute = computed(() => route)
 
-// 获取用户角色显示名称
 const userRoleDisplay = computed(() => {
   const roles = userStore.userInfo?.roles || []
   if (roles.length === 0) return '普通用户'
-
-  // 如果有多个角色，显示第一个角色的名称
-  // 优先显示 admin 角色
   const adminRole = roles.find((r: any) => r.code === 'admin')
   if (adminRole) {
     return adminRole.name || '管理员'
   }
-
   return roles[0]?.name || '普通用户'
 })
 
 const menuList = ref<any[]>([])
-const hasNoPermission = ref(false) // 用户是否没有任何权限
+const hasNoPermission = ref(false)
 
-// 图标映射
 const iconMap: Record<string, any> = {
-  'HomeFilled': HomeFilled,
-  'User': User,
-  'UserFilled': UserFilled,
-  'Avatar': Avatar,
-  'OfficeBuilding': OfficeBuilding,
-  'Menu': Menu,
-  'Switch': Switch,
-  'SwitchButton': SwitchButton,
-  'Platform': Platform,
-  'Setting': Setting,
-  'Document': Document,
-  'Tools': Tools,
-  'Monitor': Monitor,
-  'FolderOpened': FolderOpened,
-  'Connection': Connection,
-  'Coin': Coin,
-  'Collection': Collection,
-  'Files': Files,
-  'Lock': Lock,
-  'View': View,
-  'Odometer': Odometer,
-  'Tickets': Tickets,
-  'List': List,
-  'Grid': Grid,
-  'Cloudy': Cloudy,
-  'Grape': Grape,
-  'House': House,
-  'Cpu': Cpu,
-  'DocumentChecked': DocumentChecked,
-  'DataLine': DataLine,
-  'PieChart': PieChart,
-  'Calendar': Calendar,
-  'Timer': Timer,
-  'Key': Key,
-  'Upload': Upload,
-  'Bell': Bell,
-  'VideoPlay': VideoPlay,
-  'AlarmClock': AlarmClock,
-  'CollectionTag': CollectionTag,
-  'CopyDocument': CopyDocument,
-  'DataAnalysis': DataAnalysis,
-  'DocumentCopy': DocumentCopy,
-  'FirstAidKit': FirstAidKit,
-  'Histogram': Histogram,
-  'Message': Message,
-  'MessageBox': MessageBox,
-  'Notification': Notification,
-  'Operation': Operation,
-  'Search': Search,
-  'SetUp': SetUp,
-  'Share': Share,
-  'TrendCharts': TrendCharts,
-  'Warning': Warning,
-  'CircleCheck': CircleCheck
+  HomeFilled,
+  User,
+  UserFilled,
+  Avatar,
+  OfficeBuilding,
+  Menu,
+  Switch,
+  SwitchButton,
+  Platform,
+  Setting,
+  Document,
+  Tools,
+  Monitor,
+  FolderOpened,
+  Connection,
+  Coin,
+  Collection,
+  Files,
+  Lock,
+  View,
+  Odometer,
+  Tickets,
+  List,
+  Grid,
+  Cloudy,
+  Grape,
+  House,
+  Cpu,
+  DocumentChecked,
+  DataLine,
+  PieChart,
+  Calendar,
+  Timer,
+  Key,
+  Upload,
+  Bell: ElBell,
+  VideoPlay,
+  AlarmClock,
+  CollectionTag,
+  CopyDocument,
+  DataAnalysis,
+  DocumentCopy,
+  FirstAidKit,
+  Histogram,
+  Message,
+  MessageBox,
+  Notification,
+  Operation,
+  Search,
+  SetUp,
+  Share,
+  TrendCharts,
+  Warning,
+  CircleCheck
 }
 
 const monitorMenuIconMap: Record<string, string> = {
@@ -348,7 +530,6 @@ const monitorMenuIconMap: Record<string, string> = {
   '/monitor/duty-tables': 'Calendar'
 }
 
-// 获取图标组件
 const getIcon = (iconName: string) => {
   return iconMap[iconName] || Menu
 }
@@ -560,25 +741,15 @@ const shouldHideMenuEntry = (menu: any) => {
   return hiddenMenuPaths.has(path) || path.startsWith('/aiops/') || hiddenMenuCodes.has(code)
 }
 
-// 构建菜单树
 const buildMenuTree = (menus: any[]) => {
-  // 只过滤掉不可见的菜单，禁用的菜单仍然显示但标记为禁用状态
   const filteredMenus = menus.filter(menu => {
-    const isVisible = menu.visible === undefined || menu.visible === 1
-
-    if (!isVisible) {
-    }
-
-    return isVisible
+    return menu.visible === undefined || menu.visible === 1
   })
 
-  // 通过code/path/name去重，去掉完全相同的菜单
   const uniqueMenus: any[] = []
   const seenSignatures = new Set<string>()
 
   for (const menu of filteredMenus) {
-    // 生成菜单的唯一标识
-    // 对于顶级菜单（parentId=0或parentPath为空），都使用'root'作为parentKey
     let parentKey = 'root'
     if (menu.parentId !== undefined && menu.parentId !== 0) {
       parentKey = `parent_${menu.parentId}`
@@ -587,7 +758,6 @@ const buildMenuTree = (menus: any[]) => {
     }
 
     const signature = `${menu.name}_${parentKey}`
-
     if (seenSignatures.has(signature)) {
       continue
     }
@@ -595,24 +765,16 @@ const buildMenuTree = (menus: any[]) => {
     uniqueMenus.push(menu)
   }
 
-  // 创建一个 Map 来快速查找菜单
   const menuMap = new Map()
-  // 为系统菜单创建一个path到menu的映射（用于插件菜单查找父菜单）
   const pathToMenuMap = new Map()
 
   uniqueMenus.forEach(menu => {
-    // 统一使用 ID 或 path 作为唯一标识
     const menuId = menu.ID || menu.id || menu.path
-    if (!menuId) {
-      return
-    }
+    if (!menuId) return
 
-    // 克隆菜单对象,避免修改原始数据，并移除原有的children
     const { children, ...menuWithoutChildren } = menu
-    // 不设置 children 属性，只在需要时动态添加
     menuMap.set(menuId, menuWithoutChildren)
 
-    // 为系统菜单添加path映射（用于插件菜单查找）
     if (menu.path && menu.path.startsWith('/')) {
       pathToMenuMap.set(menu.path, menuWithoutChildren)
     }
@@ -620,52 +782,31 @@ const buildMenuTree = (menus: any[]) => {
 
   const tree: any[] = []
 
-  // 构建树结构
   filteredMenus.forEach(menu => {
     const menuId = menu.ID || menu.id || menu.path
     const menuItem = menuMap.get(menuId)
+    if (!menuItem) return
 
-    if (!menuItem) {
-      return
-    }
-
-    // 判断父菜单ID - 支持系统菜单(parentId)和插件菜单(parentPath)
     let parentId = null
-
     if (menu.parentPath !== undefined) {
-      // 插件菜单,使用 parentPath
       parentId = menu.parentPath || null
     } else if (menu.parentId !== undefined) {
-      // 系统菜单,使用 parentId
-      // 注意:系统菜单的 parentId 可能是 0 或数字
       parentId = menu.parentId === 0 ? null : menu.parentId
     }
 
     if (parentId && menuMap.has(parentId)) {
-      // 有父菜单，添加到父菜单的 children（通过数字ID查找）
       const parent = menuMap.get(parentId)
-      // 确保 children 数组存在
-      if (!parent.children) {
-        parent.children = []
-      }
+      if (!parent.children) parent.children = []
       parent.children.push(menuItem)
     } else if (parentId && pathToMenuMap.has(parentId)) {
-      // 通过path查找父菜单（用于插件菜单）
       const parent = pathToMenuMap.get(parentId)
-      if (!parent.children) {
-        parent.children = []
-      }
+      if (!parent.children) parent.children = []
       parent.children.push(menuItem)
-    } else if (parentId) {
-      // parentId 存在但找不到父菜单,作为顶级菜单
-      tree.push(menuItem)
     } else {
-      // 没有父菜单，添加到根节点
       tree.push(menuItem)
     }
   })
 
-  // 对每个层级的菜单按 sort 排序
   const sortMenus = (menus: any[]) => {
     menus.sort((a, b) => (a.sort || 0) - (b.sort || 0))
     menus.forEach(menu => {
@@ -677,27 +818,19 @@ const buildMenuTree = (menus: any[]) => {
 
   sortMenus(tree)
 
-  // 清理空的children数组 - 关键修复！
   const cleanEmptyChildren = (nodes: any[]) => {
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i]
-      // 详细日志
-
-      // 检查 children 是否存在且为空数组
       if (Array.isArray(node.children) && node.children.length === 0) {
         delete node.children
-        // 关键修复：明确设置 hasChildren 为 false
         node.hasChildren = false
       } else if (Array.isArray(node.children) && node.children.length > 0) {
-        // 关键修复：明确设置 hasChildren 为 true
         node.hasChildren = true
         cleanEmptyChildren(node.children)
       } else if (node.children) {
-        // children 存在但不是数组，删除它
         delete node.children
         node.hasChildren = false
       } else {
-        // 明确设置 hasChildren 为 false
         node.hasChildren = false
       }
     }
@@ -705,7 +838,6 @@ const buildMenuTree = (menus: any[]) => {
 
   cleanEmptyChildren(tree)
   normalizeMonitorMenuIcons(tree)
-
 
   return tree
 }
@@ -742,19 +874,13 @@ const saveMenuCache = (menus: any[]) => {
   writeUserMenuCache(getMenuCacheKey(), menus)
 }
 
-// 加载菜单
 const loadMenu = async () => {
   try {
-    // 从后端获取用户菜单（后端已根据用户权限过滤，包括插件菜单）
     const systemMenus = await getUserMenu() || []
-
-    // 构建菜单树
     const nextMenuList = prepareMenuList(systemMenus)
     menuList.value = nextMenuList
     saveMenuCache(systemMenus)
 
-    // 检查用户是否有权限
-    // 如果不是超级管理员且没有任何菜单，则显示无权限页面
     const roles = userStore.userInfo?.roles || []
     const isSuperAdmin = roles.some((r: any) => r.code === 'admin')
     if (!isSuperAdmin && menuList.value.length === 0) {
@@ -767,6 +893,122 @@ const loadMenu = async () => {
   }
 }
 
+// Structured breadcrumb segments from menu tree
+const findMenuAncestors = (nodes: any[], targetPath: string, trail: string[] = []): string[] | null => {
+  for (const node of nodes) {
+    if (node.path === targetPath) {
+      return trail
+    }
+    if (Array.isArray(node.children) && node.children.length > 0) {
+      const found = findMenuAncestors(node.children, targetPath, [...trail, node.name])
+      if (found) return found
+    }
+  }
+  return null
+}
+
+const breadcrumbSegments = computed(() => {
+  const target = (route.meta?.activeMenu as string) || route.path
+  if (target === '/dashboard') return []
+  return findMenuAncestors(menuList.value, target) || []
+})
+
+// Dynamic Command Palette entries from menuList
+const commandItems = computed<CommandItem[]>(() => {
+  const items: CommandItem[] = [
+    {
+      id: 'cmd-dashboard',
+      title: '工作台概览',
+      subtitle: '全局资产、集群与告警监控大盘',
+      path: '/dashboard',
+      group: '常用入口',
+      icon: LayoutDashboard,
+      keywords: 'home overview 首页 总览'
+    },
+    {
+      id: 'cmd-profile',
+      title: '个人信息',
+      subtitle: '账号资料与安全设置',
+      path: '/profile',
+      group: '账户设置',
+      icon: UserLucide,
+      keywords: 'profile account 个人 密码'
+    }
+  ]
+
+  const walk = (nodes: any[], groupName: string) => {
+    nodes.forEach(node => {
+      if (node.status === 0) return
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        walk(node.children, node.name || groupName)
+      } else if (node.path && node.path.startsWith('/') && node.path !== '/dashboard') {
+        items.push({
+          id: `cmd-${node.path}`,
+          title: node.name,
+          subtitle: groupName !== '功能导航' ? groupName : undefined,
+          path: node.path,
+          group: groupName || '功能导航',
+          keywords: `${node.code || ''} ${node.path}`
+        })
+      }
+    })
+  }
+
+  walk(menuList.value, '功能导航')
+  return items
+})
+
+const handleCommandSelect = (item: CommandItem) => {
+  router.push(item.path)
+}
+
+// Workspace tabs management
+const isTabActive = (path: string) => {
+  return route.path === path
+}
+
+const syncVisitedTabs = () => {
+  if (hideSidebar.value || route.path === '/login' || route.path.startsWith('/mfa/')) return
+  const title = (route.meta?.title as string) || ''
+  if (!title || route.path === '/dashboard') return
+  const exists = visitedTabs.value.some(t => t.path === route.path)
+  if (!exists) {
+    visitedTabs.value.push({ path: route.path, title })
+    if (visitedTabs.value.length > 10) {
+      // 保留固定首页与最近的标签
+      const firstRemovable = visitedTabs.value.findIndex(t => !t.affix && t.path !== route.path)
+      if (firstRemovable > -1) {
+        visitedTabs.value.splice(firstRemovable, 1)
+      }
+    }
+  }
+}
+
+watch(
+  () => route.path,
+  () => {
+    syncVisitedTabs()
+  },
+  { immediate: true }
+)
+
+const closeTab = (path: string) => {
+  const idx = visitedTabs.value.findIndex(t => t.path === path)
+  if (idx === -1 || visitedTabs.value[idx].affix) return
+  const wasActive = route.path === path
+  visitedTabs.value.splice(idx, 1)
+  if (wasActive) {
+    const fallback = visitedTabs.value[idx] || visitedTabs.value[idx - 1] || visitedTabs.value[0]
+    if (fallback) {
+      router.push(fallback.path)
+    }
+  }
+}
+
+const closeOtherTabs = () => {
+  visitedTabs.value = visitedTabs.value.filter(t => t.affix || t.path === route.path)
+}
+
 const handleUserCommand = (command: string) => {
   if (command === 'logout') {
     handleLogout()
@@ -776,7 +1018,6 @@ const handleUserCommand = (command: string) => {
 }
 
 const handleLogout = () => {
-  // 清除MFA缓存和标记
   import('@/router').then(({ clearMFAFlag }) => clearMFAFlag())
   userStore.logout()
   router.push('/login')
@@ -785,7 +1026,6 @@ const handleLogout = () => {
 onMounted(async () => {
   restoreCachedMenu()
 
-  // 加载系统配置，不阻塞菜单显示
   if (!systemStore.loaded) {
     systemStore.loadFullConfig().catch(() => {})
   }
@@ -794,451 +1034,142 @@ onMounted(async () => {
     ? userStore.getProfile().catch(() => null)
     : Promise.resolve(userStore.userInfo)
 
-  // 菜单优先加载，避免登录后左侧长时间空白
   loadMenu()
 
-  // 如果用户信息为空，后台补齐用户信息并重新按用户名刷新菜单缓存
   if (!userStore.userInfo) {
     profilePromise.then(() => loadMenu())
   }
 
-  // 监听插件变化，自动刷新菜单
   const handlePluginChange = () => {
     loadMenu()
   }
 
-  // 移除旧的监听器(如果存在)避免重复
   window.removeEventListener('plugins-changed', handlePluginChange)
-  // 添加新的监听器
   window.addEventListener('plugins-changed', handlePluginChange)
+  document.addEventListener('fullscreenchange', syncFullscreenState)
 
-  // 组件卸载时清理监听器
   onUnmounted(() => {
     window.removeEventListener('plugins-changed', handlePluginChange)
+    document.removeEventListener('fullscreenchange', syncFullscreenState)
   })
 })
 </script>
 
 <style scoped>
-.layout-container {
-  height: 100vh;
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.el-aside {
-  background-color: #070b12 !important;
-  color: #fff;
-  box-shadow: 8px 0 24px rgba(15, 23, 42, 0.12);
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
+.stratos-menu {
+  border-right: none !important;
+  background-color: transparent !important;
+  width: 100% !important;
 }
 
-.logo {
-  height: 80px;
-  text-align: center;
-  background: #070b12;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 0;
-  flex-shrink: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
+.stratos-menu :deep(.el-menu) {
+  background-color: transparent !important;
+  border-right: none !important;
+}
+
+.stratos-menu :deep(.el-menu-item),
+.stratos-menu :deep(.el-sub-menu__title) {
+  height: 38px !important;
+  line-height: 38px !important;
+  margin: 2px 10px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  color: #475569 !important;
+  background-color: transparent !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.stratos-menu.el-menu--collapse :deep(.el-menu-item),
+.stratos-menu.el-menu--collapse :deep(.el-sub-menu__title) {
+  margin: 4px 10px !important;
+  padding: 0 !important;
   justify-content: center;
 }
 
-.logo-image {
-  max-height: 60px;
-  max-width: 200px;
-  object-fit: contain;
+.stratos-menu :deep(.el-menu-item:hover),
+.stratos-menu :deep(.el-sub-menu__title:hover) {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
 }
 
-.logo-text {
-  display: inline-flex;
-  align-items: center;
-  font-size: 32px;
-  font-weight: 700;
-  font-style: italic;
-  line-height: 1;
-  letter-spacing: 0.5px;
+.stratos-menu :deep(.el-menu-item.is-active) {
+  background-color: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  font-weight: 600;
 }
 
-.logo-ops {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.stratos-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: #0F172A !important;
+  font-weight: 600;
 }
 
-.logo-hub {
-  color: #ffffff;
-  margin-left: 2px;
-  line-height: 1;
+.stratos-menu :deep(.el-menu-item .el-icon),
+.stratos-menu :deep(.el-sub-menu__title .el-icon) {
+  font-size: 16px !important;
+  margin-right: 10px !important;
+  color: #64748B;
+  transition: color 0.14s ease;
 }
 
-/* 用户信息区域 */
-.user-section {
-  padding: 0;
-  flex-shrink: 0;
-  width: 100%;
-  min-width: 260px;
-  max-width: 260px;
+.stratos-menu.el-menu--collapse :deep(.el-menu-item .el-icon),
+.stratos-menu.el-menu--collapse :deep(.el-sub-menu__title .el-icon) {
+  margin-right: 0 !important;
 }
 
-.user-info-wrapper {
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: #070b12;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  width: 100%;
-  min-width: 260px;
-  max-width: 260px;
-  box-sizing: border-box;
+.stratos-menu :deep(.el-menu-item.is-active .el-icon) {
+  color: #2563EB !important;
 }
 
-.user-info-wrapper:hover {
-  background-color: rgba(255, 175, 53, 0.1);
+.stratos-menu :deep(.el-menu--inline) {
+  position: relative;
+  margin-left: 20px;
+  padding-left: 6px;
+  border-left: 1px solid #E2E8F0;
 }
 
-/* 确保 dropdown 也填满宽度 */
-.user-section :deep(.el-dropdown) {
-  width: 100%;
+.stratos-menu :deep(.el-menu--inline .el-menu-item) {
+  height: 35px !important;
+  line-height: 35px !important;
+  margin: 2px 10px 2px 4px !important;
+  padding-left: 12px !important;
+  font-size: 13px !important;
 }
 
-.user-avatar :deep(.el-avatar) {
-  background-color: #FFAF35;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+.stratos-menu :deep(.nested-sub-menu > .el-sub-menu__title) {
+  height: 35px !important;
+  line-height: 35px !important;
+  margin: 2px 10px 2px 4px !important;
+  padding-left: 12px !important;
+  font-size: 13px !important;
 }
 
-.user-avatar :deep(.el-icon) {
-  font-size: 20px;
-  color: #fff;
+.stratos-menu :deep(.nested-sub-menu .el-menu--inline) {
+  margin-left: 14px;
 }
 
-.user-details {
-  flex: 1;
-  min-width: 0;
-}
-
-.user-name {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.user-role {
-  color: hsla(0, 0%, 100%, 0.45);
+.stratos-menu :deep(.el-sub-menu__icon-arrow) {
+  color: #94A3B8;
   font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.dropdown-icon {
-  color: hsla(0, 0%, 100%, 0.45);
-  font-size: 14px;
-  transition: transform 0.3s;
-}
-
-:deep(.el-dropdown:hover .dropdown-icon) {
-  transform: rotate(180deg);
-}
-
-/* 下拉菜单样式 */
-:deep(.el-dropdown-menu) {
-  background-color: #ffffff !important;
-  border: 1px solid #e4e7ed;
-  padding: 4px 0;
-}
-
-:deep(.el-dropdown-menu__item) {
-  color: #606266 !important;
-  line-height: 40px;
-  padding: 0 16px;
-}
-
-:deep(.el-dropdown-menu__item:hover) {
-  background-color: #ecf5ff !important;
-  color: #409eff !important;
-}
-
-:deep(.el-dropdown-menu__item.is-divided) {
-  border-top: 1px solid #e4e7ed;
-  margin-top: 4px;
-  padding-top: 8px;
-}
-
-:deep(.el-dropdown-menu__item .el-icon) {
-  color: #606266 !important;
-  margin-right: 8px;
-  font-size: 16px;
-}
-
-:deep(.el-dropdown-menu__item:hover .el-icon) {
-  color: #409eff !important;
-}
-
-.el-menu {
-  border-right: none !important;
-  background-color: #070b12 !important;
-  flex: 1 1 auto;
-  overflow-y: auto; /* 允许垂直滚动 */
-  overflow-x: hidden; /* 隐藏水平滚动 */
-}
-
-/* 自定义滚动条样式 */
-.el-menu::-webkit-scrollbar {
-  width: 6px;
-}
-
-.el-menu::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.el-menu::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-  transition: background-color 0.3s;
-}
-
-.el-menu::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.3);
-}
-
-/* 覆盖 Element Plus 菜单样式 */
-:deep(.el-menu) {
-  background-color: #070b12 !important;
-}
-
-:deep(.el-menu-item) {
-  color: #fff !important;
-  background-color: transparent !important;
-  font-size: 16px !important;
-  padding-left: 20px !important; /* 从24px改为20px,往左移 */
-  height: 48px !important;
-  line-height: 48px !important;
-  transition: background-color 0.3s ease, color 0.3s ease;
-  margin: 4px 12px; /* 上下4px间距,左右12px */
-  border-radius: 8px; /* 圆角效果 */
-}
-
-:deep(.el-menu-item:hover) {
-  background-color: transparent !important;
-  color: #FFAF35 !important;
-}
-
-:deep(.el-menu-item.is-active) {
-  background-color: #FFAF35 !important;
-  color: #000000 !important;
-  border-radius: 8px; /* 圆角效果 */
-}
-
-:deep(.el-menu-item .el-icon) {
-  color: inherit;
-  font-size: 18px !important;
-  margin-right: 12px !important;
-  transition: color 0.3s ease;
-}
-
-/* 子菜单标题样式 */
-:deep(.el-sub-menu__title) {
-  color: #fff !important;
-  background-color: transparent !important;
-  font-size: 16px !important;
-  padding-left: 20px !important; /* 从24px改为20px,往左移 */
-  height: 48px !important;
-  line-height: 48px !important;
-  transition: background-color 0.3s ease, color 0.3s ease;
-  margin: 4px 12px; /* 上下4px间距,左右12px */
-  border-radius: 8px; /* 圆角效果 */
-}
-
-:deep(.el-sub-menu__title:hover) {
-  background-color: transparent !important;
-  color: #FFAF35 !important;
-}
-
-:deep(.el-sub-menu.is-active > .el-sub-menu__title) {
-  background-color: #FFAF35 !important;
-  color: #000000 !important;
-  border-radius: 8px; /* 圆角效果 */
-}
-
-:deep(.el-sub-menu__title .el-icon) {
-  color: inherit;
-  font-size: 18px !important;
-  margin-right: 12px !important;
-  transition: color 0.3s ease;
-}
-
-/* 子菜单项样式 - 内联菜单的子项 */
-:deep(.el-menu--inline .el-menu-item) {
-  padding-left: 48px !important; /* 从56px改为48px,与父菜单的间距保持一致 */
-  margin: 4px 20px; /* 上下4px间距,左右20px(更大,使背景更小) */
-  border-radius: 6px; /* 子菜单圆角稍小 */
-}
-
-:deep(.nested-sub-menu > .el-sub-menu__title) {
-  padding-left: 42px !important;
-  height: 42px !important;
-  line-height: 42px !important;
-  margin: 2px 18px;
-  border-radius: 6px;
-  font-size: 15px !important;
-}
-
-:deep(.nested-sub-menu .el-menu--inline .el-menu-item) {
-  padding-left: 58px !important;
-  height: 40px !important;
-  line-height: 40px !important;
-  margin: 2px 18px 2px 26px;
-  font-size: 14px !important;
-}
-
-:deep(.nested-sub-menu .el-menu--inline .el-menu-item .el-icon) {
-  font-size: 15px !important;
-}
-
-/* 禁用子菜单展开动画，防止抖动 */
-:deep(.el-menu--collapse-transition) {
-  transition: none !important;
-}
-
-:deep(.el-menu--inline) {
-  transition: none !important;
-}
-
-:deep(.el-sub-menu__title) {
-  transition: background-color 0.3s ease, color 0.3s ease !important;
-}
-
-/* 子菜单展开时不使用动画 */
-:deep(.el-menu--vertical .el-sub-menu .el-menu) {
-  transition: none !important;
-}
-
-/* 彻底禁用 el-menu 的折叠转换动画 */
-:deep(.el-menu.el-menu--vertical) {
-  --el-transition-duration: 0s;
-}
-
-:deep(.el-menu--vertical .el-menu--popup) {
-  animation: none !important;
-}
-
-/* 禁用子菜单折叠器的过渡动画 */
-:deep(.el-menu--vertical .el-sub-menu .el-sub-menu__title .el-sub-menu__icon-arrow) {
-  transition: none !important;
-}
-
-:deep(.el-menu--vertical > .el-sub-menu.is-opened > .el-sub-menu__title .el-sub-menu__icon-arrow) {
-  transform: none !important;
-}
-
-/* 子菜单项选中状态 */
-:deep(.el-menu--inline .el-menu-item.is-active) {
-  background-color: #FFAF35 !important;
-  color: #000000 !important;
-  border-radius: 6px; /* 圆角效果 */
-}
-
-/* 禁用菜单样式 */
-:deep(.menu-disabled) {
+.stratos-menu :deep(.menu-disabled) {
   opacity: 0.4 !important;
   cursor: not-allowed !important;
 }
 
-:deep(.menu-disabled.el-menu-item) {
+.stratos-menu :deep(.menu-disabled.el-menu-item),
+.stratos-menu :deep(.menu-disabled.el-sub-menu__title) {
   pointer-events: none !important;
 }
-
-:deep(.menu-disabled.el-sub-menu__title) {
-  pointer-events: none !important;
-}
-
-:deep(.menu-disabled .el-icon) {
-  opacity: 0.5 !important;
-}
-
-:deep(.menu-disabled span) {
-  opacity: 0.7 !important;
-}
-
-.el-header {
-  height: 64px;
-  background-color: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid #e5e9f2;
-  display: flex;
-  align-items: center;
-  padding: 0 22px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
-  backdrop-filter: blur(14px);
-}
-
-.header-content {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.header-logo {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 64px;
-}
-
-.header-image {
-  max-height: 50px;
-  max-width: 400px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-}
-
-.breadcrumb {
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-
-.breadcrumb :deep(.el-breadcrumb__inner) {
-  color: #667085;
-  font-size: 13px;
-}
-
-.breadcrumb :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
-  color: #111827;
-  font-weight: 600;
-}
-
-.el-main {
-  background: #f4f6fa;
-  padding: 18px;
-  overflow: auto;
-}
-
-.fullscreen-content {
-  height: 100vh;
-  min-height: 0;
-}
-
-.el-main.fullscreen-main {
-  height: 100vh;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  background: #0b1120;
-}
-
 </style>

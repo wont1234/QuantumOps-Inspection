@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.0.0] - 2026-12-02
+
+### 全站现代浅色 SaaS UI 体系与 Stratos 品牌升级
+- **品牌与标识焕新（Stratos · 云枢运维平台）**：新增统一品牌配置中心 `web/src/config/brand.ts`、几何棱镜矢量图标 `web/public/stratos-favicon.svg` 与可折叠品牌组件 `BrandLogo.vue`，支持后台自定义配置平滑透传。
+- **Tailwind CSS v4 + shadcn-vue 风格设计系统**：引入 Tailwind CSS v4、CVA 与 Lucide 图标库，拆分重建全局设计令牌（`tokens.css`）、Element Plus 现代浅色 SaaS 皮肤（`element-saas.css`）及全站 170+ 遗留页面兼容样式（`legacy-compat.css`），全站采用纯本地无 CDN 字体与图标方案以兼容离线部署。
+- **shadcn 风格 UI 原语库**：新增 `UiButton`、`UiCard`、`UiBadge`、`UiKbd`、`UiPageHeader` 与支持 `Ctrl+K / Cmd+K` 全局快捷键检索的 `UiCommandPalette` 命令面板。
+- **现代浅色工作台外壳重做（`Layout.vue`）**：替换为可持久化折叠的极简白底侧边栏、毛玻璃顶栏、结构化面包屑、多标签工作区 TabBar、故障中心直达入口与全屏切换控制。
+- **认证与无权限页面重做**：重构 `Login.vue`（左右分栏架构画布 + 点阵微网格 + 核心能力展示）、`MFAVerify.vue` 与 `NoPermission.vue`。
+- **首页运维总览重做（`Dashboard.vue`）**：采用 Bento Grid 布局展示动态问候与平台健康徽章、4 项可点击 KPI 指标卡、K8s 集群规模对比图、主机在线率环形图、近 7 日操作审计趋势图、告警聚合与快捷工作台入口，并通过 `ResizeObserver` 确保侧边栏折叠时图表平滑自适应。
+- **沉淀前端设计规范 Skill**：新增 `.agents/skills/opshub-ui-design-system/SKILL.md`，约束后续分模块页内改造的令牌与组件范式。
+
 ## [v1.8.0] - 2026-11-03
 
 ### 多集群与 HarmonyCloud 管控平台专项巡检

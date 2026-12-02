@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { getPublicConfig, getBasicConfig } from '@/api/system'
-import { BRAND, resolveBrandDescription, resolveBrandName } from '@/config/brand'
+import { BRAND, BRAND_FAVICON, resolveBrandDescription, resolveBrandName } from '@/config/brand'
 
 interface SystemState {
   systemName: string
   systemLogo: string
   systemDescription: string
+  pageTitle: string
   loaded: boolean
 }
 
@@ -14,6 +15,7 @@ export const useSystemStore = defineStore('system', {
     systemName: BRAND.name,
     systemLogo: '',
     systemDescription: BRAND.cnName,
+    pageTitle: '',
     loaded: false
   }),
 
@@ -69,22 +71,38 @@ export const useSystemStore = defineStore('system', {
       this.updatePageMeta()
     },
 
+    setPageTitle(title?: string) {
+      this.pageTitle = (title || '').trim()
+      this.updatePageMeta()
+    },
+
     // 更新页面标题和favicon
     updatePageMeta() {
       const name = this.displayName
       const desc = this.displayDescription
-      document.title = desc ? `${name} · ${desc}` : name
+      document.title = this.pageTitle
+        ? `${this.pageTitle} · ${name}`
+        : (desc ? `${name} · ${desc}` : name)
 
-      if (this.systemLogo) {
-        const link = document.querySelector("link[rel*='icon']") as HTMLLinkElement
-        if (link) {
-          link.href = this.systemLogo
-        } else {
-          const newLink = document.createElement('link')
-          newLink.rel = 'icon'
-          newLink.href = this.systemLogo
-          document.head.appendChild(newLink)
+      const href = this.systemLogo || BRAND_FAVICON
+      const link = document.querySelector("link[rel*='icon']") as HTMLLinkElement | null
+      if (link) {
+        if (link.getAttribute('href') !== href) {
+          link.href = href
         }
+        if (!this.systemLogo) {
+          link.type = 'image/svg+xml'
+        } else {
+          link.removeAttribute('type')
+        }
+      } else {
+        const newLink = document.createElement('link')
+        newLink.rel = 'icon'
+        if (!this.systemLogo) {
+          newLink.type = 'image/svg+xml'
+        }
+        newLink.href = href
+        document.head.appendChild(newLink)
       }
     }
   }

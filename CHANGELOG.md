@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v2.2.1] - 2026-12-02
+
+### 浏览器标签页 Favicon 对齐与动态路由标题支持
+- **Favicon 版本号防缓存与品牌标对齐（`brand.ts`、`index.html`、`system.ts`）**：新增 `BRAND_FAVICON`（`/stratos-favicon.svg?v=2.2.1`）并同步更新入口模板，强制浏览器刷新并对齐单色 Strata 品牌标志；在管理员清空自定义系统 Logo 时自动回退至默认 SVG 图标并维护 `type="image/svg+xml"` 属性。
+- **标签页标题随路由动态显示（`App.vue`、`system.ts`）**：新增 `pageTitle` 状态与 `setPageTitle` 方法，在根组件监听当前路由 `meta.title` 并自动拼接为「页面名 · 品牌名」（如「登录 · Stratos」「集群总览 · Stratos」），未配置标题时回退为「Stratos · 云枢运维平台」。
+
 ## 🐛 [v2.1.1] - 2026-12-02
 
 ### 登录页 3D 构图避让、文案精简与集群总览细节修复

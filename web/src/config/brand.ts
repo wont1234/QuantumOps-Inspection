@@ -8,6 +8,8 @@ export const BRAND = {
   legacyDescriptions: ['量子运维平台', '运维平台']
 } as const
 
+export const BRAND_FAVICON = '/stratos-favicon.svg?v=2.2.1'
+
 export function resolveBrandName(raw?: string): string {
   const trimmed = raw?.trim()
   if (!trimmed) return BRAND.name

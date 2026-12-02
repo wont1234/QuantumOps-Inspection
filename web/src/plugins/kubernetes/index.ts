@@ -42,6 +42,14 @@ class KubernetesPlugin implements Plugin {
         parentPath: '',
       },
       {
+        name: '集群总览',
+        path: '/kubernetes/overview',
+        icon: 'DataAnalysis',
+        sort: 0,
+        hidden: false,
+        parentPath: parentPath,
+      },
+      {
         name: '集群管理',
         path: '/kubernetes/clusters',
         icon: 'OfficeBuilding',
@@ -114,10 +122,26 @@ class KubernetesPlugin implements Plugin {
         parentPath: parentPath,
       },
       {
+        name: '事件中心',
+        path: '/kubernetes/events',
+        icon: 'Bell',
+        sort: 9.5,
+        hidden: false,
+        parentPath: parentPath,
+      },
+      {
         name: '应用诊断',
         path: '/kubernetes/application-diagnosis',
         icon: 'Cpu',
         sort: 10,
+        hidden: false,
+        parentPath: parentPath,
+      },
+      {
+        name: '集群拓扑',
+        path: '/kubernetes/topology',
+        icon: 'Share',
+        sort: 10.5,
         hidden: false,
         parentPath: parentPath,
       },
@@ -143,6 +167,12 @@ class KubernetesPlugin implements Plugin {
         component: () => import('@/views/kubernetes/Index.vue'),
         meta: { title: 'Kubernetes管理' },
         children: [
+          {
+            path: 'overview',
+            name: 'K8sOverview',
+            component: () => import('@/views/kubernetes/ClusterOverview.vue'),
+            meta: { title: '集群总览' },
+          },
           {
             path: 'clusters',
             name: 'K8sClusters',
@@ -172,6 +202,24 @@ class KubernetesPlugin implements Plugin {
             name: 'K8sWorkloads',
             component: () => import('@/views/kubernetes/Workloads.vue'),
             meta: { title: '工作负载' },
+          },
+          {
+            path: 'clusters/:clusterId/namespaces/:namespace/pods/:podName',
+            name: 'K8sPodDetailPage',
+            component: () => import('@/views/kubernetes/PodDetailPage.vue'),
+            meta: { title: 'Pod 详情', activeMenu: '/kubernetes/workloads' },
+          },
+          {
+            path: 'events',
+            name: 'K8sEventsCenter',
+            component: () => import('@/views/kubernetes/EventsCenter.vue'),
+            meta: { title: '事件中心' },
+          },
+          {
+            path: 'topology',
+            name: 'K8sTopology',
+            component: () => import('@/views/kubernetes/ClusterTopology.vue'),
+            meta: { title: '集群拓扑' },
           },
           {
             path: 'namespaces',

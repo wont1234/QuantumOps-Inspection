@@ -10,6 +10,7 @@ import App from './App.vue'
 import router, { registerPluginRoutes } from './router'
 import { pluginManager } from './plugins/manager'
 import { installReadonlyGuards } from './utils/readonly'
+import { vReveal } from './composables/motion'
 
 // 导入插件（插件会自动注册到 pluginManager）
 import '@/plugins/kubernetes'
@@ -30,6 +31,7 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 app.use(pinia)
+app.directive('reveal', vReveal)
 
 // 自动安装所有已注册的插件
 async function installPlugins() {

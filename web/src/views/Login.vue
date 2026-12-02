@@ -1,23 +1,8 @@
 <template>
-  <div class="min-h-screen w-full flex flex-col lg:flex-row bg-white text-slate-900">
-    <!-- Left Showcase Panel (Light Architectural SaaS Canvas) -->
-    <section class="relative hidden lg:flex lg:w-[54%] flex-col justify-between p-10 xl:p-14 bg-slate-50 border-r border-slate-200/90 overflow-hidden">
-      <!-- Subtle architectural dot-grid & soft ambient radial glow -->
-      <div
-        class="pointer-events-none absolute inset-0 opacity-70"
-        style="
-          background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
-          background-size: 24px 24px;
-        "
-      />
-      <div
-        class="pointer-events-none absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full blur-3xl"
-        style="background: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, transparent 70%);"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-24 right-0 w-[420px] h-[420px] rounded-full blur-3xl"
-        style="background: radial-gradient(circle, rgba(79, 70, 229, 0.09) 0%, transparent 70%);"
-      />
+  <div class="relative min-h-screen w-full flex flex-col lg:flex-row bg-slate-50 text-slate-900 overflow-hidden">
+    <!-- Left Showcase Panel (Light Architectural SaaS Canvas + 3D Particle Space) -->
+    <section class="relative hidden lg:flex lg:w-[54%] flex-col justify-between p-10 xl:p-14 border-r border-slate-200/90 overflow-hidden">
+      <K8sSpatialCanvas mode="login" :particle-count="1200" />
 
       <!-- Top Brand Header -->
       <div class="relative z-10 flex items-center justify-between gap-4">
@@ -103,9 +88,9 @@
       </div>
     </section>
 
-    <!-- Right Auth Form Panel -->
-    <section class="flex-1 flex flex-col justify-center items-center px-6 py-10 sm:px-10 bg-white">
-      <div class="w-full max-w-[400px]">
+    <!-- Right Auth Form Panel (Glassmorphic Card) -->
+    <section class="relative flex-1 flex flex-col justify-center items-center px-6 py-10 sm:px-10 bg-white lg:bg-slate-50/40">
+      <div class="mat-glass w-full max-w-[420px] rounded-2xl p-7 sm:p-8 shadow-[var(--shadow-lg)]">
         <!-- Mobile Brand Header -->
         <div class="lg:hidden mb-8 flex items-center justify-between">
           <BrandLogo size="md" show-subtitle />
@@ -212,6 +197,7 @@ import { ElMessage, type FormInstance } from 'element-plus'
 import { User, Lock, Key, Connection } from '@element-plus/icons-vue'
 import { Activity, Boxes, Server, ShieldCheck } from 'lucide-vue-next'
 import BrandLogo from '@/components/brand/BrandLogo.vue'
+import K8sSpatialCanvas from '@/components/three/K8sSpatialCanvas.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import { useUserStore } from '@/stores/user'
 import { useSystemStore } from '@/stores/system'

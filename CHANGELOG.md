@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.1.0] - 2026-12-02
+
+### Kubernetes 四层设计体系（材质 → 动效 → 3D 空间 → 组件系统）与核心视图重构
+- **第 1 层 · CSS 材质系统（`materials.css`）**：新增 `.mat-glass` 毛玻璃浮层（含 `@supports` 降级）、`--shadow-xs` 到 `--shadow-xl` 多层 Slate 柔阴影、`.mat-mesh` 渐变网格、`.mat-grid` 32px 建筑细格与内联 SVG `feTurbulence` `.mat-grain` 颗粒纹理。
+- **第 2 层 · 动效与交互反馈（`motion.css` + `composables/motion/`）**：新增标准/弹性缓动变量与 `prefers-reduced-motion` 无障碍降级；实现 `v-reveal` 渐入指令、`useCountUp` 指标滚动、`useAsyncAction` 三态动作编排及全局 `UiToast` 队列。
+- **第 3 层 · Three.js 3D 空间引擎（`useThreeScene.ts` + `K8sSpatialCanvas.vue`）**：通过 `import('three')` 独立分包至 `vendor-three`（不进入首屏主包），支持健康度映射粒子场、邻近连线、Fresnel 边缘光 Control Plane 几何体、三层视差、FPS 自适应降级、不可见暂停与无 WebGL 优雅回退；应用于登录页、K8s 集群总览 Hero 与集群拓扑背景。
+- **第 4 层 · 标准化 UI 与 K8s 组件系统**：补全 `UiInput`、`UiSelect`、`UiTabs`、`UiSegmented`、`UiTooltip`、`UiSkeleton`、`UiEmpty`、`UiErrorState`、`UiInlineAlert`、`UiProgress`、`UiDangerConfirm`；新增全套 K8s 业务组件（`K8sStatusBadge`、`ResourceMetricBar`、`ClusterSwitcher`、`NamespaceSelector`、`ResourceTable` 六态矩阵、`LabelChips`、`AgeText`、`CopyableText`、`EventTimeline`、`LogViewer`、`PodTerminal`、`YamlViewer` 含 Diff、`ResourceTopology`）。
+- **新增与升级 K8s 核心页面**：新增集群总览（`/kubernetes/overview`）、7-Tab Pod 详情诊断工作台（`/kubernetes/clusters/:clusterId/namespaces/:namespace/pods/:podName`）、事件中心（`/kubernetes/events`）与集群拓扑（`/kubernetes/topology`），并升级 K8s 模块浮动玻璃子导航。
+
 ## ✨ [v2.0.0] - 2026-12-02
 
 ### 全站现代浅色 SaaS UI 体系与 Stratos 品牌升级

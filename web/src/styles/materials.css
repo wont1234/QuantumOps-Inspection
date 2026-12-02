@@ -1,0 +1,76 @@
+:root {
+  /* Layer 1: Multi-layer slate shadows (zero heavy single black shadows) */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 4px 8px rgba(15, 23, 42, 0.05), 0 16px 36px -8px rgba(15, 23, 42, 0.12);
+  --shadow-xl: 0 8px 16px rgba(15, 23, 42, 0.06), 0 24px 56px -12px rgba(15, 23, 42, 0.18);
+}
+
+/* Frosted glass for overlays, headers, command palette, login card, and hero glass strips */
+.mat-glass {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--shadow-md);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mat-glass {
+    background: var(--saas-surface);
+    border-color: var(--saas-border);
+  }
+}
+
+/* Solid readable business card surface */
+.mat-surface-card {
+  background: var(--saas-surface);
+  border: 1px solid var(--saas-border);
+  border-radius: var(--saas-radius-lg);
+  box-shadow: var(--shadow-xs);
+  transition:
+    box-shadow var(--dur-base, 200ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    border-color var(--dur-base, 200ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+    transform var(--dur-base, 200ms) var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.mat-surface-card-hover:hover {
+  border-color: var(--saas-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+/* Layered low-saturation mesh gradient over #F8FAFC */
+.mat-mesh {
+  background-color: var(--saas-bg);
+  background-image:
+    radial-gradient(at 12% 18%, rgba(37, 99, 235, 0.1) 0px, transparent 52%),
+    radial-gradient(at 88% 14%, rgba(14, 165, 233, 0.09) 0px, transparent 48%),
+    radial-gradient(at 78% 84%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+    radial-gradient(at 24% 88%, rgba(16, 185, 129, 0.05) 0px, transparent 45%);
+}
+
+/* 32px architectural hairline grid with radial edge fadeout */
+.mat-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 82% 76% at 50% 45%, #000000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 82% 76% at 50% 45%, #000000 45%, transparent 100%);
+}
+
+/* Inline SVG feTurbulence subtle paper grain (zero external assets) */
+.mat-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}

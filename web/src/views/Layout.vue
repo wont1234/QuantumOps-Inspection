@@ -130,7 +130,7 @@
       <!-- Sticky Top Header -->
       <header
         v-if="!hideSidebar"
-        class="h-14 shrink-0 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between gap-4 z-10"
+        class="mat-glass h-14 shrink-0 border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 z-10"
       >
         <div class="flex items-center gap-3 min-w-0">
           <button
@@ -266,11 +266,13 @@
               :key="`${String(viewRoute.name || viewRoute.path)}-${viewRefreshKey}`"
             />
           </keep-alive>
-          <component
-            :is="Component"
-            v-if="!viewRoute.path.startsWith('/aiops') && !viewRoute.meta.keepAlive"
-            :key="`${viewRoute.fullPath}-${viewRefreshKey}`"
-          />
+          <Transition name="route-fade" mode="out-in">
+            <component
+              :is="Component"
+              v-if="!viewRoute.path.startsWith('/aiops') && !viewRoute.meta.keepAlive"
+              :key="`${viewRoute.fullPath}-${viewRefreshKey}`"
+            />
+          </Transition>
         </router-view>
       </main>
     </div>
@@ -924,6 +926,33 @@ const commandItems = computed<CommandItem[]>(() => {
       group: '常用入口',
       icon: LayoutDashboard,
       keywords: 'home overview 首页 总览'
+    },
+    {
+      id: 'cmd-k8s-overview',
+      title: 'Kubernetes 集群总览',
+      subtitle: '3D 空间拓扑、算力水位与 Pod 快速排障',
+      path: '/kubernetes/overview',
+      group: '容器管理',
+      icon: LayoutDashboard,
+      keywords: 'k8s kubernetes overview 集群总览'
+    },
+    {
+      id: 'cmd-k8s-events',
+      title: 'Kubernetes 事件中心',
+      subtitle: '集群 Normal / Warning 事件时间线追踪',
+      path: '/kubernetes/events',
+      group: '容器管理',
+      icon: Bell,
+      keywords: 'k8s events 事件中心'
+    },
+    {
+      id: 'cmd-k8s-topology',
+      title: 'Kubernetes 集群拓扑',
+      subtitle: 'Control Plane → Node → Workload → Pod 全景关系',
+      path: '/kubernetes/topology',
+      group: '容器管理',
+      icon: LayoutDashboard,
+      keywords: 'k8s topology 集群拓扑'
     },
     {
       id: 'cmd-profile',

@@ -12,11 +12,13 @@ const props = withDefaults(
   defineProps<{
     padding?: 'none' | 'sm' | 'md' | 'lg'
     hoverable?: boolean
+    glass?: boolean
     class?: string
   }>(),
   {
     padding: 'md',
     hoverable: false,
+    glass: false,
     class: ''
   }
 )
@@ -30,8 +32,8 @@ const paddingMap: Record<'none' | 'sm' | 'md' | 'lg', string> = {
 
 const cardClass = computed(() =>
   cn(
-    'bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
-    props.hoverable && 'transition-all duration-150 hover:border-slate-300 hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)]',
+    props.glass ? 'mat-glass rounded-xl' : 'mat-surface-card',
+    props.hoverable && 'mat-surface-card-hover motion-lift',
     paddingMap[props.padding],
     props.class
   )

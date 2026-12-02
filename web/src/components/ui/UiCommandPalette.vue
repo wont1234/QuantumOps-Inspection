@@ -7,7 +7,7 @@
         @mousedown.self="close"
       >
         <div
-          class="w-full max-w-[580px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_-12px_rgba(15,23,42,0.22)]"
+          class="mat-glass w-full max-w-[580px] overflow-hidden rounded-2xl shadow-[var(--shadow-xl)]"
           role="dialog"
           aria-modal="true"
           aria-label="全局快捷命令面板"

@@ -1,9 +1,10 @@
 <template>
   <span :class="badgeClass">
-    <span v-if="dot" class="relative flex h-2 w-2 shrink-0">
+    <Loader2 v-if="spinning" class="w-3 h-3 motion-spin-slow shrink-0" />
+    <span v-else-if="dot" class="relative flex h-2 w-2 shrink-0">
       <span
         v-if="pulse"
-        class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+        class="motion-pulse absolute inline-flex h-full w-full rounded-full opacity-75"
         :class="dotColorClass"
       />
       <span class="relative inline-flex rounded-full h-2 w-2" :class="dotColorClass" />
@@ -15,6 +16,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 
 const badgeVariants = cva(
@@ -43,12 +45,14 @@ const props = withDefaults(
     variant?: BadgeVariant
     dot?: boolean
     pulse?: boolean
+    spinning?: boolean
     class?: string
   }>(),
   {
     variant: 'neutral',
     dot: false,
     pulse: false,
+    spinning: false,
     class: ''
   }
 )

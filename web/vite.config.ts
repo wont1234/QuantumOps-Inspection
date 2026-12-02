@@ -14,6 +14,17 @@ export default defineConfig({
   optimizeDeps: {
     include: ['js-yaml']
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'vendor-three'
+          if (id.includes('node_modules/echarts')) return 'vendor-echarts'
+          if (id.includes('node_modules/xterm')) return 'vendor-xterm'
+        }
+      }
+    }
+  },
   server: {
     port: 5173,
     host: "0.0.0.0",

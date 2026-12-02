@@ -1,0 +1,241 @@
+:root {
+  /* Layer 2: Motion durations & easings */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-hero: 500ms;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+}
+
+/* Micro-interactions */
+.motion-press {
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.motion-press:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.motion-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.motion-lift {
+  transition:
+    transform var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
+}
+
+.motion-lift:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+@keyframes motionPulseRing {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.motion-pulse {
+  animation: motionPulseRing 2s var(--ease-standard) infinite;
+}
+
+@keyframes motionSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.motion-spin-slow {
+  animation: motionSpinSlow 1.6s linear infinite;
+}
+
+@keyframes motionShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.motion-shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: motionShimmer 1.5s var(--ease-standard) infinite;
+}
+
+/* Scroll reveal directive classes */
+.reveal-init {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--dur-slow) var(--ease-emphasized),
+    transform var(--dur-slow) var(--ease-emphasized);
+}
+
+/* Route transitions */
+.route-fade-enter-active,
+.route-fade-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+.route-fade-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.route-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Modal & Drawer spring transitions */
+.modal-spring-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-slow) var(--ease-spring);
+}
+
+.modal-spring-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.modal-spring-enter-from,
+.modal-spring-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(6px);
+}
+
+.drawer-spring-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-slow) var(--ease-emphasized);
+}
+
+.drawer-spring-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+.drawer-spring-enter-from,
+.drawer-spring-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+/* List TransitionGroup */
+.list-stagger-enter-active,
+.list-stagger-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+.list-stagger-enter-from,
+.list-stagger-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.list-stagger-move {
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+
+/* Accessibility: Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .motion-press,
+  .motion-lift,
+  .reveal-visible,
+  .route-fade-enter-active,
+  .route-fade-leave-active,
+  .modal-spring-enter-active,
+  .modal-spring-leave-active,
+  .drawer-spring-enter-active,
+  .drawer-spring-leave-active,
+  .list-stagger-enter-active,
+  .list-stagger-leave-active,
+  .list-stagger-move {
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
+    transition-timing-function: linear !important;
+    transform: none !important;
+  }
+
+  .motion-press:hover:not(:disabled),
+  .motion-press:active:not(:disabled),
+  .motion-lift:hover,
+  .reveal-init,
+  .route-fade-enter-from,
+  .route-fade-leave-to,
+  .modal-spring-enter-from,
+  .modal-spring-leave-to,
+  .drawer-spring-enter-from,
+  .drawer-spring-leave-to,
+  .list-stagger-enter-from,
+  .list-stagger-leave-to {
+    transform: none !important;
+  }
+
+  .motion-pulse,
+  .motion-spin-slow,
+  .motion-shimmer {
+    animation: none !important;
+  }
+}

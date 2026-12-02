@@ -68,3 +68,27 @@ description: Stratos（云枢运维平台）现代浅色 SaaS 前端设计规范
 2. 顶部使用 `<UiPageHeader>` 展示模块标题、说明与主操作按钮；
 3. 筛选栏与表格包在 `<UiCard padding="sm">` 或 `<UiCard padding="none">` 内；
 4. 详情查看优先使用右侧 `<el-drawer>`，复杂表单保持简洁分组与明确字段标签。
+
+---
+
+## 7. 四层架构扩展（材质 / 动效 / 3D 空间 / K8s 业务组件）
+
+### 7.1 材质（`web/src/styles/materials.css`）
+- `.mat-glass`：仅用于顶栏、命令面板、浮动导航条、登录卡与总览 Hero 浮层，严禁用于数据表格、日志与 YAML（必须实底白卡保证可读性）。
+- `.mat-surface-card` + `.mat-surface-card-hover`：标准业务卡片容器，基于 `--shadow-xs/sm/md/lg/xl` 多层 slate 柔阴影。
+- `.mat-mesh` + `.mat-grid` + `.mat-grain`：无 WebGL 或装饰画布底座（内联 SVG `feTurbulence` 颗粒，无外部资源）。
+
+### 7.2 动效（`web/src/styles/motion.css` & `web/src/composables/motion/`）
+- 指令 `v-reveal`：基于 `IntersectionObserver` 的 40ms 错峰渐入，自动兼容 `prefers-reduced-motion: reduce`。
+- `useCountUp`：KPI 数字缓动计数。
+- `useAsyncAction`：异步写操作 `idle -> pending -> success/fail` 三态闭环，配合 `useToast()` 与 `UiDangerConfirm`。
+
+### 7.3 Three.js 3D 空间（`web/src/composables/three/useThreeScene.ts` & `K8sSpatialCanvas.vue`）
+- 仅用于 `Login.vue`、`ClusterOverview.vue` Hero 与 `ClusterTopology.vue` 背景；列表页与详情页禁用 3D。
+- 必须通过 `import('three')` 动态分包到 `vendor-three`；内置 FPS < 45 自动降级、`document.hidden` 暂停及 WebGL 降级兜底。
+
+### 7.4 K8s 标准化组件（`web/src/components/k8s/`）
+- 状态与指标：`K8sStatusBadge`、`ResourceMetricBar`、`AgeText`、`CopyableText`、`LabelChips`
+- 选择器：`ClusterSwitcher`、`NamespaceSelector`
+- 六态数据表格与诊断：`ResourceTable`（loading/empty/error/partial/stale/readonly 六态矩阵）、`EventTimeline`、`LogViewer`、`PodTerminal`、`YamlViewer`（含 Diff）、`ResourceTopology`
+

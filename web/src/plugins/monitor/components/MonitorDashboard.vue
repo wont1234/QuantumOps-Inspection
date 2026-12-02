@@ -1044,7 +1044,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 0;
   background: transparent;
-  color: #111827;
+  color: #18181B;
 }
 
 .dashboard-hero {
@@ -1053,8 +1053,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 18px;
   padding: 18px 20px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
   box-shadow: none;
 }
@@ -1073,16 +1073,16 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #111827;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
+  color: #18181B;
   font-size: 22px;
 }
 
 .dashboard-hero h2 {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
   line-height: 1.3;
@@ -1090,20 +1090,20 @@ onBeforeUnmount(() => {
 
 .dashboard-hero p {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   font-weight: 400;
 }
 
 .hero-clock {
   text-align: right;
-  color: #344054;
+  color: #3F3F46;
   white-space: nowrap;
 }
 
 .hero-clock span {
   display: block;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   font-weight: 500;
 }
@@ -1111,7 +1111,7 @@ onBeforeUnmount(() => {
 .hero-clock strong {
   display: block;
   margin-top: 6px;
-  color: #111827;
+  color: #18181B;
   font-size: 26px;
   font-weight: 780;
   line-height: 1;
@@ -1129,8 +1129,8 @@ onBeforeUnmount(() => {
   gap: 14px;
   min-height: 108px;
   padding: 18px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
   box-shadow: none;
 }
@@ -1142,11 +1142,11 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 23px;
 }
 
-.stat-blue { background: #eef4ff; border: 1px solid #dbe8ff; color: #2563eb; }
+.stat-blue { background: #F4F4F5; border: 1px solid #dbe8ff; color: #18181B; }
 .stat-amber { background: #fffbeb; border: 1px solid #fde68a; color: #d97706; }
 .stat-green { background: #ecfdf3; border: 1px solid #bbf7d0; color: #16a34a; }
 .stat-red { background: #fff1f2; border: 1px solid #fecdd3; color: #e11d48; }
@@ -1154,7 +1154,7 @@ onBeforeUnmount(() => {
 .dashboard-stat-card span,
 .dashboard-stat-card em {
   display: block;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   font-style: normal;
   font-weight: 500;
@@ -1163,7 +1163,7 @@ onBeforeUnmount(() => {
 .dashboard-stat-card strong {
   display: block;
   margin: 7px 0;
-  color: #111827;
+  color: #18181B;
   font-size: 32px;
   font-weight: 780;
   line-height: 1;
@@ -1180,13 +1180,13 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #344054;
+  color: #3F3F46;
   font-size: 13px;
 }
 
 .stat-distribution b {
   margin-left: auto;
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
   font-weight: 760;
 }
@@ -1206,8 +1206,8 @@ onBeforeUnmount(() => {
 .dashboard-panel {
   min-width: 0;
   padding: 18px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
   box-shadow: none;
 }
@@ -1227,14 +1227,14 @@ onBeforeUnmount(() => {
 
 .panel-head h3 {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 17px;
   font-weight: 780;
 }
 
 .panel-head p {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   font-weight: 400;
 }
@@ -1257,9 +1257,9 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 58px;
   padding: 12px;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .active-event div {
@@ -1270,7 +1270,7 @@ onBeforeUnmount(() => {
 .source-status-item span {
   display: block;
   overflow: hidden;
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -1280,7 +1280,7 @@ onBeforeUnmount(() => {
 .active-event p,
 .source-status-item em {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   font-style: normal;
 }
@@ -1295,7 +1295,7 @@ onBeforeUnmount(() => {
   grid-template-columns: 80px 44px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  color: #344054;
+  color: #3F3F46;
   font-size: 14px;
 }
 
@@ -1318,7 +1318,7 @@ onBeforeUnmount(() => {
 .dot-p2 { background: #22c55e; }
 
 .severity-row strong {
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
 }
 
@@ -1341,9 +1341,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #98a2b3;
+  color: #71717A;
   border: 1px dashed #d0d5dd;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fcfcfd;
 }
 

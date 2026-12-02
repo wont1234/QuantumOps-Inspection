@@ -39,7 +39,7 @@
       >
         <template #default="{ node, data }">
           <span class="tree-node">
-            <el-icon v-if="data.type === 'apiGroup'" color="#409EFF"><Folder /></el-icon>
+            <el-icon v-if="data.type === 'apiGroup'" color="#18181B"><Folder /></el-icon>
             <el-icon v-else-if="data.type === 'resource'" color="#67C23A"><Document /></el-icon>
             <el-icon v-else-if="data.type === 'verb'" color="#E6A23C"><Operation /></el-icon>
             <span class="node-label">{{ data.label }}</span>
@@ -369,7 +369,7 @@ onMounted(() => {
       color: #333;
       margin-bottom: 16px;
       padding-bottom: 8px;
-      border-bottom: 2px solid #D4AF37;
+      border-bottom: 2px solid #E4E4E7;
     }
   }
 

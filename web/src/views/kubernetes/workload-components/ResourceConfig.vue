@@ -97,16 +97,16 @@ const update = () => {
 
 .resource-group {
   padding: 20px;
-  background: linear-gradient(135deg, #ffffff 0%, #fafafa 100%);
-  border-radius: 12px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .resource-group:hover {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .group-header {
@@ -116,7 +116,7 @@ const update = () => {
 .group-title {
   font-weight: 600;
   font-size: 15px;
-  color: #1a1a1a;
+  color: #18181B;
   letter-spacing: 0.3px;
   display: flex;
   align-items: center;
@@ -127,9 +127,9 @@ const update = () => {
   content: '';
   width: 4px;
   height: 18px;
-  background: #d4af37;
+  background: #18181B;
   border-radius: 2px;
-  box-shadow: 0 0 8px rgba(212, 175, 55, 0.4);
+  box-shadow: 0 0 8px rgba(24, 24, 27, 0.12);
 }
 
 .resource-group :deep(.el-form-item) {
@@ -143,20 +143,20 @@ const update = () => {
 }
 
 .resource-group :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .resource-group :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.1);
 }
 
 .resource-group :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(24, 24, 27, 0.12);
 }
 </style>

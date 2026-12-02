@@ -348,8 +348,8 @@ onMounted(loadAll)
 .search-bar,
 .center-card {
   background: #fff;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .page-header {
@@ -380,23 +380,23 @@ onMounted(loadAll)
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #111827;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 22px;
 }
 
 .page-title {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
 }
 
 .page-subtitle {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -429,8 +429,8 @@ onMounted(loadAll)
 }
 
 .center-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-sm);
 }
 
 .card-top,
@@ -442,7 +442,7 @@ onMounted(loadAll)
 .center-title {
   min-width: 0;
   gap: 8px;
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 750;
 }
@@ -480,7 +480,7 @@ onMounted(loadAll)
   height: 38px;
   margin: 10px 0 14px;
   overflow: hidden;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   line-height: 19px;
 }
@@ -493,9 +493,9 @@ onMounted(loadAll)
 
 .metric-item {
   padding: 10px 8px;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
   text-align: center;
 }
 
@@ -519,14 +519,14 @@ onMounted(loadAll)
 
 .metric-label {
   margin-top: 5px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
 .card-footer {
   flex-wrap: nowrap;
   margin-top: 14px;
-  color: #98a2b3;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -546,12 +546,12 @@ onMounted(loadAll)
 .card-action {
   min-height: 24px;
   padding: 0 4px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
 .card-action:hover {
-  color: #2563eb;
+  color: #18181B;
 }
 
 .card-action.danger:hover {
@@ -559,14 +559,14 @@ onMounted(loadAll)
 }
 
 :deep(.center-dialog .el-dialog__header) {
-  border-bottom: 1px solid #edf1f7;
-  background: #fbfcfe;
+  border-bottom: 1px solid #F4F4F5;
+  background: #FAFAFA;
   padding: 22px 28px 18px;
   margin-right: 0;
 }
 
 :deep(.center-dialog .el-dialog__title) {
-  color: #111827;
+  color: #18181B;
   font-size: 20px;
   font-weight: 750;
 }
@@ -583,8 +583,8 @@ onMounted(loadAll)
 }
 
 :deep(.center-dialog .el-dialog__footer) {
-  border-top: 1px solid #edf1f7;
-  background: #fbfcfe;
+  border-top: 1px solid #F4F4F5;
+  background: #FAFAFA;
   padding: 16px 28px 18px;
 }
 
@@ -597,7 +597,7 @@ onMounted(loadAll)
 .dialog-section {
   padding: 16px;
   border: 1px solid #e6ebf2;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -610,7 +610,7 @@ onMounted(loadAll)
 }
 
 .section-heading strong {
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 750;
 }
@@ -657,8 +657,8 @@ onMounted(loadAll)
 .policy-card,
 .upgrade-panel {
   border: 1px solid #e6ebf2;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .policy-card {
@@ -675,7 +675,7 @@ onMounted(loadAll)
 
 .policy-title {
   display: block;
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
   font-weight: 750;
   line-height: 20px;
@@ -698,7 +698,7 @@ onMounted(loadAll)
 
 .number-with-unit > span {
   flex: 0 0 34px;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -752,9 +752,9 @@ onMounted(loadAll)
 }
 
 :deep(.severity-picker .el-checkbox-button.is-checked .el-checkbox-button__inner) {
-  border-color: #111827;
-  background: #111827;
-  color: #fff;
+  border-color: #18181B;
+  background: #18181B;
+  color: #18181B;
   box-shadow: none;
 }
 

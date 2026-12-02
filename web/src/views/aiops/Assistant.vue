@@ -845,10 +845,10 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 26px;
-  border-radius: 20px;
-  background: #111827;
-  color: #fff;
-  box-shadow: 0 22px 45px rgba(17, 24, 39, 0.18);
+  border-radius: 6px;
+  background: #18181B;
+  color: #18181B;
+  box-shadow: var(--shadow-xs);
   margin-bottom: 18px;
 }
 
@@ -868,7 +868,7 @@ onBeforeUnmount(() => {
 
 .assistant-hero p {
   margin: 0;
-  color: #cbd5e1;
+  color: #E4E4E7;
 }
 
 .eyebrow {
@@ -889,8 +889,8 @@ onBeforeUnmount(() => {
 .chat-panel {
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.08);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .side-panel {
@@ -904,7 +904,7 @@ onBeforeUnmount(() => {
 
 .panel-title {
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 4px;
 }
 
@@ -915,12 +915,12 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding-bottom: 14px;
   margin-bottom: 12px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .session-sidebar-head p {
   margin: 0;
-  color: #94a3b8;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -928,10 +928,10 @@ onBeforeUnmount(() => {
   width: 34px;
   height: 34px;
   padding: 0;
-  border-radius: 11px;
-  background: #111827;
-  border-color: #111827;
-  color: #fff;
+  border-radius: 6px;
+  background: #18181B;
+  border-color: #18181B;
+  color: #18181B;
 }
 
 .session-list-wrap {
@@ -940,10 +940,10 @@ onBeforeUnmount(() => {
 
 .session-empty {
   min-height: 260px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 16px;
-  background: #f8fafc;
-  color: #64748b;
+  border: 1px dashed #E4E4E7;
+  border-radius: 6px;
+  background: #FAFAFA;
+  color: #71717A;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -958,9 +958,9 @@ onBeforeUnmount(() => {
 .session-empty .el-icon {
   width: 42px;
   height: 42px;
-  border-radius: 14px;
-  background: #e2e8f0;
-  color: #334155;
+  border-radius: 6px;
+  background: #E4E4E7;
+  color: #3F3F46;
   font-size: 20px;
 }
 
@@ -973,25 +973,25 @@ onBeforeUnmount(() => {
   text-align: left;
   border: 1px solid #e5e7eb;
   background: #fff;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 11px 8px 11px 12px;
-  color: #334155;
+  color: #3F3F46;
   margin-bottom: 10px;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 
 .session-item:hover {
-  border-color: #cbd5e1;
-  background: #f8fafc;
+  border-color: #E4E4E7;
+  background: #FAFAFA;
   transform: translateY(-1px);
 }
 
 .session-item.active {
-  border-color: #111827;
-  background: #111827;
-  color: #fff;
-  box-shadow: 0 12px 24px rgba(17, 24, 39, 0.14);
+  border-color: #18181B;
+  background: #18181B;
+  color: #18181B;
+  box-shadow: var(--shadow-xs);
 }
 
 .session-item-main {
@@ -1013,7 +1013,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  color: #94a3b8;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -1026,8 +1026,8 @@ onBeforeUnmount(() => {
   height: 30px;
   padding: 0;
   flex: 0 0 30px;
-  border-radius: 10px;
-  color: #94a3b8;
+  border-radius: 6px;
+  color: #71717A;
   opacity: 0.35;
 }
 
@@ -1070,14 +1070,14 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: #71717A;
   text-align: center;
 }
 
 .empty-icon {
   width: 72px;
   height: 72px;
-  border-radius: 24px;
+  border-radius: 6px;
   background: #eef2ff;
   color: #3730a3;
   display: flex;
@@ -1099,9 +1099,9 @@ onBeforeUnmount(() => {
 .avatar {
   width: 38px;
   height: 38px;
-  border-radius: 13px;
-  background: #111827;
-  color: #fff;
+  border-radius: 6px;
+  background: #18181B;
+  color: #18181B;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1109,38 +1109,38 @@ onBeforeUnmount(() => {
 }
 
 .message-row.user .avatar {
-  background: #2563eb;
+  background: #18181B;
 }
 
 .bubble {
   max-width: 78%;
-  background: #f8fafc;
+  background: #FAFAFA;
   border: 1px solid #e5e7eb;
-  border-radius: 16px;
+  border-radius: 6px;
   padding: 12px 14px;
 }
 
 .message-row.user .bubble {
-  background: #eff6ff;
+  background: #F4F4F5;
   border-color: #bfdbfe;
 }
 
 .bubble-meta {
-  color: #64748b;
+  color: #71717A;
   font-size: 12px;
   margin-bottom: 8px;
 }
 
 .thinking-card {
   background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 10px 12px;
   margin-bottom: 10px;
 }
 
 .thinking-title {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
   font-weight: 800;
   margin-bottom: 8px;
@@ -1150,7 +1150,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: #475569;
+  color: #3F3F46;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1159,7 +1159,7 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
   flex-shrink: 0;
   margin-top: 7px;
 }
@@ -1168,7 +1168,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: #64748b;
+  color: #71717A;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -1177,7 +1177,7 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
   animation: pulse-dot 1s ease-in-out infinite;
 }
 
@@ -1188,8 +1188,8 @@ onBeforeUnmount(() => {
   margin-top: 10px;
   padding: 7px 10px;
   border-radius: 999px;
-  background: #eef2f7;
-  color: #475569;
+  background: #F4F4F5;
+  color: #3F3F46;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1198,7 +1198,7 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
   animation: pulse-dot 1s ease-in-out infinite;
 }
 
@@ -1210,7 +1210,7 @@ onBeforeUnmount(() => {
   margin-top: 12px;
   padding: 10px 12px;
   border: 1px solid #fde68a;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fffbeb;
   color: #92400e;
   font-size: 13px;
@@ -1218,9 +1218,9 @@ onBeforeUnmount(() => {
 
 .continue-button {
   flex: 0 0 auto;
-  border-color: #111827;
-  background: #111827;
-  color: #fff;
+  border-color: #18181B;
+  background: #18181B;
+  color: #18181B;
 }
 
 .answer-actions {
@@ -1234,27 +1234,27 @@ onBeforeUnmount(() => {
 }
 
 .answer-action-button {
-  border-color: #cbd5e1;
+  border-color: #E4E4E7;
   background: #fff;
-  color: #334155;
-  border-radius: 10px;
+  color: #3F3F46;
+  border-radius: 6px;
   font-weight: 700;
 }
 
 .answer-action-button:hover {
-  border-color: #111827;
-  color: #111827;
-  background: #f8fafc;
+  border-color: #18181B;
+  color: #18181B;
+  background: #FAFAFA;
 }
 
 .answer-action-button.primary {
-  border-color: #111827;
-  background: #111827;
-  color: #fff;
+  border-color: #18181B;
+  background: #18181B;
+  color: #18181B;
 }
 
 .answer-action-button.primary:hover {
-  border-color: #111827;
+  border-color: #18181B;
   background: #020617;
   color: #fff;
 }
@@ -1265,7 +1265,7 @@ onBeforeUnmount(() => {
   word-break: break-word;
   font-family: inherit;
   line-height: 1.7;
-  color: #111827;
+  color: #18181B;
 }
 
 .input-area {
@@ -1276,7 +1276,7 @@ onBeforeUnmount(() => {
   border-top: 1px solid #e5e7eb;
   padding: 16px;
   background: #fff;
-  box-shadow: 0 -12px 28px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
 .input-footer {
@@ -1284,25 +1284,25 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
-  color: #94a3b8;
+  color: #71717A;
   font-size: 12px;
 }
 
 .black-button {
-  background: #111827;
-  border-color: #111827;
-  color: #fff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .stop-button {
   background: #fff;
-  border-color: #cbd5e1;
-  color: #111827;
+  border-color: #E4E4E7;
+  color: #18181B;
 }
 
 .stop-button:hover {
-  border-color: #111827;
-  color: #111827;
+  border-color: #18181B;
+  color: #18181B;
 }
 
 @keyframes pulse-dot {

@@ -117,13 +117,13 @@ defineExpose({
 .psp-tab { width: 100%; }
 .search-bar { margin-bottom: 16px; }
 .search-input { width: 300px; }
-.search-icon { color: #d4af37; }
-.table-wrapper { background: #fff; border-radius: 8px; overflow: hidden; }
+.search-icon { color: #18181B; }
+.table-wrapper { background: #fff; border-radius: 6px; overflow: hidden; }
 .name-cell { display: flex; align-items: center; gap: 10px; }
-.name-icon-wrapper { width: 32px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #000 0%, #1a1a1a 100%); display: flex; align-items: center; justify-content: center; border: 1px solid #d4af37; }
-.name-icon { color: #d4af37; }
-.name-text { font-weight: 600; color: #303133; }
-.action-btn { color: #d4af37; margin: 0 4px; }
+.name-icon-wrapper { width: 32px; height: 32px; border-radius: 6px; background: #FAFAFA; display: flex; align-items: center; justify-content: center; border: 1px solid #E4E4E7; }
+.name-icon { color: #18181B; }
+.name-text { font-weight: 600; color: #18181B; }
+.action-btn { color: #18181B; margin: 0 4px; }
 .action-btn.danger { color: #f56c6c; }
 .action-btn:hover { transform: scale(1.1); }
 .pagination-wrapper { display: flex; justify-content: flex-end; padding: 16px 20px; border-top: 1px solid #f0f0f0; }

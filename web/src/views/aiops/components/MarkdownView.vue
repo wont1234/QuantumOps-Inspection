@@ -246,7 +246,7 @@ const html = computed(() => renderMarkdown(props.content))
 
 <style scoped>
 .markdown-view {
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
   line-height: 1.75;
   word-break: break-word;
@@ -257,7 +257,7 @@ const html = computed(() => renderMarkdown(props.content))
 .markdown-view :deep(h3),
 .markdown-view :deep(h4) {
   margin: 14px 0 10px;
-  color: #0f172a;
+  color: #18181B;
   font-weight: 850;
   line-height: 1.35;
 }
@@ -284,7 +284,7 @@ const html = computed(() => renderMarkdown(props.content))
   gap: 10px;
   margin: 18px 0 8px;
   padding: 0;
-  color: #0f172a;
+  color: #18181B;
   font-size: 15px;
   font-weight: 850;
   line-height: 1.55;
@@ -298,13 +298,13 @@ const html = computed(() => renderMarkdown(props.content))
   height: 24px;
   margin-top: 0;
   border-radius: 9px;
-  background: #111827;
-  color: #fff;
+  background: #18181B;
+  color: #18181B;
   font-size: 12px;
   font-weight: 900;
   line-height: 1;
   flex: 0 0 auto;
-  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12);
+  box-shadow: var(--shadow-xs);
 }
 
 .markdown-view :deep(.number-title) {
@@ -343,14 +343,14 @@ const html = computed(() => renderMarkdown(props.content))
 .markdown-view :deep(blockquote) {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-left: 3px solid #111827;
-  background: #f8fafc;
-  color: #475569;
-  border-radius: 10px;
+  border-left: 3px solid #18181B;
+  background: #FAFAFA;
+  color: #3F3F46;
+  border-radius: 6px;
 }
 
 .markdown-view :deep(a) {
-  color: #2563eb;
+  color: #18181B;
   font-weight: 700;
   text-decoration: none;
 }
@@ -370,7 +370,7 @@ const html = computed(() => renderMarkdown(props.content))
   overflow: auto;
   margin: 12px 0;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .markdown-view :deep(table) {
@@ -388,8 +388,8 @@ const html = computed(() => renderMarkdown(props.content))
 }
 
 .markdown-view :deep(th) {
-  background: #f8fafc;
-  color: #475569;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 800;
 }
 
@@ -400,8 +400,8 @@ const html = computed(() => renderMarkdown(props.content))
 .markdown-view :deep(code) {
   padding: 2px 6px;
   border-radius: 7px;
-  background: #eef2f7;
-  color: #0f172a;
+  background: #F4F4F5;
+  color: #18181B;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
@@ -409,8 +409,8 @@ const html = computed(() => renderMarkdown(props.content))
 .markdown-view :deep(pre) {
   margin: 12px 0;
   overflow: auto;
-  border-radius: 14px;
-  background: #0f172a;
+  border-radius: 6px;
+  background: #18181B;
   color: #f8d675;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
@@ -427,7 +427,7 @@ const html = computed(() => renderMarkdown(props.content))
 .markdown-view :deep(.code-head) {
   min-height: 8px;
   padding: 8px 12px 0;
-  color: #94a3b8;
+  color: #71717A;
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

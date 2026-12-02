@@ -379,8 +379,8 @@ onUnmounted(() => {
 .panel-card {
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.07);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-header {
@@ -409,25 +409,26 @@ onUnmounted(() => {
 .page-title-icon {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #111827;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 20px;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #111827;
+  color: #18181B;
 }
 
 .page-subtitle,
 .event-meta,
 .selected-card span {
-  color: #64748b;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -454,7 +455,7 @@ onUnmounted(() => {
 
 .section-title {
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 16px;
 }
 
@@ -468,7 +469,7 @@ onUnmounted(() => {
 
 .compact-head p {
   margin: 0;
-  color: #64748b;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -482,16 +483,16 @@ onUnmounted(() => {
 }
 
 .analysis-tabs :deep(.el-tabs__item) {
-  color: #64748b;
+  color: #71717A;
   font-weight: 700;
 }
 
 .analysis-tabs :deep(.el-tabs__item.is-active) {
-  color: #111827;
+  color: #18181B;
 }
 
 .analysis-tabs :deep(.el-tabs__active-bar) {
-  background-color: #111827;
+  background-color: #18181B;
 }
 
 .analysis-head {
@@ -508,7 +509,7 @@ onUnmounted(() => {
 
 .analysis-head p {
   margin: 0;
-  color: #64748b;
+  color: #71717A;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -519,7 +520,7 @@ onUnmounted(() => {
 }
 
 .event-title {
-  color: #111827;
+  color: #18181B;
   font-weight: 800;
 }
 
@@ -537,8 +538,8 @@ onUnmounted(() => {
 
 .selected-card {
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  background: #f8fafc;
+  border-radius: 6px;
+  background: #FAFAFA;
   padding: 12px;
   margin: 12px 0;
 }
@@ -552,7 +553,7 @@ onUnmounted(() => {
 }
 
 .selected-card strong {
-  color: #111827;
+  color: #18181B;
   font-size: 16px;
 }
 
@@ -561,7 +562,7 @@ onUnmounted(() => {
 }
 
 .selected-card p {
-  color: #334155;
+  color: #3F3F46;
   line-height: 1.6;
   margin: 8px 0 0;
 }
@@ -573,10 +574,8 @@ onUnmounted(() => {
 
 .analysis-progress-card {
   border: 1px solid #fde68a;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 90% 10%, rgba(251, 191, 36, 0.2), transparent 28%),
-    linear-gradient(135deg, #fffdf5 0%, #ffffff 52%, #f8fafc 100%);
+  border-radius: 6px;
+  background: #FAFAFA;
   margin-top: 14px;
   padding: 18px;
 }
@@ -589,13 +588,13 @@ onUnmounted(() => {
 }
 
 .progress-title {
-  color: #111827;
+  color: #18181B;
   font-size: 18px;
   font-weight: 900;
 }
 
 .progress-subtitle {
-  color: #64748b;
+  color: #71717A;
   line-height: 1.7;
   margin-top: 6px;
 }
@@ -612,9 +611,9 @@ onUnmounted(() => {
   align-items: flex-start;
   gap: 8px;
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
-  color: #334155;
+  color: #3F3F46;
   line-height: 1.55;
   padding: 12px;
 }
@@ -624,14 +623,14 @@ onUnmounted(() => {
   height: 8px;
   flex: 0 0 auto;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
   margin-top: 7px;
   box-shadow: 0 0 0 5px rgba(17, 24, 39, 0.08);
 }
 
 .progress-hint {
   margin-top: 14px;
-  color: #64748b;
+  color: #71717A;
   line-height: 1.7;
 }
 
@@ -641,8 +640,8 @@ onUnmounted(() => {
 
 .analysis-output {
   border: 1px solid #e5e7eb;
-  background: #f8fafc;
-  border-radius: 14px;
+  background: #FAFAFA;
+  border-radius: 6px;
   padding: 16px;
   max-height: calc(100vh - 430px);
   min-height: 260px;
@@ -659,18 +658,18 @@ onUnmounted(() => {
 }
 
 .black-button {
-  background: #111827;
-  border-color: #111827;
-  color: #fff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .action-link {
-  color: #2563eb;
+  color: #18181B;
 }
 
 :deep(.modern-table .el-table__header th) {
-  background: #f8fafc;
-  color: #475569;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 700;
 }
 

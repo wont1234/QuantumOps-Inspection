@@ -861,8 +861,8 @@ onMounted(loadAll)
 .page-head,
 .overview-strip,
 .table-panel {
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -876,14 +876,14 @@ onMounted(loadAll)
 
 .page-head h2 {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 21px;
   font-weight: 750;
 }
 
 .page-head p {
   margin: 5px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -906,7 +906,7 @@ onMounted(loadAll)
 
 .metric-item {
   padding: 14px 18px;
-  border-right: 1px solid #edf1f7;
+  border-right: 1px solid #F4F4F5;
 }
 
 .metric-item:last-child {
@@ -915,14 +915,14 @@ onMounted(loadAll)
 
 .metric-item span {
   display: block;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
 .metric-item strong {
   display: block;
   margin-top: 5px;
-  color: #111827;
+  color: #18181B;
   font-size: 24px;
   font-weight: 760;
   line-height: 1;
@@ -944,12 +944,12 @@ onMounted(loadAll)
 }
 
 .name-cell strong {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
 }
 
 .name-cell span {
-  color: #98a2b3;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -975,12 +975,12 @@ onMounted(loadAll)
   margin-left: 0;
   padding: 0;
   border-radius: 7px;
-  color: #667085;
+  color: #71717A;
 }
 
 .icon-btn:hover {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 .icon-btn.danger:hover {
@@ -990,7 +990,7 @@ onMounted(loadAll)
 
 .drawer-section {
   padding: 16px 0;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .drawer-section.basic-section {
@@ -1010,7 +1010,7 @@ onMounted(loadAll)
 
 .section-head {
   margin-bottom: 12px;
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 750;
 }
@@ -1026,7 +1026,7 @@ onMounted(loadAll)
 
 .section-head > div > span {
   margin-top: 4px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
@@ -1035,8 +1035,8 @@ onMounted(loadAll)
 .route-card {
   margin-bottom: 12px;
   padding: 16px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -1057,13 +1057,13 @@ onMounted(loadAll)
 }
 
 .route-card-head strong {
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
 }
 
 .route-card-head span {
   margin-top: 3px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -1081,18 +1081,18 @@ onMounted(loadAll)
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid #E4E4E7;
   border-radius: 7px;
   background: #fff;
-  color: #344054;
+  color: #3F3F46;
   cursor: pointer;
 }
 
 .type-pill.active,
 .type-pill:hover {
-  border-color: #2563eb;
+  border-color: #E4E4E7;
   background: #f8fbff;
-  color: #1d4ed8;
+  color: #18181B;
 }
 
 .type-pill span {
@@ -1101,9 +1101,9 @@ onMounted(loadAll)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e9f2;
+  border: 1px solid #E4E4E7;
   border-radius: 7px;
-  background: #f8fafc;
+  background: #FAFAFA;
   font-weight: 760;
 }
 
@@ -1130,9 +1130,9 @@ onMounted(loadAll)
 
 .headers-editor {
   padding: 12px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .mini-head,
@@ -1145,7 +1145,7 @@ onMounted(loadAll)
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
   font-weight: 750;
 }
@@ -1180,7 +1180,7 @@ onMounted(loadAll)
 
 .watch-drawer-title h3 {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 17px;
   font-weight: 650;
   line-height: 1.4;
@@ -1190,7 +1190,7 @@ onMounted(loadAll)
   width: 28px;
   height: 28px;
   padding: 0;
-  color: #344054;
+  color: #3F3F46;
 }
 
 .watch-notice-form {
@@ -1200,7 +1200,7 @@ onMounted(loadAll)
 }
 
 .watch-form-block {
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   background: #fff;
 }
@@ -1217,7 +1217,7 @@ onMounted(loadAll)
 
 .watch-basic-block .watch-basic-grid {
   padding: 6px 0 24px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .watch-route-block .watch-block-title {
@@ -1233,8 +1233,8 @@ onMounted(loadAll)
   justify-content: space-between;
   min-height: 44px;
   padding: 0 18px;
-  border-bottom: 1px solid #ebeef5;
-  color: #1f2937;
+  border-bottom: 1px solid #E4E4E7;
+  color: #18181B;
   font-size: 14px;
   font-weight: 650;
 }
@@ -1260,7 +1260,7 @@ onMounted(loadAll)
 
 .watch-notice-form :deep(.el-form-item__label) {
   margin-bottom: 7px;
-  color: #606266;
+  color: #3F3F46;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
@@ -1270,7 +1270,7 @@ onMounted(loadAll)
 .watch-notice-form :deep(.el-textarea__inner),
 .watch-notice-form :deep(.el-select__wrapper) {
   border-radius: 4px;
-  box-shadow: 0 0 0 1px #dcdfe6 inset;
+  box-shadow: 0 0 0 1px #E4E4E7 inset;
 }
 
 .watch-notice-form :deep(.el-input__wrapper:hover),
@@ -1281,7 +1281,7 @@ onMounted(loadAll)
 
 .watch-field-tip {
   margin-top: 7px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1297,7 +1297,7 @@ onMounted(loadAll)
 .watch-route-card {
   margin: 18px 0 22px;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -1312,7 +1312,7 @@ onMounted(loadAll)
   gap: 16px;
   min-height: 54px;
   padding: 0 22px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .watch-route-head strong,
@@ -1321,14 +1321,14 @@ onMounted(loadAll)
 }
 
 .watch-route-head strong {
-  color: #1f2937;
+  color: #18181B;
   font-size: 14px;
   font-weight: 650;
 }
 
 .watch-route-head span {
   margin-top: 2px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -1342,24 +1342,24 @@ onMounted(loadAll)
 .watch-test-btn {
   height: 30px;
   padding: 0 12px;
-  border-color: #dcdfe6;
+  border-color: #E4E4E7;
   border-radius: 4px;
-  color: #1f2937;
+  color: #18181B;
   font-size: 13px;
   font-weight: 500;
 }
 
 .watch-test-btn:hover {
-  border-color: #111827;
-  color: #111827;
-  background: #fafafa;
+  border-color: #18181B;
+  color: #18181B;
+  background: #FAFAFA;
 }
 
 .watch-delete-btn {
   width: 28px;
   height: 28px;
   padding: 0;
-  color: #909399;
+  color: #71717A;
 }
 
 .watch-delete-btn:hover {
@@ -1376,7 +1376,7 @@ onMounted(loadAll)
 
 .watch-required-caption {
   padding: 20px 22px 0;
-  color: #303133;
+  color: #18181B;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1393,10 +1393,10 @@ onMounted(loadAll)
   justify-content: center;
   gap: 10px;
   padding: 16px 12px;
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
-  color: #303133;
+  color: #18181B;
   text-align: center;
   cursor: pointer;
   transition: border-color .15s ease, box-shadow .15s ease, background .15s ease, transform .15s ease;
@@ -1420,8 +1420,8 @@ onMounted(loadAll)
   align-items: center;
   justify-content: center;
   flex: 0 0 52px;
-  border-radius: 12px;
-  background: #f5f7fa;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .watch-type-logo svg {
@@ -1457,14 +1457,14 @@ onMounted(loadAll)
 }
 
 .watch-type-text strong {
-  color: #1f2937;
+  color: #18181B;
   font-size: 15px;
   font-weight: 600;
 }
 
 .watch-type-text em {
   margin-top: 4px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.2;
 }
@@ -1477,15 +1477,15 @@ onMounted(loadAll)
 
 .level-checks :deep(.el-checkbox-button__inner) {
   min-width: 42px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid #E4E4E7;
   border-radius: 4px;
   padding: 8px 12px;
   box-shadow: none;
 }
 
 .level-checks :deep(.el-checkbox-button.is-checked .el-checkbox-button__inner) {
-  border-color: #303133;
-  background: #303133;
+  border-color: #18181B;
+  background: #18181B;
   color: #fff;
   box-shadow: none;
 }
@@ -1504,16 +1504,16 @@ onMounted(loadAll)
 }
 
 .watch-effective-time span {
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
 .watch-headers-editor {
   margin: 0 22px 22px;
   padding: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 4px;
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .watch-mini-title {
@@ -1521,7 +1521,7 @@ onMounted(loadAll)
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  color: #606266;
+  color: #3F3F46;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1544,9 +1544,9 @@ onMounted(loadAll)
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px dashed #dcdfe6;
+  border: 1px dashed #E4E4E7;
   border-radius: 4px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
   background: #fff;
 }
@@ -1562,14 +1562,14 @@ onMounted(loadAll)
   border: 1px dashed #c0c4cc;
   border-radius: 4px;
   background: #fff;
-  color: #303133;
+  color: #18181B;
   font-size: 13px;
   cursor: pointer;
 }
 
 .watch-add-route:hover {
-  border-color: #303133;
-  background: #fafafa;
+  border-color: #18181B;
+  background: #FAFAFA;
 }
 
 .watch-drawer-footer {
@@ -1581,26 +1581,26 @@ onMounted(loadAll)
 
 .watch-submit-btn {
   min-width: 88px;
-  border-color: #111827;
-  background: #111827;
+  border-color: #18181B;
+  background: #18181B;
 }
 
 .watch-submit-btn:hover,
 .watch-submit-btn:focus {
-  border-color: #303133;
-  background: #303133;
+  border-color: #18181B;
+  background: #18181B;
 }
 
 :global(.monitor-drawer .el-drawer__header) {
   margin-bottom: 0;
   padding: 14px 22px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
   background: #fff;
 }
 
 :global(.monitor-drawer .el-drawer__body) {
   padding: 18px 22px 22px;
-  background: #f5f7fa;
+  background: #FAFAFA;
 }
 
 :global(.watch-notice-drawer .el-drawer__body) {
@@ -1610,7 +1610,7 @@ onMounted(loadAll)
 
 :global(.monitor-drawer .el-drawer__footer) {
   padding: 12px 22px;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid #F4F4F5;
   background: #fff;
 }
 

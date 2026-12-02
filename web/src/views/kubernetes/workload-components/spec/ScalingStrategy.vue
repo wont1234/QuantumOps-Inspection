@@ -147,7 +147,7 @@ watch(() => props.formData, (newVal) => {
 .strategy-section {
   margin-bottom: 24px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .strategy-section:last-child {
@@ -158,7 +158,7 @@ watch(() => props.formData, (newVal) => {
   display: block;
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 16px;
 }
 
@@ -175,7 +175,7 @@ watch(() => props.formData, (newVal) => {
 .strategy-radio-item {
   margin: 0 !important;
   padding: 12px 24px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   background: #fff;
   transition: all 0.3s;
@@ -184,13 +184,13 @@ watch(() => props.formData, (newVal) => {
 }
 
 .strategy-radio-item:hover {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: #E4E4E7;
+  background: #F4F4F5;
 }
 
 .strategy-radio-item.is-checked {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: #E4E4E7;
+  background: #F4F4F5;
 }
 
 .strategy-radio-item :deep(.el-radio__label) {
@@ -202,19 +202,19 @@ watch(() => props.formData, (newVal) => {
 }
 
 .strategy-radio-item :deep(.el-radio__input.is-checked .el-radio__inner) {
-  background: #409eff;
-  border-color: #409eff;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .strategy-radio-item :deep(.el-radio__inner) {
-  border-color: #dcdfe6;
+  border-color: #E4E4E7;
   transition: all 0.3s;
 }
 
 .radio-label {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .strategy-form-grid {
@@ -242,7 +242,7 @@ watch(() => props.formData, (newVal) => {
 .form-grid-label {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   line-height: 1.5;
 }
 
@@ -252,7 +252,7 @@ watch(() => props.formData, (newVal) => {
 
 .grid-input :deep(.el-input__wrapper) {
   border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
   background-color: #fff;
@@ -260,23 +260,23 @@ watch(() => props.formData, (newVal) => {
 }
 
 .grid-input :deep(.el-input__wrapper:hover) {
-  border-color: #409eff;
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .grid-input :deep(.el-input__wrapper.is-focus) {
-  border-color: #409eff;
-  box-shadow: 0 2px 12px rgba(64, 158, 255, 0.3);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .grid-input :deep(.el-input__inner) {
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
 }
 
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
   margin-top: 4px;
 }

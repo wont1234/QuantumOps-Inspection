@@ -558,13 +558,13 @@ watch(() => props.attached, (newVal) => {
 
 .input-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
 }
 
 .input-suffix {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .toolbar-tips {
@@ -575,7 +575,7 @@ watch(() => props.attached, (newVal) => {
   padding-top: 12px;
   border-top: 1px solid #e9ecef;
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 进度 */
@@ -583,20 +583,20 @@ watch(() => props.attached, (newVal) => {
   padding: 24px;
   background: #fff;
   border-radius: 6px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   text-align: center;
 }
 
 .progress-text {
   margin-top: 12px;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 火焰图区域 */
 .flame-graph-section {
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -606,11 +606,11 @@ watch(() => props.attached, (newVal) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .header-actions {
@@ -636,7 +636,7 @@ watch(() => props.attached, (newVal) => {
   padding: 40px 20px;
   background: #fff;
   border-radius: 6px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
 }
 
 .flame-icon {
@@ -657,7 +657,7 @@ watch(() => props.attached, (newVal) => {
   margin: 0 0 16px 0;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .guide-items {
@@ -671,7 +671,7 @@ watch(() => props.attached, (newVal) => {
   align-items: center;
   gap: 12px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .guide-item .el-tag {

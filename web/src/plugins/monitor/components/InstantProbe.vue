@@ -285,8 +285,8 @@ const formatDateTime = (date?: string) => {
 .probe-console,
 .result-section {
   background: #fff;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .page-header {
@@ -317,16 +317,16 @@ const formatDateTime = (date?: string) => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #111827;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 22px;
 }
 
 .page-title {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
   line-height: 1.3;
@@ -335,7 +335,7 @@ const formatDateTime = (date?: string) => {
 .page-subtitle,
 .section-subtitle {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -346,16 +346,16 @@ const formatDateTime = (date?: string) => {
 .protocol-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .protocol-tab {
   min-height: 76px;
   padding: 14px 18px;
   border: 0;
-  border-right: 1px solid #edf1f7;
-  background: #fbfcfe;
-  color: #344054;
+  border-right: 1px solid #F4F4F5;
+  background: #FAFAFA;
+  color: #3F3F46;
   text-align: left;
   cursor: pointer;
 }
@@ -370,25 +370,25 @@ const formatDateTime = (date?: string) => {
 }
 
 .protocol-tab span {
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 800;
 }
 
 .protocol-tab em {
   margin-top: 6px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   font-style: normal;
 }
 
 .protocol-tab.active {
-  background: #eef4ff;
-  box-shadow: inset 0 -3px 0 #2563eb;
+  background: #F4F4F5;
+  box-shadow: inset 0 -3px 0 #E4E4E7;
 }
 
 .protocol-tab.active span {
-  color: #1d4ed8;
+  color: #18181B;
 }
 
 .probe-form-panel {
@@ -406,15 +406,15 @@ const formatDateTime = (date?: string) => {
 .advanced-panel {
   margin-top: 16px;
   padding: 14px;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .advanced-title {
   gap: 8px;
   margin-bottom: 14px;
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
   font-weight: 750;
 }
@@ -437,7 +437,7 @@ const formatDateTime = (date?: string) => {
 }
 
 .form-grid label > span {
-  color: #344054;
+  color: #3F3F46;
   font-size: 13px;
   font-weight: 650;
 }
@@ -453,7 +453,7 @@ const formatDateTime = (date?: string) => {
 }
 
 .suffix-input em {
-  color: #667085;
+  color: #71717A;
   font-style: normal;
   font-size: 13px;
 }
@@ -473,12 +473,12 @@ const formatDateTime = (date?: string) => {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .section-title {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 16px;
   font-weight: 750;
 }
@@ -488,26 +488,26 @@ const formatDateTime = (date?: string) => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .result-card {
   min-height: 74px;
   padding: 14px;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .result-card span {
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
 .result-card strong {
   display: block;
   margin-top: 6px;
-  color: #111827;
+  color: #18181B;
   font-size: 24px;
   font-weight: 800;
 }
@@ -520,7 +520,7 @@ const formatDateTime = (date?: string) => {
   display: inline-block;
   min-width: 245px;
   white-space: nowrap;
-  color: #344054;
+  color: #3F3F46;
 }
 
 @media (max-width: 900px) {

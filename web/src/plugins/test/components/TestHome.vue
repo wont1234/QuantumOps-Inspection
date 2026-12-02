@@ -3,7 +3,7 @@
     <el-card class="welcome-card">
       <template #header>
         <div class="card-header">
-          <el-icon class="header-icon" color="#409eff"><Grape /></el-icon>
+          <el-icon class="header-icon" color="#18181B"><Grape /></el-icon>
           <span class="header-title">测试插件</span>
         </div>
       </template>
@@ -95,12 +95,12 @@ const toggleColor = () => {
     text-align: center;
 
     h1 {
-      color: #303133;
+      color: #18181B;
       margin-bottom: 12px;
     }
 
     .subtitle {
-      color: #606266;
+      color: #3F3F46;
       font-size: 16px;
       margin-bottom: 24px;
     }
@@ -111,14 +111,14 @@ const toggleColor = () => {
 
       h3 {
         margin-bottom: 16px;
-        color: #303133;
+        color: #18181B;
       }
     }
 
     .color-block {
       margin-top: 20px;
       padding: 40px;
-      border-radius: 8px;
+      border-radius: 6px;
       color: white;
       font-size: 18px;
       font-weight: 600;

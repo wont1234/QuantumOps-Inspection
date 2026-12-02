@@ -159,13 +159,13 @@ const removeArg = (index: number) => {
   gap: 12px;
   padding: 18px;
   background: #ffffff;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .form-section-block .form-label {
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 14px;
 }
 
@@ -182,22 +182,22 @@ const removeArg = (index: number) => {
 }
 
 .command-item .el-input :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .command-item .el-input :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.1);
 }
 
 .command-item .el-input :deep(.el-input-group__prepend) {
   background: #f5f5f5;
   border: 1px solid #e0e0e0;
-  color: #d4af37;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -210,14 +210,14 @@ const removeArg = (index: number) => {
 .add-btn {
   border-radius: 6px;
   font-weight: 500;
-  background: #d4af37;
-  border: none;
-  color: #1a1a1a;
+  background: #18181B;
+  border: #18181B;
+  color: #FFFFFF;
 }
 
 .add-btn:hover {
-  background: #c9a227;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+  background: #27272A;
+  box-shadow: var(--shadow-sm);
 }
 
 .checkbox-group {
@@ -225,8 +225,8 @@ const removeArg = (index: number) => {
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: linear-gradient(135deg, #fafafa 0%, #f5f5f5 100%);
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
 }
 
@@ -244,7 +244,7 @@ const removeArg = (index: number) => {
 }
 
 .checkbox-group :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 </style>

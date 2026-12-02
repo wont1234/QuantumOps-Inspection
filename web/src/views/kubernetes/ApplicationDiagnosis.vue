@@ -803,8 +803,8 @@ onMounted(async () => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -816,29 +816,29 @@ onMounted(async () => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -847,8 +847,8 @@ onMounted(async () => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -872,7 +872,7 @@ onMounted(async () => {
 
 .selector-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
   font-weight: 500;
 }
@@ -892,7 +892,7 @@ onMounted(async () => {
 
 .attach-status-alert {
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .attach-error-body {
@@ -908,7 +908,7 @@ onMounted(async () => {
   height: 32px;
   line-height: 32px;
   border: 0;
-  color: #606266;
+  color: #3F3F46;
   font-size: 12px;
 }
 
@@ -921,8 +921,8 @@ onMounted(async () => {
   max-height: 260px;
   overflow: auto;
   padding: 12px;
-  border-radius: 8px;
-  background: #111827;
+  border-radius: 6px;
+  background: #18181B;
   color: #e5e7eb;
   font-size: 12px;
   line-height: 1.6;
@@ -930,46 +930,46 @@ onMounted(async () => {
 }
 
 .attach-btn {
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-color: #d4af37;
-  color: #d4af37;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #18181B;
 }
 
 .attach-btn:hover {
-  background: linear-gradient(135deg, #1a1a1a 0%, #333 100%);
+  background: #F4F4F5;
   border-color: #e5c158;
   color: #e5c158;
 }
 
 .attach-btn:disabled {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
   color: #c0c4cc;
 }
 
 /* 选择器样式 */
 .selector-bar :deep(.el-select .el-input__wrapper) {
   border-radius: 6px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid #E4E4E7;
   box-shadow: none;
   transition: all 0.3s ease;
   background-color: #fff;
 }
 
 .selector-bar :deep(.el-select .el-input__wrapper:hover) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .selector-bar :deep(.el-select .el-input.is-focus .el-input__wrapper) {
-  border-color: #d4af37;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.12);
 }
 
 /* 内容区域 */
 .content-wrapper {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -994,22 +994,22 @@ onMounted(async () => {
   height: 48px;
   line-height: 48px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
   transition: all 0.2s ease;
 }
 
 :deep(.diagnosis-tabs .el-tabs__item:hover) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 :deep(.diagnosis-tabs .el-tabs__item.is-active) {
-  color: #d4af37;
+  color: #18181B;
   font-weight: 600;
 }
 
 :deep(.diagnosis-tabs .el-tabs__active-bar) {
-  background-color: #d4af37;
+  background-color: #18181B;
   height: 3px;
 }
 

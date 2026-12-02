@@ -536,7 +536,7 @@ onMounted(loadTemplates)
 
 <style scoped>
 .template-summary { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.template-summary strong { overflow: hidden; color: #344054; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.template-summary strong { overflow: hidden; color: #3F3F46; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .summary-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .template-form :deep(.el-form-item) { margin-bottom: 16px; }
 .form-grid { display: grid; gap: 12px; }
@@ -546,7 +546,7 @@ onMounted(loadTemplates)
 .form-grid :deep(.el-select), .form-grid :deep(.el-segmented) { width: 100%; }
 .builder-head, .condition-head { display: flex; align-items: center; justify-content: space-between; }
 .builder-head { min-height: 42px; margin: 4px 0 12px; padding-top: 14px; border-top: 1px solid #edf0f4; }
-.builder-head strong, .condition-head strong { color: #344054; font-size: 13px; }
+.builder-head strong, .condition-head strong { color: #3F3F46; font-size: 13px; }
 .condition-builder { margin: 2px 0 16px; padding-top: 12px; border-top: 1px solid #edf0f4; }
 .condition-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .condition-row { display: grid; grid-template-columns: minmax(150px, .8fr) 130px minmax(220px, 1.5fr) 34px; gap: 8px; align-items: center; }

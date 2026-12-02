@@ -724,8 +724,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -737,29 +737,29 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -770,24 +770,24 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .content-section {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .table-container {
@@ -795,14 +795,14 @@ onMounted(() => {
 }
 
 .custom-table {
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .custom-table :deep(.el-table__header th) {
   background-color: #f8f9fa;
   font-weight: 600;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .custom-table :deep(.el-table__row) {
@@ -810,7 +810,7 @@ onMounted(() => {
 }
 
 .custom-table :deep(.el-table__row:hover td) {
-  background-color: #f5f7fa !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 排名徽章 */
@@ -823,25 +823,25 @@ onMounted(() => {
   border-radius: 6px;
   font-weight: 600;
   font-size: 13px;
-  background-color: #f0f2f5;
-  color: #606266;
+  background-color: #F4F4F5;
+  color: #3F3F46;
 }
 
 .rank-badge.rank-gold {
-  background: linear-gradient(135deg, #ffd700 0%, #ffb300 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
   box-shadow: 0 2px 6px rgba(255, 179, 0, 0.4);
 }
 
 .rank-badge.rank-silver {
-  background: linear-gradient(135deg, #c0c0c0 0%, #a0a0a0 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
   box-shadow: 0 2px 6px rgba(160, 160, 160, 0.4);
 }
 
 .rank-badge.rank-bronze {
-  background: linear-gradient(135deg, #cd7f32 0%, #b06c2c 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
   box-shadow: 0 2px 6px rgba(176, 108, 44, 0.4);
 }
 
@@ -849,7 +849,7 @@ onMounted(() => {
 .url-text {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* IP 文本 */
@@ -857,13 +857,13 @@ onMounted(() => {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 13px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 地理信息文本 */
 .geo-text {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .no-data {
@@ -873,7 +873,7 @@ onMounted(() => {
 /* 计数单元格 */
 .count-cell {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   font-size: 14px;
 }
 
@@ -887,7 +887,7 @@ onMounted(() => {
 .progress-bar-container {
   flex: 1;
   height: 8px;
-  background-color: #f0f2f5;
+  background-color: #F4F4F5;
   border-radius: 4px;
   overflow: hidden;
 }
@@ -902,7 +902,7 @@ onMounted(() => {
   min-width: 55px;
   text-align: right;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
@@ -927,7 +927,7 @@ onMounted(() => {
 
 .browser-name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 设备单元格 */
@@ -950,7 +950,7 @@ onMounted(() => {
 
 .device-name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 /* Tab 样式 */
@@ -960,11 +960,11 @@ onMounted(() => {
 }
 
 .content-section :deep(.el-tabs__item.is-active) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .content-section :deep(.el-tabs__active-bar) {
-  background-color: #d4af37;
+  background-color: #18181B;
 }
 
 /* 响应式 */

@@ -415,8 +415,8 @@ const removeSecretItem = (volume: Volume, idx: number) => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  background: #d4af37;
-  border-bottom: 1px solid #d4af37;
+  background: #18181B;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .panel-icon {
@@ -432,15 +432,15 @@ const removeSecretItem = (volume: Volume, idx: number) => {
 
 .panel-header .el-button {
   background: #ffffff;
-  border: 1px solid #d4af37;
-  color: #d4af37;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
   font-weight: 500;
 }
 
 .panel-header .el-button:hover {
-  background: #fafafa;
-  border-color: #c9a227;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.3);
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .panel-content {
@@ -457,15 +457,15 @@ const removeSecretItem = (volume: Volume, idx: number) => {
 .volume-item {
   background: #ffffff;
   border: 1px solid #e8e8e8;
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
   transition: all 0.3s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .volume-item:hover {
-  border-color: #d4af37;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-sm);
 }
 
 .volume-row {
@@ -473,7 +473,7 @@ const removeSecretItem = (volume: Volume, idx: number) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fafafa;
+  background: #FAFAFA;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -502,7 +502,7 @@ const removeSecretItem = (volume: Volume, idx: number) => {
 .volume-name-type {
   font-size: 14px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .volume-detail {
@@ -534,27 +534,27 @@ const removeSecretItem = (volume: Volume, idx: number) => {
 }
 
 .form-row :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .form-row :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.1);
 }
 
 .form-row :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(24, 24, 27, 0.12);
 }
 
 .form-row :deep(.el-select .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .select-with-refresh {
@@ -574,13 +574,13 @@ const removeSecretItem = (volume: Volume, idx: number) => {
   align-items: center;
   gap: 10px;
   padding: 10px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
 }
 
 .arrow {
-  color: #d4af37;
+  color: #18181B;
   font-weight: 600;
   font-size: 16px;
 }
@@ -590,13 +590,13 @@ const removeSecretItem = (volume: Volume, idx: number) => {
   padding: 16px;
   color: #999;
   font-size: 13px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px dashed #e0e0e0;
 }
 
 .form-row :deep(.el-switch) {
-  --el-switch-on-color: #d4af37;
+  --el-switch-on-color: #18181B;
 }
 
 .empty-tip {
@@ -604,8 +604,8 @@ const removeSecretItem = (volume: Volume, idx: number) => {
   padding: 40px;
   color: #999;
   font-size: 14px;
-  background: #fafafa;
-  border-radius: 10px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px dashed #e0e0e0;
 }
 </style>

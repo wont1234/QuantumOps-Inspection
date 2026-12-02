@@ -303,8 +303,8 @@ onMounted(() => {
   margin-bottom: 16px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -316,29 +316,29 @@ onMounted(() => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  background: #eff6ff;
-  border-radius: 8px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #2563eb;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -349,31 +349,31 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .black-button.danger {
-  background-color: #f56c6c !important;
-  border-color: #f56c6c !important;
+  background-color: #18181B !important;
+  border-color: #18181B !important;
 }
 
 .black-button.danger:hover {
-  background-color: #f78989 !important;
+  background-color: #27272A !important;
 }
 
 .black-button:disabled {
-  background-color: #c0c4cc !important;
-  border-color: #c0c4cc !important;
+  background-color: #18181B !important;
+  border-color: #18181B !important;
 }
 
 /* 筛选栏 */
@@ -381,8 +381,8 @@ onMounted(() => {
   margin-bottom: 16px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   gap: 12px;
   align-items: center;
@@ -401,14 +401,14 @@ onMounted(() => {
 }
 
 .filter-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -417,7 +417,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -430,13 +430,13 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .id-text {
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .user-cell {
@@ -446,7 +446,7 @@ onMounted(() => {
 }
 
 .user-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
 }
 
@@ -462,7 +462,7 @@ onMounted(() => {
 }
 
 .action-btn {
-  color: #d4af37;
+  color: #18181B;
   padding: 4px;
 }
 

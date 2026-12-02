@@ -603,8 +603,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -616,29 +616,29 @@ onMounted(() => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  background: #ecfeff;
-  border-radius: 8px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0891b2;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #a5f3fc;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -652,8 +652,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -682,9 +682,9 @@ onMounted(() => {
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -694,32 +694,32 @@ onMounted(() => {
 
 /* 搜索框样式 */
 .search-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
   background-color: #fff;
 }
 
 .search-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .search-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.25);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -728,7 +728,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -736,7 +736,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 任务名称单元格 */
@@ -752,7 +752,7 @@ onMounted(() => {
 }
 
 .task-icon.icon-manual {
-  color: #409eff;
+  color: #18181B;
 }
 
 .task-icon.icon-script {
@@ -764,7 +764,7 @@ onMounted(() => {
 }
 
 .task-icon.icon-command {
-  color: #409eff;
+  color: #18181B;
 }
 
 .task-name {
@@ -772,7 +772,7 @@ onMounted(() => {
 }
 
 .description-text {
-  color: #606266;
+  color: #3F3F46;
 }
 
 .hosts-ellipsis {
@@ -792,8 +792,8 @@ onMounted(() => {
 }
 
 .user-avatar {
-  background: #000;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -826,7 +826,7 @@ onMounted(() => {
 
 .action-view:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -850,7 +850,7 @@ onMounted(() => {
 }
 
 :deep(.history-view-dialog) {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 :deep(.history-view-dialog .el-dialog__header) {
@@ -887,13 +887,13 @@ onMounted(() => {
   justify-content: space-between;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .result-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .result-content {
@@ -904,9 +904,9 @@ onMounted(() => {
 
 .host-result {
   background: #f8f9fa;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
 }
 
 .host-header {
@@ -914,8 +914,8 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  background: #f0f2f5;
-  border-bottom: 1px solid #e4e7ed;
+  background: #F4F4F5;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .host-header.success {
@@ -930,11 +930,11 @@ onMounted(() => {
 
 .host-name {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .host-ip {
-  color: #909399;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -958,7 +958,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: #606266;
+  color: #3F3F46;
   font-size: 13px;
 }
 
@@ -1009,11 +1009,11 @@ onMounted(() => {
 /* 输入框样式 */
 :deep(.el-input__wrapper),
 :deep(.el-textarea__inner) {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 :deep(.el-select .el-input__wrapper) {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 /* 响应式对话框 */

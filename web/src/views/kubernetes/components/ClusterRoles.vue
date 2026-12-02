@@ -181,7 +181,7 @@ defineExpose({
     margin-bottom: 20px;
     padding: 16px;
     background: #f5f5f5;
-    border-radius: 8px;
+    border-radius: 6px;
   }
 
   .role-name-link {
@@ -189,7 +189,7 @@ defineExpose({
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    color: #409EFF;
+    color: #18181B;
     font-weight: 500;
 
     &:hover {
@@ -201,7 +201,7 @@ defineExpose({
     cursor: pointer;
 
     .el-table__row:hover {
-      background-color: #f5f7fa;
+      background-color: #FAFAFA;
     }
   }
 }

@@ -288,9 +288,9 @@ onMounted(loadProviders)
 .tips-card,
 .table-wrapper {
   background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(31, 45, 61, 0.06);
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-header {
@@ -311,25 +311,26 @@ onMounted(loadProviders)
 .provider-icon {
   width: 44px;
   height: 44px;
-  border-radius: 13px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #111827;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 20px;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #1f2937;
+  color: #18181B;
 }
 
 .page-subtitle,
 .provider-meta,
 .tip-text {
-  color: #6b7280;
+  color: #71717A;
   font-size: 13px;
   margin-top: 4px;
 }
@@ -337,12 +338,12 @@ onMounted(loadProviders)
 .tips-card {
   padding: 16px 18px;
   margin-bottom: 16px;
-  background: linear-gradient(135deg, #fff, #f8fafc);
+  background: #FAFAFA;
 }
 
 .tip-title {
   font-weight: 700;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 4px;
 }
 
@@ -365,14 +366,14 @@ onMounted(loadProviders)
 }
 
 .provider-name {
-  color: #111827;
+  color: #18181B;
   font-weight: 700;
 }
 
 .black-button {
-  background: #111827;
-  border-color: #111827;
-  color: #fff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .action-buttons {
@@ -388,11 +389,11 @@ onMounted(loadProviders)
 }
 
 .action-view {
-  color: #2563eb;
+  color: #18181B;
 }
 
 .action-edit {
-  color: #111827;
+  color: #18181B;
 }
 
 .action-delete {
@@ -423,14 +424,14 @@ onMounted(loadProviders)
 }
 
 :deep(.modern-table .el-table__header th) {
-  background: #f8fafc;
-  color: #475569;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 700;
 }
 
 :deep(.black-confirm-button) {
-  background: #111827 !important;
-  border-color: #111827 !important;
-  color: #fff !important;
+  background: #18181B !important;
+  border-color: #18181B !important;
+  color: #18181B !important;
 }
 </style>

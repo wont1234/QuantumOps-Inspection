@@ -139,9 +139,9 @@ onMounted(() => {
   }
 
   .black-button {
-    background: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
-    color: #D4AF37;
-    border: 1px solid rgba(212, 175, 55, 0.3);
+    background: #18181B;
+    color: #FFFFFF;
+    border: 1px solid rgba(24, 24, 27, 0.12);
     font-weight: 500;
     padding: 10px 20px;
     font-size: 14px;
@@ -150,7 +150,7 @@ onMounted(() => {
     transition: all 0.3s ease;
 
     &:hover {
-      box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+      box-shadow: var(--shadow-sm);
       transform: translateY(-1px);
     }
 

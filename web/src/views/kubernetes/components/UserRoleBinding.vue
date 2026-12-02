@@ -760,28 +760,28 @@ watch(() => props.cluster, (newCluster) => {
   display: flex;
   height: 600px;
   gap: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
 }
 
 /* 左侧侧边栏 */
 .sidebar {
   width: 240px;
   background: #fafbfc;
-  border-right: 1px solid #e4e7ed;
+  border-right: 1px solid #E4E4E7;
   display: flex;
   flex-direction: column;
 }
 
 .sidebar-header {
   padding: 20px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 
   .title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
   }
 }
 
@@ -797,31 +797,31 @@ watch(() => props.cluster, (newCluster) => {
   padding: 12px 20px;
   cursor: pointer;
   transition: all 0.2s ease;
-  color: #606266;
+  color: #3F3F46;
   font-size: 14px;
 
   .el-icon {
     font-size: 16px;
-    color: #909399;
+    color: #71717A;
   }
 
   &:hover {
-    background: rgba(212, 175, 55, 0.1);
-    color: #d4af37;
+    background: rgba(24, 24, 27, 0.1);
+    color: #18181B;
 
     .el-icon {
-      color: #d4af37;
+      color: #18181B;
     }
   }
 
   &.active {
-    background: linear-gradient(90deg, rgba(212, 175, 55, 0.15) 0%, rgba(212, 175, 55, 0.05) 100%);
-    color: #000;
-    border-left: 3px solid #d4af37;
+    background: #FAFAFA;
+    color: #18181B;
+    border-left: 3px solid #E4E4E7;
     padding-left: 17px;
 
     .el-icon {
-      color: #d4af37;
+      color: #18181B;
     }
   }
 }
@@ -839,7 +839,7 @@ watch(() => props.cluster, (newCluster) => {
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 
   .header-info {
     display: flex;
@@ -852,10 +852,10 @@ watch(() => props.cluster, (newCluster) => {
       gap: 8px;
       font-size: 18px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
 
       .el-icon {
-        color: #d4af37;
+        color: #18181B;
         font-size: 20px;
       }
     }
@@ -867,31 +867,31 @@ watch(() => props.cluster, (newCluster) => {
 
     /* 黑金风格按钮 */
     :deep(.el-button--primary) {
-      background: linear-gradient(135deg, #000000 0%, #2a2a2a 100%);
-      border: 1px solid #d4af37;
-      color: #d4af37;
+      background: #18181B;
+      border: 1px solid #18181B;
+      color: #FFFFFF;
 
       &:hover {
-        background: linear-gradient(135deg, #1a1a1a 0%, #3a3a3a 100%);
-        border-color: #f0c14b;
-        color: #f0c14b;
-        box-shadow: 0 4px 12px rgba(212, 175, 55, 0.3);
+        background: #27272A;
+        border-color: #27272A;
+        color: #FFFFFF;
+        box-shadow: var(--shadow-sm);
       }
 
       &:active {
-        background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+        background: #27272A;
       }
     }
 
     :deep(.el-button:not(.el-button--primary)) {
-      background: #fff;
-      border: 1px solid rgba(212, 175, 55, 0.3);
-      color: #606266;
+      background: #18181B;
+      border: 1px solid rgba(24, 24, 27, 0.12);
+      color: #FFFFFF;
 
       &:hover {
-        border-color: #d4af37;
-        color: #d4af37;
-        background: rgba(212, 175, 55, 0.05);
+        border-color: #27272A;
+        color: #FFFFFF;
+        background: #27272A;
       }
     }
   }
@@ -899,7 +899,7 @@ watch(() => props.cluster, (newCluster) => {
 
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   margin-top: 4px;
 }
 
@@ -924,11 +924,11 @@ watch(() => props.cluster, (newCluster) => {
     gap: 8px;
     font-size: 15px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
     margin-bottom: 12px;
 
     .el-icon {
-      color: #d4af37;
+      color: #18181B;
       font-size: 18px;
     }
 
@@ -941,7 +941,7 @@ watch(() => props.cluster, (newCluster) => {
     label {
       display: block;
       font-size: 13px;
-      color: #606266;
+      color: #3F3F46;
       font-weight: 500;
       margin-bottom: 8px;
     }
@@ -953,10 +953,10 @@ watch(() => props.cluster, (newCluster) => {
   }
 
   .rule-preview {
-    background: linear-gradient(135deg, #f5f7fa 0%, rgba(212, 175, 55, 0.08) 100%);
-    border-radius: 8px;
+    background: #FAFAFA;
+    border-radius: 6px;
     padding: 16px;
-    border: 1px solid rgba(212, 175, 55, 0.3);
+    border: 1px solid rgba(24, 24, 27, 0.12);
     margin-top: 20px;
 
     .preview-title {
@@ -965,11 +965,11 @@ watch(() => props.cluster, (newCluster) => {
       gap: 6px;
       font-size: 14px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
       margin-bottom: 12px;
 
       .el-icon {
-        color: #d4af37;
+        color: #18181B;
       }
     }
 
@@ -986,7 +986,7 @@ watch(() => props.cluster, (newCluster) => {
 
       .preview-label {
         font-size: 13px;
-        color: #606266;
+        color: #3F3F46;
         font-weight: 500;
         min-width: 70px;
       }
@@ -1004,39 +1004,39 @@ watch(() => props.cluster, (newCluster) => {
 
     /* 黑金风格按钮 */
     :deep(.el-button--primary) {
-      background: linear-gradient(135deg, #000000 0%, #2a2a2a 100%);
-      border: 1px solid #d4af37;
-      color: #d4af37;
+      background: #18181B;
+      border: 1px solid #18181B;
+      color: #FFFFFF;
       font-weight: 500;
 
       &:hover {
-        background: linear-gradient(135deg, #1a1a1a 0%, #3a3a3a 100%);
-        border-color: #f0c14b;
-        color: #f0c14b;
-        box-shadow: 0 4px 12px rgba(212, 175, 55, 0.3);
+        background: #27272A;
+        border-color: #27272A;
+        color: #FFFFFF;
+        box-shadow: var(--shadow-sm);
       }
 
       &:active {
-        background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+        background: #27272A;
       }
 
       &:disabled {
-        background: #909399;
-        border-color: #909399;
-        color: #fff;
+        background: #18181B;
+        border-color: #18181B;
+        color: #FFFFFF;
         opacity: 0.6;
       }
     }
 
     :deep(.el-button:not(.el-button--primary)) {
-      background: #fff;
-      border: 1px solid rgba(212, 175, 55, 0.3);
-      color: #606266;
+      background: #18181B;
+      border: 1px solid rgba(24, 24, 27, 0.12);
+      color: #FFFFFF;
 
       &:hover {
-        border-color: #d4af37;
-        color: #d4af37;
-        background: rgba(212, 175, 55, 0.05);
+        border-color: #27272A;
+        color: #FFFFFF;
+        background: #27272A;
       }
     }
   }
@@ -1056,14 +1056,14 @@ watch(() => props.cluster, (newCluster) => {
 
 .role-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   transition: all 0.2s ease;
 
   &:hover {
-    border-color: #d4af37;
-    box-shadow: 0 2px 12px rgba(212, 175, 55, 0.15);
+    border-color: #E4E4E7;
+    box-shadow: var(--shadow-sm);
   }
 }
 
@@ -1076,7 +1076,7 @@ watch(() => props.cluster, (newCluster) => {
   .role-name {
     font-size: 15px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
   }
 
   .role-actions {
@@ -1087,14 +1087,14 @@ watch(() => props.cluster, (newCluster) => {
 
     /* 黑金风格按钮 */
     :deep(.el-button--primary) {
-      background: transparent;
-      border: none;
-      color: #d4af37;
+      background: #18181B;
+      border: #18181B;
+      color: #FFFFFF;
       padding: 4px 8px;
 
       &:hover {
-        color: #f0c14b;
-        background: rgba(212, 175, 55, 0.1);
+        color: #FFFFFF;
+        background: #27272A;
       }
     }
 
@@ -1128,11 +1128,11 @@ watch(() => props.cluster, (newCluster) => {
     font-size: 13px;
 
     .label {
-      color: #909399;
+      color: #71717A;
     }
 
     .value {
-      color: #303133;
+      color: #18181B;
       font-weight: 500;
     }
   }
@@ -1151,16 +1151,16 @@ watch(() => props.cluster, (newCluster) => {
       font-size: 14px;
 
       .label {
-        color: #606266;
+        color: #3F3F46;
         font-weight: 500;
       }
 
       .value {
-        color: #303133;
+        color: #18181B;
       }
 
       .el-icon {
-        color: #d4af37;
+        color: #18181B;
         font-size: 16px;
       }
 
@@ -1169,11 +1169,11 @@ watch(() => props.cluster, (newCluster) => {
       }
 
       .icon-namespace {
-        color: #409eff;
+        color: #18181B;
       }
 
       .role-type {
-        color: #303133;
+        color: #18181B;
         font-weight: 600;
       }
     }
@@ -1188,11 +1188,11 @@ watch(() => props.cluster, (newCluster) => {
       gap: 8px;
       font-size: 15px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
       margin-bottom: 16px;
 
       .el-icon {
-        color: #d4af37;
+        color: #18181B;
         font-size: 18px;
       }
     }
@@ -1205,10 +1205,10 @@ watch(() => props.cluster, (newCluster) => {
   }
 
   .rule-item {
-    background: #f5f7fa;
+    background: #FAFAFA;
     border-radius: 6px;
     padding: 12px;
-    border: 1px solid #e4e7ed;
+    border: 1px solid #E4E4E7;
   }
 
   .rule-main {
@@ -1224,13 +1224,13 @@ watch(() => props.cluster, (newCluster) => {
 
     .api-label {
       font-size: 12px;
-      color: #909399;
+      color: #71717A;
       font-weight: 500;
     }
 
     .api-value {
       font-size: 13px;
-      color: #409eff;
+      color: #18181B;
       font-weight: 600;
     }
   }
@@ -1248,7 +1248,7 @@ watch(() => props.cluster, (newCluster) => {
 
       .res-label {
         font-size: 12px;
-        color: #909399;
+        color: #71717A;
         font-weight: 500;
         min-width: 36px;
       }
@@ -1260,7 +1260,7 @@ watch(() => props.cluster, (newCluster) => {
 
         .empty-text {
           font-size: 12px;
-          color: #909399;
+          color: #71717A;
         }
       }
     }
@@ -1274,7 +1274,7 @@ watch(() => props.cluster, (newCluster) => {
 
     .verb-label {
       font-size: 12px;
-      color: #909399;
+      color: #71717A;
       font-weight: 500;
       min-width: 36px;
     }

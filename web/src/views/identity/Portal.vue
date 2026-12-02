@@ -253,8 +253,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -266,27 +266,27 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .header-stats {
@@ -295,9 +295,9 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border: 1px solid #d4af37;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 12px 20px;
   text-align: center;
   min-width: 80px;
@@ -307,7 +307,7 @@ onMounted(() => {
   display: block;
   font-size: 24px;
   font-weight: 700;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .stat-label {
@@ -330,8 +330,8 @@ onMounted(() => {
   align-items: center;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-left {
@@ -344,28 +344,28 @@ onMounted(() => {
 }
 
 .category-group :deep(.el-radio-button__inner) {
-  border-color: #dcdfe6;
+  border-color: #E4E4E7;
 }
 
 .category-group :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-  background-color: #000;
-  border-color: #000;
-  color: #d4af37;
-  box-shadow: -1px 0 0 0 #000;
+  background-color: #F4F4F5;
+  border-color: #E4E4E7;
+  color: #18181B;
+  box-shadow: -1px 0 0 0 #E4E4E7;
 }
 
 /* 应用区块 */
 .app-section {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .section-header {
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .section-title {
@@ -374,7 +374,7 @@ onMounted(() => {
   gap: 8px;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .section-icon {
@@ -390,9 +390,9 @@ onMounted(() => {
 
 /* 应用卡片 */
 .app-card {
-  background: #fafafa;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 16px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -401,14 +401,14 @@ onMounted(() => {
 }
 
 .app-card:hover {
-  border-color: #d4af37;
-  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
 .app-card.favorite {
-  background: linear-gradient(135deg, #fffef8 0%, #fafafa 100%);
-  border-color: rgba(212, 175, 55, 0.4);
+  background: #FAFAFA;
+  border-color: rgba(24, 24, 27, 0.12);
 }
 
 .app-card-header {
@@ -421,9 +421,9 @@ onMounted(() => {
 .app-icon {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 8px;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -442,11 +442,11 @@ onMounted(() => {
 }
 
 .favorite-btn.active {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .favorite-btn:hover {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .app-card-body {
@@ -457,7 +457,7 @@ onMounted(() => {
 .app-name {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin: 0 0 6px 0;
   white-space: nowrap;
   overflow: hidden;
@@ -466,7 +466,7 @@ onMounted(() => {
 
 .app-desc {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -485,9 +485,9 @@ onMounted(() => {
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 11px;
-  background: rgba(212, 175, 55, 0.1);
+  background: rgba(24, 24, 27, 0.1);
   color: #b8960c;
-  border: 1px solid rgba(212, 175, 55, 0.2);
+  border: 1px solid rgba(24, 24, 27, 0.12);
 }
 
 .access-icon {
@@ -496,7 +496,7 @@ onMounted(() => {
 }
 
 .app-card:hover .access-icon {
-  color: #d4af37;
+  color: #18181B;
   transform: translateX(4px);
 }
 </style>

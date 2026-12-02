@@ -422,8 +422,8 @@ onMounted(() => {
 .page-header {
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -438,13 +438,13 @@ onMounted(() => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  border-radius: 8px;
-  background: #ecfeff;
-  border: 1px solid #a5f3fc;
+  border-radius: 6px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0891b2;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -453,14 +453,14 @@ onMounted(() => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 28px;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   line-height: 20px;
 }
 
@@ -483,8 +483,8 @@ onMounted(() => {
   width: 400px;
   min-width: 400px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -492,8 +492,8 @@ onMounted(() => {
 
 .section-card {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   padding: 20px;
 }
 
@@ -503,7 +503,7 @@ onMounted(() => {
   margin-bottom: 16px;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 
   .section-title {
     margin-right: 8px;
@@ -518,14 +518,14 @@ onMounted(() => {
   :deep(.el-upload-dragger) {
     width: 100%;
     padding: 40px;
-    border: 2px dashed #dcdfe6;
-    border-radius: 8px;
-    background: #fafafa;
+    border: 2px dashed #E4E4E7;
+    border-radius: 6px;
+    background: #FAFAFA;
     transition: all 0.3s;
 
     &:hover {
-      border-color: #409eff;
-      background: #f0f9ff;
+      border-color: #E4E4E7;
+      background: #F4F4F5;
     }
   }
 
@@ -547,12 +547,12 @@ onMounted(() => {
         margin: 0 0 4px 0;
         font-size: 14px;
         font-weight: 500;
-        color: #303133;
+        color: #18181B;
       }
 
       .upload-hint {
         font-size: 12px;
-        color: #909399;
+        color: #71717A;
       }
     }
   }
@@ -570,18 +570,18 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
 
   .file-icon {
     font-size: 20px;
-    color: #409eff;
+    color: #18181B;
   }
 
   .file-name {
     flex: 1;
     font-size: 14px;
-    color: #303133;
+    color: #18181B;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -589,14 +589,14 @@ onMounted(() => {
 
   .file-size {
     font-size: 12px;
-    color: #909399;
+    color: #71717A;
     flex-shrink: 0;
   }
 }
 
 .empty-state {
   text-align: center;
-  color: #909399;
+  color: #71717A;
   padding: 40px 0;
 }
 
@@ -611,7 +611,7 @@ onMounted(() => {
     display: block;
     margin-bottom: 8px;
     font-size: 14px;
-    color: #606266;
+    color: #3F3F46;
 
     .required {
       color: #f56c6c;
@@ -629,25 +629,25 @@ onMounted(() => {
   justify-content: center;
   padding: 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .execute-button {
-  background: #000;
+  background: #F4F4F5;
   border: none;
   padding: 12px 40px;
   font-size: 16px;
-  color: #fff;
+  color: #18181B;
 
   &:hover {
-    background: #1a1a1a;
-    color: #fff;
+    background: #E4E4E7;
+    color: #18181B;
   }
 
   &:focus {
-    background: #000;
-    color: #fff;
+    background: #E4E4E7;
+    color: #18181B;
   }
 
   &:active {
@@ -663,14 +663,14 @@ onMounted(() => {
 
 .log-header {
   padding: 16px 20px;
-  background: #fafafa;
-  border-bottom: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   flex-shrink: 0;
 }
 
@@ -681,7 +681,7 @@ onMounted(() => {
 
   .empty-log {
     text-align: center;
-    color: #909399;
+    color: #71717A;
     padding: 40px 0;
   }
 }
@@ -711,8 +711,8 @@ onMounted(() => {
   }
 
   &.info {
-    background: #ecf5ff;
-    border-left-color: #409eff;
+    background: #F4F4F5;
+    border-left-color: #18181B;
   }
 
   &.success {

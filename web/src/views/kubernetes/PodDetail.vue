@@ -567,7 +567,7 @@ watch(() => props.visible, (newVal) => {
 
 .loading-container .el-icon {
   font-size: 32px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .pod-detail-container {
@@ -587,7 +587,7 @@ watch(() => props.visible, (newVal) => {
   align-items: center;
   gap: 10px;
   padding: 16px 0;
-  border-bottom: 2px solid #d4af37;
+  border-bottom: 2px solid #E4E4E7;
   margin-bottom: 20px;
 }
 
@@ -598,7 +598,7 @@ watch(() => props.visible, (newVal) => {
 .section-title {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .info-section {
@@ -633,8 +633,8 @@ watch(() => props.visible, (newVal) => {
 .annotations-section {
   margin-top: 16px;
   padding: 12px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .tags-section label,
@@ -699,12 +699,12 @@ watch(() => props.visible, (newVal) => {
 
 .conditions-table {
   width: 100%;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .conditions-table :deep(.el-table__header) {
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .conditions-table :deep(.el-table__body tr:hover) {
@@ -720,8 +720,8 @@ watch(() => props.visible, (newVal) => {
 }
 
 .detail-tabs :deep(.el-tabs__header) {
-  background: #fafafa;
-  border-radius: 8px 8px 0 0;
+  background: #FAFAFA;
+  border-radius: 6px 6px 0 0;
   padding: 0 16px;
 }
 
@@ -737,7 +737,7 @@ watch(() => props.visible, (newVal) => {
 
 .container-item {
   border: 1px solid #e8e8e8;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   background: #ffffff;
 }
@@ -765,8 +765,8 @@ watch(() => props.visible, (newVal) => {
 
 .container-section {
   padding: 16px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .section-label {
@@ -803,7 +803,7 @@ watch(() => props.visible, (newVal) => {
   border-radius: 4px;
   font-family: 'Courier New', monospace;
   font-size: 12px;
-  color: #d4af37;
+  color: #18181B;
   word-break: break-all;
 }
 
@@ -820,14 +820,14 @@ watch(() => props.visible, (newVal) => {
   border: 1px solid #b3d8ff;
   border-radius: 4px;
   font-size: 12px;
-  color: #409eff;
+  color: #18181B;
   font-family: 'Courier New', monospace;
 }
 
 .event-item {
   padding: 12px;
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
 }
 
@@ -858,12 +858,12 @@ watch(() => props.visible, (newVal) => {
 
 .volumes-table {
   width: 100%;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .volumes-table :deep(.el-table__header) {
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .owner-list {
@@ -874,8 +874,8 @@ watch(() => props.visible, (newVal) => {
 
 .owner-item {
   padding: 16px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
 }
 </style>

@@ -167,15 +167,15 @@ const handleStartupChange = (enabled: boolean) => {
 
 .probe-item {
   background: #f8f9fa;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 20px;
   transition: all 0.3s;
 }
 
 .probe-item:hover {
-  border-color: #409eff;
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.1);
 }
 
 .probe-header {
@@ -184,7 +184,7 @@ const handleStartupChange = (enabled: boolean) => {
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .probe-title {
@@ -193,12 +193,12 @@ const handleStartupChange = (enabled: boolean) => {
   gap: 8px;
   font-size: 15px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .probe-title .el-icon {
   font-size: 18px;
-  color: #409eff;
+  color: #18181B;
 }
 
 .probe-config {

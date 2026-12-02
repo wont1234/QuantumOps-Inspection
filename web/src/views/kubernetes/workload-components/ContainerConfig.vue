@@ -317,12 +317,12 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 
 <style scoped>
 .container-config {
-  --editor-primary: #111827;
-  --editor-primary-dark: #374151;
-  --editor-primary-soft: #f3f4f6;
-  --editor-primary-softer: #f9fafb;
+  --editor-primary: #18181B;
+  --editor-primary-dark: #3F3F46;
+  --editor-primary-soft: #F4F4F5;
+  --editor-primary-softer: #FAFAFA;
   --editor-ink: #101828;
-  --editor-muted: #475569;
+  --editor-muted: #3F3F46;
   --editor-border: #e5e7eb;
   --editor-danger: #dc2626;
   --editor-danger-soft: #fff1f2;
@@ -335,9 +335,9 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 .container-section {
   background: #ffffff;
   border: 1px solid var(--editor-border);
-  border-radius: 14px;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .section-header {
@@ -372,7 +372,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
   height: 32px;
   padding: 0 14px;
   border: 1px solid var(--editor-primary);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--editor-primary);
   color: #ffffff;
   font-weight: 700;
@@ -400,7 +400,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 
 .container-list {
   padding: 16px;
-  background: #f8fafc;
+  background: #FAFAFA;
 }
 
 .container-list :deep(.el-collapse) {
@@ -410,7 +410,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 .container-list :deep(.el-collapse-item) {
   margin-bottom: 12px;
   border: 1px solid var(--editor-border);
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
   background: #ffffff;
   box-shadow: none;
@@ -431,7 +431,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 }
 
 .container-list :deep(.el-collapse-item__header:hover) {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .container-list :deep(.el-collapse-item__wrap) {
@@ -459,17 +459,17 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
   width: 34px;
   height: 34px;
   flex: 0 0 34px;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  background: var(--editor-primary-soft);
-  color: var(--editor-primary);
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
+  color: #18181B;
   box-shadow: none;
 }
 
 .container-icon-badge.init {
-  border-color: #d1d5db;
-  color: #374151;
-  background: #f9fafb;
+  border-color: #E4E4E7;
+  color: #18181B;
+  background: #F4F4F5;
 }
 
 .container-icon-badge .el-icon {
@@ -493,10 +493,10 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
   text-overflow: ellipsis;
   white-space: nowrap;
   justify-self: start;
-  border: 1px solid #d1d5db;
+  border: 1px solid #E4E4E7;
   border-radius: 999px;
-  background: #f9fafb;
-  color: #2563eb;
+  background: #FAFAFA;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', monospace;
   font-weight: 700;
 }
@@ -563,12 +563,12 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 }
 
 .container-detail :deep(.el-tabs__item:hover) {
-  color: #111827;
+  color: #18181B;
   background: transparent;
 }
 
 .container-detail :deep(.el-tabs__item.is-active) {
-  color: #111827;
+  color: #18181B;
   background: transparent;
   box-shadow: none;
 }
@@ -577,7 +577,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
   display: block;
   height: 3px;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
 }
 
 .container-detail :deep(.el-collapse) {
@@ -586,7 +586,7 @@ const updateContainerProbe = (type: 'containers' | 'initContainers', index: numb
 
 .container-detail :deep(.el-collapse-item__header) {
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   margin-bottom: 12px;
   padding: 16px 20px;
   border: 1px solid #e8e8e8;

@@ -716,7 +716,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .cluster-detail-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: #FAFAFA;
   padding: 0;
 }
 
@@ -726,9 +726,9 @@ onMounted(() => {
 
   .header-content {
     background: #fff;
-    border-radius: 12px;
+    border-radius: 6px;
     padding: 24px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-xs);
   }
 
   .header-top {
@@ -736,30 +736,30 @@ onMounted(() => {
 
     .back-btn {
       background: #ffffff;
-      color: #344054;
+      color: #3F3F46;
       border: 1px solid #d7deea;
       font-weight: 700;
       padding: 10px 18px;
       font-size: 14px;
-      border-radius: 10px;
+      border-radius: 6px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
       display: inline-flex;
       align-items: center;
       gap: 6px;
       letter-spacing: 0.2px;
-      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+      box-shadow: var(--shadow-xs);
 
       &:hover {
         transform: translateY(-2px);
-        color: #2563eb;
+        color: #18181B;
         border-color: #bfdbfe;
-        background: #eff6ff;
-        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
+        background: #F4F4F5;
+        box-shadow: var(--shadow-sm);
       }
 
       &:active {
         transform: translateY(0);
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+        box-shadow: var(--shadow-sm);
       }
 
       :deep(.el-icon) {
@@ -786,17 +786,17 @@ onMounted(() => {
       margin: 0;
       font-size: 28px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
 
       .title-icon {
-        color: #2563eb;
+        color: #18181B;
       }
     }
 
     .status-tag {
       font-size: 14px;
       padding: 8px 16px;
-      border-radius: 20px;
+      border-radius: 6px;
     }
   }
 
@@ -809,11 +809,11 @@ onMounted(() => {
       display: flex;
       align-items: center;
       gap: 6px;
-      color: #606266;
+      color: #3F3F46;
       font-size: 14px;
 
       .el-icon {
-        color: #2563eb;
+        color: #18181B;
       }
     }
   }
@@ -829,12 +829,12 @@ onMounted(() => {
   .stat-card {
     position: relative;
     background: #fff;
-    border-radius: 12px;
+    border-radius: 6px;
     padding: 24px;
     display: flex;
     align-items: center;
     gap: 20px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-xs);
     overflow: hidden;
     transition: all 0.3s ease;
     animation: slideInUp 0.5s ease-out var(--delay) backwards;
@@ -846,23 +846,23 @@ onMounted(() => {
       left: 0;
       right: 0;
       height: 4px;
-      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      background: #FAFAFA;
     }
 
     &:hover {
       transform: translateY(-4px);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+      box-shadow: var(--shadow-sm);
     }
 
     .stat-icon-wrapper {
       width: 64px;
       height: 64px;
-      border-radius: 12px;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      border: 1px solid #E4E4E7;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
 
@@ -872,19 +872,19 @@ onMounted(() => {
       .stat-value {
         font-size: 32px;
         font-weight: 600;
-        color: #303133;
+        color: #18181B;
         line-height: 1.2;
         margin-bottom: 4px;
       }
 
       .stat-label {
         font-size: 14px;
-        color: #909399;
+        color: #71717A;
       }
     }
 
     .stat-trend {
-      color: #94a3b8;
+      color: #71717A;
       font-size: 20px;
     }
   }
@@ -899,14 +899,14 @@ onMounted(() => {
 
 /* 卡片通用样式 */
 .modern-card {
-  border-radius: 12px;
+  border-radius: 6px;
   border: none;
   margin-bottom: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
   transition: all 0.3s;
 
   &:hover {
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-sm);
   }
 
   :deep(.el-card__header) {
@@ -930,17 +930,17 @@ onMounted(() => {
     .card-title {
       font-size: 16px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
     }
 
     .node-count,
     .event-count {
       margin-left: auto;
       font-size: 13px;
-      color: #909399;
-      background: #f5f7fa;
+      color: #71717A;
+      background: #FAFAFA;
       padding: 4px 12px;
-      border-radius: 12px;
+      border-radius: 6px;
     }
   }
 }
@@ -963,17 +963,17 @@ onMounted(() => {
   }
 
   .search-button {
-    background-color: #2563eb;
+    background-color: #18181B;
     color: #ffffff;
-    border: 1px solid #2563eb;
-    border-radius: 8px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
     padding: 10px 20px;
     font-weight: 700;
-    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.16);
+    box-shadow: var(--shadow-xs);
 
     &:hover {
-      background-color: #1d4ed8;
-      border-color: #1d4ed8;
+      background-color: #18181B;
+      border-color: #E4E4E7;
       color: #ffffff;
       transform: translateY(-1px);
     }
@@ -982,7 +982,7 @@ onMounted(() => {
 
 /* 节点名称链接样式 */
 .node-name-link {
-  color: #2563eb;
+  color: #18181B;
   font-weight: 500;
   cursor: pointer;
 }
@@ -1017,13 +1017,13 @@ onMounted(() => {
         gap: 8px;
         font-size: 15px;
         font-weight: 500;
-        color: #303133;
+        color: #18181B;
       }
 
       .usage-value {
         font-size: 24px;
         font-weight: 600;
-        color: #2563eb;
+        color: #18181B;
       }
     }
 
@@ -1035,11 +1035,11 @@ onMounted(() => {
       display: flex;
       justify-content: space-between;
       font-size: 13px;
-      color: #909399;
+      color: #71717A;
 
       .detail-text {
         padding: 4px 12px;
-        background: #f5f7fa;
+        background: #FAFAFA;
         border-radius: 4px;
       }
     }
@@ -1056,18 +1056,18 @@ onMounted(() => {
     .config-item {
       .config-label {
         font-size: 13px;
-        color: #909399;
+        color: #71717A;
         margin-bottom: 8px;
       }
 
       .config-value {
         font-size: 14px;
         font-weight: 500;
-        color: #303133;
+        color: #18181B;
         word-break: break-all;
 
         &.primary {
-          color: #2563eb;
+          color: #18181B;
         }
       }
 
@@ -1090,8 +1090,8 @@ onMounted(() => {
     flex-direction: column;
     gap: 6px;
     padding: 12px;
-    background: #f5f7fa;
-    border-radius: 8px;
+    background: #FAFAFA;
+    border-radius: 6px;
 
     &.full-width {
       grid-column: 1 / -1;
@@ -1099,13 +1099,13 @@ onMounted(() => {
 
     .info-label {
       font-size: 13px;
-      color: #909399;
+      color: #71717A;
     }
 
     .info-value {
       font-size: 14px;
       font-weight: 500;
-      color: #303133;
+      color: #18181B;
       word-break: break-all;
     }
   }
@@ -1125,7 +1125,7 @@ onMounted(() => {
     gap: 8px;
     font-size: 15px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
     margin-bottom: 16px;
     padding-bottom: 12px;
     border-bottom: 2px solid #f0f0f0;
@@ -1137,30 +1137,30 @@ onMounted(() => {
     gap: 12px;
 
     .runtime-card {
-      background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
-      color: #111827;
+      background: #FAFAFA;
+      color: #18181B;
       padding: 16px;
-      border-radius: 12px;
+      border-radius: 6px;
       transition: all 0.3s;
-      border: 1px solid #e5e9f2;
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
+      border: 1px solid #E4E4E7;
+      box-shadow: var(--shadow-xs);
 
       &:hover {
         transform: translateY(-2px);
         border-color: #bfdbfe;
-        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
+        box-shadow: var(--shadow-sm);
       }
 
       .runtime-label {
         font-size: 12px;
-        color: #667085;
+        color: #71717A;
         margin-bottom: 6px;
       }
 
       .runtime-value {
         font-size: 15px;
         font-weight: 600;
-        color: #111827;
+        color: #18181B;
       }
     }
   }
@@ -1175,14 +1175,14 @@ onMounted(() => {
       justify-content: space-between;
       align-items: center;
       padding: 16px;
-      background: #fafafa;
-      border-radius: 8px;
-      border-left: 3px solid #2563eb;
+      background: #FAFAFA;
+      border-radius: 6px;
+      border-left: 3px solid #E4E4E7;
       transition: all 0.3s;
 
       &:hover {
         background: #f8fbff;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+        box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
       }
 
       .component-main {
@@ -1203,7 +1203,7 @@ onMounted(() => {
           .component-name {
             font-size: 14px;
             font-weight: 500;
-            color: #303133;
+            color: #18181B;
           }
         }
       }
@@ -1220,14 +1220,14 @@ onMounted(() => {
       justify-content: space-between;
       align-items: center;
       padding: 16px;
-      background: #fafafa;
-      border-radius: 8px;
-      border-left: 3px solid #2563eb;
+      background: #FAFAFA;
+      border-radius: 6px;
+      border-left: 3px solid #E4E4E7;
       transition: all 0.3s;
 
       &:hover {
         background: #f8fbff;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+        box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
       }
 
       .storage-main {
@@ -1244,13 +1244,13 @@ onMounted(() => {
           .storage-name {
             font-size: 14px;
             font-weight: 500;
-            color: #303133;
+            color: #18181B;
             margin-bottom: 4px;
           }
 
           .storage-provisioner {
             font-size: 12px;
-            color: #909399;
+            color: #71717A;
           }
         }
       }
@@ -1315,11 +1315,9 @@ onMounted(() => {
     box-sizing: border-box;
     padding: 22px 48px;
     border: 1px solid #dfe6f1;
-    border-radius: 12px;
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.9)),
-      radial-gradient(circle at 84% 16%, rgba(212, 175, 55, 0.18), transparent 32%);
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    border-radius: 6px;
+    background: #FAFAFA;
+    box-shadow: var(--shadow-xs);
 
     &::after {
       content: '';
@@ -1329,7 +1327,7 @@ onMounted(() => {
       width: 190px;
       height: 190px;
       border-radius: 50%;
-      background: rgba(212, 175, 55, 0.1);
+      background: rgba(24, 24, 27, 0.1);
       pointer-events: none;
     }
   }
@@ -1354,7 +1352,7 @@ onMounted(() => {
     gap: 16px;
 
     .meta-item {
-      color: #606266;
+      color: #3F3F46;
     }
   }
 

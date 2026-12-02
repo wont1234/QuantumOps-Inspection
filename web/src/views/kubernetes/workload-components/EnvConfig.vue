@@ -554,7 +554,7 @@ const updateEnvs = () => {
 .env-config-content {
   padding: 0;
   background: #fff;
-  color: #111827;
+  color: #18181B;
 }
 
 .env-tabs-wrapper {
@@ -571,8 +571,8 @@ const updateEnvs = () => {
   margin: 0 0 14px;
   padding: 6px;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: #f9fafb;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .env-type-tabs :deep(.el-tabs__nav-wrap::after) {
@@ -591,21 +591,21 @@ const updateEnvs = () => {
   line-height: 32px;
   padding: 0 14px !important;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: #6b7280;
+  border-radius: 6px;
+  color: #71717A;
   font-size: 13px;
   font-weight: 700;
 }
 
 .env-type-tabs :deep(.el-tabs__item:hover) {
   background: #ffffff;
-  color: #111827;
+  color: #18181B;
 }
 
 .env-type-tabs :deep(.el-tabs__item.is-active) {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   background: #ffffff;
-  color: #111827;
+  color: #18181B;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
@@ -624,7 +624,7 @@ const updateEnvs = () => {
   padding: 12px 16px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 12px 12px 0 0;
+  border-radius: 6px 6px 0 0;
   margin-bottom: 0;
 }
 
@@ -634,37 +634,37 @@ const updateEnvs = () => {
   gap: 10px;
   font-size: 15px;
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
 }
 
 .env-header-title .el-icon {
   font-size: 18px;
-  color: #111827;
+  color: #18181B;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  background: #f3f4f6;
+  background: #F4F4F5;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: none;
 }
 
 .env-header .el-button {
   height: 32px;
   padding: 0 14px;
-  background: #111827;
-  border: 1px solid #111827;
-  border-radius: 8px;
-  color: #ffffff;
+  background: #18181B;
+  border: 1px solid #18181B;
+  border-radius: 6px;
+  color: #18181B;
   font-weight: 700;
   box-shadow: none;
 }
 
 .env-header .el-button:hover {
-  background: #374151;
-  border-color: #374151;
+  background: #3F3F46;
+  border-color: #3F3F46;
   color: #ffffff;
   box-shadow: none;
 }
@@ -672,23 +672,23 @@ const updateEnvs = () => {
 .env-table-wrapper {
   border: 1px solid #e5e7eb;
   border-top: none;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
   padding: 16px;
   background: #ffffff;
 }
 
 .env-table {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .env-table :deep(.el-table__header-wrapper) {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .env-table :deep(.el-table__header th) {
-  background: #f9fafb;
-  color: #374151;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 700;
   border-bottom: 1px solid #e5e7eb;
 }
@@ -698,21 +698,21 @@ const updateEnvs = () => {
 }
 
 .env-table :deep(.el-table__body tr:hover) {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .env-table :deep(.el-table__body td) {
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .env-name {
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-  color: #111827;
+  color: #18181B;
   font-weight: 600;
 }
 
 .env-value {
-  color: #4b5563;
+  color: #3F3F46;
   word-break: break-all;
 }
 
@@ -722,7 +722,7 @@ const updateEnvs = () => {
 }
 
 .env-resource {
-  color: #111827;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -744,10 +744,10 @@ const updateEnvs = () => {
   min-width: 56px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e5e7eb;
   background: #ffffff;
-  color: #374151;
+  color: #3F3F46;
   box-shadow: none;
 }
 
@@ -759,16 +759,16 @@ const updateEnvs = () => {
 
 .action-buttons :deep(.el-button--primary),
 .action-buttons :deep(.el-button--primary.is-link) {
-  border-color: #d1d5db;
-  background: #f9fafb;
-  color: #111827;
+  border-color: #18181B;
+  background: #18181B;
+  color: #FFFFFF;
 }
 
 .action-buttons :deep(.el-button--primary:hover),
 .action-buttons :deep(.el-button--primary.is-link:hover) {
-  border-color: #9ca3af;
-  background: #f3f4f6;
-  color: #111827;
+  border-color: #27272A;
+  background: #27272A;
+  color: #FFFFFF;
 }
 
 .action-buttons :deep(.el-button--danger),
@@ -795,8 +795,8 @@ const updateEnvs = () => {
 .action-buttons :deep(.el-button--info),
 .action-buttons :deep(.el-button--info.is-link) {
   border-color: #e5e7eb;
-  background: #f9fafb;
-  color: #4b5563;
+  background: #FAFAFA;
+  color: #3F3F46;
 }
 
 :deep(.el-dialog__body) {
@@ -809,19 +809,19 @@ const updateEnvs = () => {
 }
 
 :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.3s ease;
 }
 
 :deep(.el-input__wrapper:hover) {
-  border-color: #9ca3af;
+  border-color: #71717A;
   box-shadow: none;
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  border-color: #111827;
+  border-color: #18181B;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
 }
 
@@ -835,11 +835,11 @@ const updateEnvs = () => {
 }
 
 :deep(.el-tabs__item.is-active) {
-  color: #111827;
+  color: #18181B;
 }
 
 :deep(.el-tabs__active-bar) {
-  background: #111827;
+  background: #18181B;
 }
 
 :deep(.el-empty) {

@@ -1042,7 +1042,7 @@ onMounted(loadScript)
   justify-content: center;
   align-items: center;
   padding: 16px;
-  background: #f8fafc;
+  background: #FAFAFA;
   border-radius: 6px;
 }
 

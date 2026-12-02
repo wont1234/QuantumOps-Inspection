@@ -512,8 +512,8 @@ onMounted(() => {
 .page-header {
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -525,13 +525,13 @@ onMounted(() => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  border-radius: 8px;
-  background: #ecfeff;
-  border: 1px solid #a5f3fc;
+  border-radius: 6px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0891b2;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -540,21 +540,21 @@ onMounted(() => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 28px;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   line-height: 20px;
 }
 
 .search-card {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   padding: 20px;
 }
 
@@ -572,15 +572,15 @@ onMounted(() => {
 
   .search-label {
     font-size: 14px;
-    color: #606266;
+    color: #3F3F46;
     white-space: nowrap;
   }
 }
 
 .template-list-card {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -588,7 +588,7 @@ onMounted(() => {
 
 .list-header {
   padding: 16px 20px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -596,7 +596,7 @@ onMounted(() => {
   .header-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
   }
 
   .header-actions {
@@ -606,12 +606,12 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
 
   &:hover {
-    background-color: #1a1a1a !important;
+    background-color: #27272A !important;
   }
 }
 
@@ -619,7 +619,7 @@ onMounted(() => {
   padding: 16px 20px;
   display: flex;
   justify-content: flex-end;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid #E4E4E7;
 }
 
 .parameters-list {

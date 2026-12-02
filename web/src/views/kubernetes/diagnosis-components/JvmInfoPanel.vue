@@ -328,8 +328,8 @@ watch(() => props.attached, (newVal) => {
 
 .info-card {
   background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -342,16 +342,16 @@ watch(() => props.attached, (newVal) => {
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  background: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
-  color: #303133;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
+  color: #18181B;
   font-size: 14px;
   font-weight: 600;
 }
 
 .card-header :deep(.el-icon) {
   font-size: 18px;
-  color: #409eff;
+  color: #18181B;
 }
 
 .card-body {
@@ -375,14 +375,14 @@ watch(() => props.attached, (newVal) => {
 
 .info-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   flex-shrink: 0;
   max-width: 40%;
 }
 
 .info-value {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-weight: 500;
   text-align: right;
   word-break: break-all;

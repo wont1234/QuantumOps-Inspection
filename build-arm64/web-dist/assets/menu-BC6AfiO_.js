@@ -1,0 +1,1 @@
+import{l as t}from"./index-D1wrqkG1.js";const u=()=>t.get("/api/v1/menus/tree"),r=()=>t.get("/api/v1/menus/user"),a=e=>t.post("/api/v1/menus",e),p=(e,n)=>t.put(`/api/v1/menus/${e}`,n),o=e=>t.delete(`/api/v1/menus/${e}`);export{u as a,a as c,o as d,r as g,p as u};

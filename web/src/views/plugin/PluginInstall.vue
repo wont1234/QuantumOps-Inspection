@@ -28,7 +28,7 @@
       <div class="info-content">
         <div class="info-item">
           <div class="info-icon">
-            <el-icon color="#409eff"><Check /></el-icon>
+            <el-icon color="#18181B"><Check /></el-icon>
           </div>
           <div class="info-text">
             <span class="info-title">插件包格式</span>
@@ -37,7 +37,7 @@
         </div>
         <div class="info-item">
           <div class="info-icon">
-            <el-icon color="#409eff"><Check /></el-icon>
+            <el-icon color="#18181B"><Check /></el-icon>
           </div>
           <div class="info-text">
             <span class="info-title">目录结构</span>
@@ -46,7 +46,7 @@
         </div>
         <div class="info-item">
           <div class="info-icon">
-            <el-icon color="#409eff"><Check /></el-icon>
+            <el-icon color="#18181B"><Check /></el-icon>
           </div>
           <div class="info-text">
             <span class="info-title">自动部署</span>
@@ -95,7 +95,7 @@
         <!-- 文件信息显示 -->
         <div v-if="selectedFile" class="file-info-card">
           <div class="file-info-header">
-            <el-icon class="file-icon" color="#409eff"><Document /></el-icon>
+            <el-icon class="file-icon" color="#18181B"><Document /></el-icon>
             <div class="file-details">
               <span class="file-name">{{ selectedFile.name }}</span>
               <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
@@ -300,8 +300,8 @@ const handleBackToList = () => {
   align-items: flex-start;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -313,13 +313,13 @@ const handleBackToList = () => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  border-radius: 8px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  border-radius: 6px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #7c3aed;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -328,14 +328,14 @@ const handleBackToList = () => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 28px;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   line-height: 20px;
 }
 
@@ -343,27 +343,27 @@ const handleBackToList = () => {
 .upload-panel,
 .log-panel {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 
   .panel-header {
     padding: 16px 20px;
-    background: #fafafa;
-    border-bottom: 1px solid #e4e7ed;
+    background: #FAFAFA;
+    border-bottom: 1px solid #E4E4E7;
     display: flex;
     align-items: center;
     gap: 8px;
 
     .header-icon {
       font-size: 18px;
-      color: #409eff;
+      color: #18181B;
     }
 
     .header-title {
       font-size: 16px;
       font-weight: 600;
-      color: #303133;
+      color: #18181B;
     }
   }
 }
@@ -383,7 +383,7 @@ const handleBackToList = () => {
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      background: #f0f9ff;
+      background: #F4F4F5;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -400,12 +400,12 @@ const handleBackToList = () => {
       .info-title {
         font-size: 14px;
         font-weight: 600;
-        color: #303133;
+        color: #18181B;
       }
 
       .info-desc {
         font-size: 13px;
-        color: #606266;
+        color: #3F3F46;
         line-height: 1.5;
       }
     }
@@ -425,14 +425,14 @@ const handleBackToList = () => {
 
     :deep(.el-upload-dragger) {
       padding: 60px 40px;
-      border: 2px dashed #dcdfe6;
-      border-radius: 8px;
-      background: #fafafa;
+      border: 2px dashed #E4E4E7;
+      border-radius: 6px;
+      background: #FAFAFA;
       transition: all 0.3s;
 
       &:hover {
-        border-color: #409eff;
-        background: #f0f9ff;
+        border-color: #E4E4E7;
+        background: #F4F4F5;
       }
     }
 
@@ -454,13 +454,13 @@ const handleBackToList = () => {
           margin: 0 0 8px 0;
           font-size: 16px;
           font-weight: 500;
-          color: #303133;
+          color: #18181B;
         }
 
         .upload-hint {
           margin: 0;
           font-size: 13px;
-          color: #909399;
+          color: #71717A;
         }
       }
     }
@@ -468,8 +468,8 @@ const handleBackToList = () => {
 
   .file-info-card {
     padding: 16px;
-    background: #f0f9ff;
-    border-radius: 8px;
+    background: #F4F4F5;
+    border-radius: 6px;
     border: 1px solid #b3d8ff;
 
     .file-info-header {
@@ -491,13 +491,13 @@ const handleBackToList = () => {
         .file-name {
           font-size: 14px;
           font-weight: 500;
-          color: #303133;
+          color: #18181B;
           word-break: break-all;
         }
 
         .file-size {
           font-size: 12px;
-          color: #909399;
+          color: #71717A;
         }
       }
     }
@@ -511,12 +511,12 @@ const handleBackToList = () => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
 
   &:hover {
-    background-color: #1a1a1a !important;
+    background-color: #27272A !important;
   }
 }
 
@@ -546,16 +546,16 @@ const handleBackToList = () => {
 
     .log-text {
       flex: 1;
-      color: #606266;
+      color: #3F3F46;
     }
 
     &.info {
-      background: #ecf5ff;
-      border-left-color: #409eff;
+      background: #F4F4F5;
+      border-left-color: #18181B;
     }
 
     &.success {
-      background: #f0f9ff;
+      background: #F0FDF4;
       border-left-color: #67c23a;
 
       .log-text {

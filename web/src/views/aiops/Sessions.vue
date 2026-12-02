@@ -252,8 +252,8 @@ onMounted(() => {
 .table-wrapper {
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.07);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-header {
@@ -273,30 +273,31 @@ onMounted(() => {
 .page-title-icon {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #111827;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 20px;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #111827;
+  color: #18181B;
 }
 
 .page-subtitle {
-  color: #64748b;
+  color: #71717A;
   margin-top: 4px;
   font-size: 13px;
 }
 
 .record-tabs {
   background: #fff;
-  border-radius: 18px;
+  border-radius: 6px;
   padding: 12px 18px 18px;
   border: 1px solid #e5e7eb;
 }
@@ -316,7 +317,7 @@ onMounted(() => {
 }
 
 .action-view {
-  color: #2563eb;
+  color: #18181B;
 }
 
 .detail-layout {
@@ -334,19 +335,19 @@ onMounted(() => {
 
 .detail-message {
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 16px;
   margin-bottom: 14px;
-  background: #f8fafc;
+  background: #FAFAFA;
   min-width: 0;
 }
 
 .detail-message.assistant {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .detail-role {
-  color: #64748b;
+  color: #71717A;
   font-size: 12px;
   font-weight: 800;
   margin-bottom: 8px;
@@ -374,8 +375,8 @@ onMounted(() => {
 
 .tool-list {
   border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #f8fafc;
+  border-radius: 6px;
+  background: #FAFAFA;
   padding: 14px;
   max-height: calc(92vh - 160px);
   overflow: auto;
@@ -384,12 +385,12 @@ onMounted(() => {
 .tool-title {
   font-weight: 800;
   margin-bottom: 12px;
-  color: #111827;
+  color: #18181B;
 }
 
 .tool-card {
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   padding: 10px;
   margin-bottom: 10px;
   background: #fff;
@@ -398,7 +399,7 @@ onMounted(() => {
 
 .tool-card span {
   display: block;
-  color: #64748b;
+  color: #71717A;
   font-size: 12px;
   margin-top: 4px;
 }
@@ -416,16 +417,16 @@ onMounted(() => {
 
 .task-detail .markdown-view {
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  background: #f8fafc;
+  border-radius: 6px;
+  background: #FAFAFA;
   padding: 14px;
   max-height: calc(88vh - 190px);
   overflow: auto;
 }
 
 :deep(.modern-table .el-table__header th) {
-  background: #f8fafc;
-  color: #475569;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 700;
 }
 

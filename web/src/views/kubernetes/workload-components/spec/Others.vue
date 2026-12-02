@@ -111,8 +111,8 @@ const props = defineProps<{
   display: flex;
   align-items: center;
   padding: 12px 20px;
-  background: #d4af37;
-  border-bottom: 1px solid #d4af37;
+  background: #18181B;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .panel-icon {
@@ -142,13 +142,13 @@ const props = defineProps<{
   margin: 0 0 8px 0;
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .spec-content-header p {
   margin: 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .spec-content {
@@ -164,8 +164,8 @@ const props = defineProps<{
 .config-form-section {
   padding: 20px;
   background: #f8f9fa;
-  border-radius: 8px;
-  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
 }
 
 .form-section-title {
@@ -175,7 +175,7 @@ const props = defineProps<{
   margin-bottom: 16px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .section-icon {
@@ -203,13 +203,13 @@ const props = defineProps<{
   width: 120px;
   font-size: 14px;
   font-weight: 500;
-  color: #606266;
+  color: #3F3F46;
   flex-shrink: 0;
 }
 
 .form-hint {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   margin-left: 8px;
 }
 </style>

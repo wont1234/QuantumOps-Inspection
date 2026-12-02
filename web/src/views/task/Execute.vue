@@ -639,8 +639,8 @@ watch(showTemplateDialog, (newValue) => {
 .page-header {
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -652,13 +652,13 @@ watch(showTemplateDialog, (newValue) => {
 .page-title-icon {
   width: 42px;
   height: 42px;
-  border-radius: 8px;
-  background: #ecfeff;
-  border: 1px solid #a5f3fc;
+  border-radius: 6px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0891b2;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -667,21 +667,21 @@ watch(showTemplateDialog, (newValue) => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 28px;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   line-height: 20px;
 }
 
 .main-card {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   padding: 24px;
 }
 
@@ -699,7 +699,7 @@ watch(showTemplateDialog, (newValue) => {
   margin-bottom: 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 
   .required {
     color: #f56c6c;
@@ -752,8 +752,8 @@ watch(showTemplateDialog, (newValue) => {
 }
 
 .execute-button {
-  background: #000;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   border: none;
   padding: 12px 40px;
   font-size: 16px;
@@ -763,29 +763,29 @@ watch(showTemplateDialog, (newValue) => {
   }
 
   &:active {
-    background: #1a1a1a;
+    background: #E4E4E7;
   }
 }
 
 .log-card {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .log-header {
   padding: 16px 20px;
-  background: #fafafa;
-  border-bottom: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-radius: 8px 8px 0 0;
+  border-radius: 6px 6px 0 0;
 
   .log-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
   }
 }
 
@@ -794,11 +794,11 @@ watch(showTemplateDialog, (newValue) => {
   padding: 16px 20px;
   overflow-y: auto;
   background: #1e1e1e;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 6px 6px;
 
   .empty-log {
     text-align: center;
-    color: #909399;
+    color: #71717A;
     padding: 40px 0;
   }
 }
@@ -895,13 +895,13 @@ watch(showTemplateDialog, (newValue) => {
 
 .host-groups {
   width: 250px;
-  border-right: 1px solid #e4e7ed;
+  border-right: 1px solid #E4E4E7;
   padding-right: 20px;
 
   .group-title {
     font-weight: 600;
     margin-bottom: 12px;
-    color: #303133;
+    color: #18181B;
   }
 
   .tree-node {
@@ -912,7 +912,7 @@ watch(showTemplateDialog, (newValue) => {
 
     .group-count {
       margin-left: auto;
-      color: #909399;
+      color: #71717A;
       font-size: 12px;
     }
   }
@@ -936,7 +936,7 @@ watch(showTemplateDialog, (newValue) => {
   cursor: pointer;
 
   &:hover {
-    background-color: #f5f7fa !important;
+    background-color: #FAFAFA !important;
   }
 }
 
@@ -944,7 +944,7 @@ watch(showTemplateDialog, (newValue) => {
 .param-dialog-content {
   .param-help {
     font-size: 12px;
-    color: #909399;
+    color: #71717A;
     margin-top: 4px;
   }
 }

@@ -385,24 +385,24 @@ watch(() => props.attached, (newVal) => {
 
 .total-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .total-value {
   font-size: 16px;
   font-weight: 600;
-  color: #409eff;
+  color: #18181B;
   min-width: 30px;
 }
 
 .divider {
-  color: #dcdfe6;
+  color: #E4E4E7;
   margin: 0 4px;
 }
 
 .status-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   margin-right: 4px;
 }
 
@@ -419,12 +419,12 @@ watch(() => props.attached, (newVal) => {
 .table-section {
   background: #fff;
   border-radius: 6px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   overflow: hidden;
 }
 
 .text-danger { color: #f56c6c; }
-.text-primary { color: #409eff; }
+.text-primary { color: #18181B; }
 .text-muted { color: #c0c4cc; }
 
 :deep(.clickable-row) {
@@ -432,14 +432,14 @@ watch(() => props.attached, (newVal) => {
 }
 
 :deep(.clickable-row:hover) {
-  background-color: #f5f7fa !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 查看更多 */
 .load-more {
   text-align: center;
   padding: 16px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid #E4E4E7;
 }
 
 /* 堆栈对话框 */

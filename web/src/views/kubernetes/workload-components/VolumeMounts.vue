@@ -140,7 +140,7 @@ const updateMounts = () => {
   padding: 12px 16px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 12px 12px 0 0;
+  border-radius: 6px 6px 0 0;
   margin-bottom: 0;
 }
 
@@ -150,7 +150,7 @@ const updateMounts = () => {
   gap: 10px;
   font-size: 15px;
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
   letter-spacing: 0;
 }
 
@@ -161,10 +161,10 @@ const updateMounts = () => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  background: #f3f4f6;
+  background: #F4F4F5;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  color: #111827;
+  border-radius: 6px;
+  color: #18181B;
   box-shadow: none;
 }
 
@@ -172,16 +172,16 @@ const updateMounts = () => {
   height: 32px;
   padding: 0 14px;
   font-weight: 700;
-  border-radius: 8px;
-  background: #111827;
-  border: 1px solid #111827;
-  color: #ffffff;
+  border-radius: 6px;
+  background: #18181B;
+  border: 1px solid #18181B;
+  color: #18181B;
   box-shadow: none;
 }
 
 .mount-header .el-button:hover {
-  background: #374151;
-  border-color: #374151;
+  background: #3F3F46;
+  border-color: #3F3F46;
   color: #ffffff;
   box-shadow: none;
 }
@@ -189,24 +189,24 @@ const updateMounts = () => {
 .mount-table-wrapper {
   border: 1px solid #e5e7eb;
   border-top: none;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
   padding: 16px;
   background: #ffffff;
 }
 
 .mount-table {
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .mount-table :deep(.el-table__header-wrapper) {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .mount-table :deep(.el-table__header th) {
-  background: #f9fafb;
-  color: #374151;
+  background: #FAFAFA;
+  color: #3F3F46;
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0;
@@ -222,15 +222,15 @@ const updateMounts = () => {
 }
 
 .mount-table :deep(.el-table__body tr:hover) {
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .mount-table :deep(.el-table__body td) {
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .mount-table :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
   border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -238,23 +238,23 @@ const updateMounts = () => {
 }
 
 .mount-table :deep(.el-input__wrapper:hover) {
-  border-color: #9ca3af;
+  border-color: #71717A;
   box-shadow: none;
 }
 
 .mount-table :deep(.el-input__wrapper.is-focus) {
-  border-color: #111827;
+  border-color: #18181B;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
 }
 
 .mount-table :deep(.el-select .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
   border-radius: 6px;
 }
 
 .mount-table :deep(.el-switch) {
-  --el-switch-on-color: #111827;
+  --el-switch-on-color: #18181B;
 }
 
 .mount-table :deep(.el-button--danger),
@@ -264,7 +264,7 @@ const updateMounts = () => {
   height: 32px;
   padding: 0;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff1f2;
   color: #dc2626;
 }

@@ -484,8 +484,8 @@ const resetForms = () => {
 }
 
 .upload-box {
-  border: 2px dashed #dcdfe6;
-  border-radius: 10px;
+  border: 2px dashed #E4E4E7;
+  border-radius: 6px;
   padding: 32px 20px;
   text-align: center;
   cursor: pointer;
@@ -495,12 +495,12 @@ const resetForms = () => {
 
 .upload-box:hover {
   border-color: #bfdbfe;
-  background-color: #eff6ff;
+  background-color: #F4F4F5;
 }
 
 .upload-icon {
   font-size: 32px;
-  color: #2563eb;
+  color: #18181B;
   margin-bottom: 12px;
 }
 
@@ -513,12 +513,12 @@ const resetForms = () => {
 .upload-title {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .upload-desc {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .file-info {
@@ -526,14 +526,14 @@ const resetForms = () => {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background-color: #f0f9ff;
+  background-color: #F4F4F5;
   border-radius: 6px;
-  border-left: 3px solid #409eff;
+  border-left: 3px solid #E4E4E7;
 }
 
 .file-name {
   font-size: 13px;
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 
@@ -559,19 +559,19 @@ const resetForms = () => {
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-weight: 600;
   font-size: 15px;
 }
 
 .status-bar-valid {
-  background: linear-gradient(135deg, #f0f9eb 0%, #e8f5e9 100%);
+  background: #FAFAFA;
   color: #67c23a;
   border: 1px solid #c2e7b0;
 }
 
 .status-bar-warning {
-  background: linear-gradient(135deg, #fdf6ec 0%, #fff3e0 100%);
+  background: #FAFAFA;
   color: #e6a23c;
   border: 1px solid #f5dab1;
 }
@@ -605,7 +605,7 @@ const resetForms = () => {
 
 .cert-info-section {
   border: 1px solid #e8ecf0;
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -613,10 +613,10 @@ const resetForms = () => {
   padding: 10px 16px;
   font-size: 13px;
   font-weight: 600;
-  color: #909399;
+  color: #71717A;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  background: #f8fafc;
+  background: #FAFAFA;
   border-bottom: 1px solid #e8ecf0;
 }
 
@@ -651,13 +651,13 @@ const resetForms = () => {
 
 .cert-label {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
 }
 
 .cert-value {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   word-break: break-all;
   font-weight: 500;
 }
@@ -665,8 +665,8 @@ const resetForms = () => {
 .cert-mono {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 12px;
-  color: #606266;
-  background-color: #f8fafc;
+  color: #3F3F46;
+  background-color: #FAFAFA;
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid #e8ecf0;
@@ -704,7 +704,7 @@ const resetForms = () => {
 
 /* 弹窗美化 */
 :deep(.beauty-dialog) {
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -718,7 +718,7 @@ const resetForms = () => {
 :deep(.beauty-dialog .el-dialog__title) {
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 :deep(.beauty-dialog .el-dialog__headerbtn) {
@@ -726,7 +726,7 @@ const resetForms = () => {
   right: 20px;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.2s ease;
 }
 

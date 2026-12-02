@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.0] - 2026-12-02
+
+### 全平台四批次业务模块 Light Engineering Tooling 视觉统一改版
+- **全局兼容层与日志中心 Token 对齐（`legacy-compat.css`、`logcenter.css`）**：统一迁移历史 `#f8fafc` / `#eef2f7` / `#2563eb` / `#111827` 等变量至 Stratos 浅色工程工具 Token（`#FAFAFA` / `#F4F4F5` / `#E4E4E7` / `#18181B`），规范 `6px` 锐利圆角与 1px 细分隔线。
+- **全量四批次 160+ 业务模块页面/组件样式重构（零外部 CDN、全量 Contrast 安全）**：
+  - **Batch 1（资产 / 系统 / 审计 / 个人中心，20 个文件）**：重构 `Hosts.vue`、`Agents.vue`、`CloudAccounts.vue`、`Users.vue`、`Roles.vue`、`Profile.vue` 等页面，保留 `Terminal.vue` 暗色终端画布。
+  - **Batch 2（监控告警 / 巡检报告 / 日志中心，29 个文件）**：重构 `plugins/monitor/components/*`（17 个）、`views/monitor/*`（2 个）及 `views/logcenter/*`（10 个）。
+  - **Batch 3（Kubernetes 全部二级列表、详情与弹窗，74 个文件）**：重构 `Clusters.vue`、`Nodes.vue`、`Workloads.vue`、`ClusterDetail.vue`、`NodeDetail.vue`、`PodDetail.vue`、`Namespaces.vue`、`Network.vue`、`Config.vue`、`Storage.vue`、`Access.vue` 及各领域子组件（严格保留已完成的五栏 IDE 核心页与既有巡检变更文件）。
+  - **Batch 4（任务编排 / 脚本库 / 身份门户 / 插件 / AIOps / Nginx / SSL，38 个文件）**：重构 `Execute.vue`、`FileDistribution.vue`、`ScriptList.vue`、`Portal.vue`、`Assistant.vue`、`PluginInstall.vue` 及插件页面样式，修复嵌套 SCSS 混合声明与模板内联旧强调色。
+- **对比度安全与语义色保留**：主按钮统一收口为 `#18181B` 白字，图标徽章收口为 `#F4F4F5` 浅底配 `#18181B` 图标与 `#E4E4E7` 边框；完整保留健康状态语义色（绿/琥珀/红）与命令日志黑底面板高对比度。
+
 ## 🐛 [v2.2.1] - 2026-12-02
 
 ### 浏览器标签页 Favicon 对齐与动态路由标题支持

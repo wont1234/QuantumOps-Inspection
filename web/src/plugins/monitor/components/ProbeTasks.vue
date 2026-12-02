@@ -726,8 +726,8 @@ onMounted(loadAll)
 .stat-card,
 .table-wrapper {
   background: #fff;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .page-header {
@@ -758,16 +758,16 @@ onMounted(loadAll)
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #111827;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 22px;
 }
 
 .page-title {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
   line-height: 1.3;
@@ -775,7 +775,7 @@ onMounted(loadAll)
 
 .page-subtitle {
   margin: 4px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -808,8 +808,8 @@ onMounted(loadAll)
 
 .reset-btn {
   background: #fff;
-  border-color: #d8dee9;
-  color: #344054;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .stats-cards {
@@ -833,42 +833,42 @@ onMounted(loadAll)
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 21px;
 }
 
 .stat-icon-primary {
-  background: #eef4ff;
-  border: 1px solid #dbe8ff;
-  color: #2563eb;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
 }
 
 .stat-icon-success {
-  background: #ecfdf3;
-  border: 1px solid #bbf7d0;
-  color: #16a34a;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
 }
 
 .stat-icon-warning {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #d97706;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
 }
 
 .stat-icon-danger {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  color: #e11d48;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
 }
 
 .stat-label {
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
 .stat-value {
   margin-top: 4px;
-  color: #111827;
+  color: #18181B;
   font-size: 28px;
   font-weight: 750;
   line-height: 1;
@@ -902,14 +902,14 @@ onMounted(loadAll)
 }
 
 .task-name-cell strong {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
   font-weight: 700;
 }
 
 .task-name-cell em {
   margin-top: 3px;
-  color: #98a2b3;
+  color: #71717A;
   font-size: 12px;
   font-style: normal;
 }
@@ -922,8 +922,8 @@ onMounted(loadAll)
   justify-content: center;
   flex: 0 0 auto;
   border-radius: 7px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 12px;
   font-weight: 800;
 }
@@ -960,7 +960,7 @@ onMounted(loadAll)
 }
 
 .last-result {
-  color: #344054;
+  color: #3F3F46;
   font-size: 12px;
 }
 
@@ -969,7 +969,7 @@ onMounted(loadAll)
 }
 
 .muted-text {
-  color: #98a2b3;
+  color: #71717A;
 }
 
 .action-buttons {
@@ -980,7 +980,7 @@ onMounted(loadAll)
   width: 32px;
   height: 32px;
   border-radius: 7px;
-  color: #667085;
+  color: #71717A;
 }
 
 .action-run:hover {
@@ -989,8 +989,8 @@ onMounted(loadAll)
 }
 
 .action-edit:hover {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -1004,18 +1004,18 @@ onMounted(loadAll)
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-top: 1px solid #edf1f7;
-  background: #fbfcfe;
+  border-top: 1px solid #F4F4F5;
+  background: #FAFAFA;
 }
 
 .table-pagination > span {
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
 .drawer-section {
   padding: 16px 0;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .drawer-section:first-child {
@@ -1024,7 +1024,7 @@ onMounted(loadAll)
 
 .drawer-section-title {
   margin-bottom: 14px;
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 750;
 }
@@ -1041,7 +1041,7 @@ onMounted(loadAll)
 
 .form-suffix {
   flex: 0 0 auto;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -1078,7 +1078,7 @@ onMounted(loadAll)
   margin-bottom: 14px;
   padding: 12px 14px;
   border: 1px solid #bbf7d0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #ecfdf3;
   color: #166534;
 }

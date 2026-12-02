@@ -777,9 +777,9 @@ const handleRemoveExistingRole = async (role: any) => {
   align-items: center;
   margin-bottom: 20px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-  border-radius: 12px;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
 }
 
 .page-info {
@@ -791,13 +791,13 @@ const handleRemoveExistingRole = async (role: any) => {
 .info-icon {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border: 1px solid #d4af37;
+  border-radius: 6px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 20px;
   flex-shrink: 0;
 }
@@ -811,19 +811,19 @@ const handleRemoveExistingRole = async (role: any) => {
 .info-title {
   font-size: 16px;
   font-weight: 600;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .info-desc {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -831,14 +831,14 @@ const handleRemoveExistingRole = async (role: any) => {
   width: 100%;
 
   :deep(.el-table__body-wrapper) {
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 6px 6px;
   }
 
   :deep(.el-table__row) {
     transition: background-color 0.2s ease;
 
     &:hover {
-      background-color: #f8fafc !important;
+      background-color: #FAFAFA !important;
     }
   }
 
@@ -852,12 +852,12 @@ const handleRemoveExistingRole = async (role: any) => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
   margin: 0 auto;
 }
@@ -872,24 +872,24 @@ const handleRemoveExistingRole = async (role: any) => {
 .user-name {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .user-username {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 单行文本 */
 .mono-text {
   font-family: 'Courier New', monospace;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .time-text {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .namespace-tag {
@@ -919,16 +919,16 @@ const handleRemoveExistingRole = async (role: any) => {
 
   &:hover {
     color: #67c23a;
-    background-color: #f0f9ff;
+    background-color: #F4F4F5;
   }
 }
 
 .action-view {
-  color: #000;
+  color: #18181B;
   font-weight: 500;
 
   &:hover {
-    color: #d4af37;
+    color: #18181B;
   }
 
   // 当只有图标时的样式
@@ -962,8 +962,8 @@ const handleRemoveExistingRole = async (role: any) => {
 
   .code-editor-wrapper {
     display: flex;
-    border: 1px solid #dcdfe6;
-    border-radius: 8px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
     overflow: hidden;
     background-color: #282c34;
   }
@@ -1023,8 +1023,8 @@ const handleRemoveExistingRole = async (role: any) => {
   .user-info-section {
     margin-bottom: 24px;
     padding: 16px;
-    background: #f5f7fa;
-    border-radius: 8px;
+    background: #FAFAFA;
+    border-radius: 6px;
   }
 
   .user-info-header {
@@ -1033,11 +1033,11 @@ const handleRemoveExistingRole = async (role: any) => {
     gap: 8px;
     margin-bottom: 12px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
     font-size: 14px;
 
     :deep(.el-icon) {
-      color: #d4af37;
+      color: #18181B;
       font-size: 18px;
     }
   }
@@ -1057,13 +1057,13 @@ const handleRemoveExistingRole = async (role: any) => {
 
   .info-label {
     font-size: 13px;
-    color: #909399;
+    color: #71717A;
     min-width: 60px;
   }
 
   .info-value {
     font-size: 13px;
-    color: #303133;
+    color: #18181B;
     font-weight: 500;
   }
 
@@ -1072,16 +1072,16 @@ const handleRemoveExistingRole = async (role: any) => {
     margin-bottom: 24px;
     padding: 16px;
     background: #fff;
-    border: 1px solid #e4e7ed;
-    border-radius: 8px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
   }
 
   // 添加新权限区域
   .add-permission-section {
     padding: 16px;
     background: #fff;
-    border: 1px solid #e4e7ed;
-    border-radius: 8px;
+    border: 1px solid #E4E4E7;
+    border-radius: 6px;
   }
 
   .section-header {
@@ -1090,11 +1090,11 @@ const handleRemoveExistingRole = async (role: any) => {
     gap: 8px;
     margin-bottom: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
     font-size: 14px;
 
     :deep(.el-icon) {
-      color: #d4af37;
+      color: #18181B;
       font-size: 18px;
     }
   }
@@ -1110,7 +1110,7 @@ const handleRemoveExistingRole = async (role: any) => {
   .permission-group-title {
     font-size: 13px;
     font-weight: 500;
-    color: #606266;
+    color: #3F3F46;
     margin-bottom: 8px;
   }
 
@@ -1128,14 +1128,14 @@ const handleRemoveExistingRole = async (role: any) => {
 
   .namespace-permission-item {
     padding: 12px;
-    background: #f5f7fa;
+    background: #FAFAFA;
     border-radius: 6px;
   }
 
   .namespace-name {
     font-size: 13px;
     font-weight: 600;
-    color: #303133;
+    color: #18181B;
     margin-bottom: 8px;
   }
 
@@ -1151,7 +1151,7 @@ const handleRemoveExistingRole = async (role: any) => {
     gap: 8px;
 
     .role-icon {
-      color: #d4af37;
+      color: #18181B;
     }
   }
 

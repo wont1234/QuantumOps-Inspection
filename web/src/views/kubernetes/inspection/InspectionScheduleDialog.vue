@@ -443,14 +443,14 @@ function getRunStatusType(status?: string | null): 'success' | 'warning' | 'dang
 
 <style scoped>
 .schedule-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.schedule-count, .secondary-text, .field-hint { color: #909399; font-size: 12px; }
+.schedule-count, .secondary-text, .field-hint { color: #71717A; font-size: 12px; }
 .schedule-alert { margin-bottom: 12px; }
 .schedule-name { font-weight: 600; overflow-wrap: anywhere; }
 .secondary-text { margin-top: 5px; }
 .last-error { margin-top: 5px; overflow: hidden; color: #f56c6c; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .options-editor { width: 100%; }
-.option-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #606266; font-size: 13px; }
-.options-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; padding: 10px 12px; border: 1px solid #dcdfe6; border-radius: 6px; }
+.option-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #3F3F46; font-size: 13px; }
+.options-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; padding: 10px 12px; border: 1px solid #E4E4E7; border-radius: 6px; }
 .options-grid :deep(.el-checkbox) { height: auto; min-height: 32px; margin-right: 8px; white-space: normal; }
 .options-grid :deep(.el-checkbox__label) { line-height: 1.5; }
 .field-hint { display: block; margin-top: 6px; line-height: 1.5; }

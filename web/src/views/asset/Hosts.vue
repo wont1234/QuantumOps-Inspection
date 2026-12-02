@@ -3025,8 +3025,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   flex-shrink: 0;
 }
 
@@ -3039,29 +3039,29 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -3087,8 +3087,8 @@ onMounted(() => {
 .left-panel {
   width: 280px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -3096,7 +3096,7 @@ onMounted(() => {
 
 .panel-header {
   padding: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -3108,12 +3108,12 @@ onMounted(() => {
   gap: 8px;
   font-weight: 600;
   font-size: 15px;
-  color: #303133;
+  color: #18181B;
 }
 
 .panel-icon {
   font-size: 18px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .panel-actions {
@@ -3134,7 +3134,7 @@ onMounted(() => {
 }
 
 .group-search :deep(.el-input__wrapper) {
-  border-radius: 20px;
+  border-radius: 6px;
 }
 
 .tree-container {
@@ -3153,12 +3153,12 @@ onMounted(() => {
 }
 
 .group-tree :deep(.el-tree-node__content:hover) {
-  background-color: #f5f7fa;
+  background-color: #FAFAFA;
 }
 
 .group-tree :deep(.is-current > .el-tree-node__content) {
-  background-color: #ecf5ff;
-  color: #409eff;
+  background-color: #F4F4F5;
+  color: #18181B;
 }
 
 .tree-node {
@@ -3182,7 +3182,7 @@ onMounted(() => {
 
 .node-count {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   flex-shrink: 0;
 }
 
@@ -3199,11 +3199,11 @@ onMounted(() => {
 .more-icon {
   font-size: 14px;
   cursor: pointer;
-  color: #909399;
+  color: #71717A;
 }
 
 .more-icon:hover {
-  color: #409eff;
+  color: #18181B;
 }
 
 /* 右侧主机列表面板 */
@@ -3217,13 +3217,13 @@ onMounted(() => {
 .filter-bar {
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px 8px 0 0;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px 6px 0 0;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .filter-inputs {
@@ -3242,27 +3242,27 @@ onMounted(() => {
 }
 
 .filter-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   transition: all 0.3s ease;
 }
 
 .filter-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .filter-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -3272,8 +3272,8 @@ onMounted(() => {
 
 .selected-group-bar {
   padding: 10px 16px;
-  background: #f0f9ff;
-  border-bottom: 1px solid #e4e7ed;
+  background: #F4F4F5;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3281,15 +3281,15 @@ onMounted(() => {
 }
 
 .group-path {
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 
 .table-wrapper {
   flex: 1;
   background: #fff;
-  border-radius: 0 0 8px 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 0 0 6px 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -3308,7 +3308,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .modern-table :deep(.el-table__header th) {
@@ -3330,13 +3330,13 @@ onMounted(() => {
 .host-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: #f0f2f5;
-  color: #909399;
+  background: #F4F4F5;
+  color: #71717A;
 }
 
 .host-avatar.host-status-1 {
@@ -3351,7 +3351,7 @@ onMounted(() => {
 
 .host-avatar.host-status--1 {
   background: #f4f4f5;
-  color: #909399;
+  color: #71717A;
 }
 
 .host-avatar .el-icon {
@@ -3366,7 +3366,7 @@ onMounted(() => {
 
 .hostname {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3375,7 +3375,7 @@ onMounted(() => {
 
 .host-meta {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -3397,20 +3397,20 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
   width: fit-content;
 }
 
 .group-icon {
   font-size: 14px;
-  color: #409eff;
+  color: #18181B;
   flex-shrink: 0;
 }
 
 .group-name {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3423,7 +3423,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
   width: fit-content;
   max-width: 100%;
@@ -3431,7 +3431,7 @@ onMounted(() => {
 
 .credential-icon {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   flex-shrink: 0;
 }
 
@@ -3445,7 +3445,7 @@ onMounted(() => {
 
 .credential-cell-new .credential-name {
   font-size: 12px;
-  color: #606266;
+  color: #3F3F46;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3488,7 +3488,7 @@ onMounted(() => {
 }
 
 .status-dot--1 {
-  background: #909399;
+  background: #71717A;
   box-shadow: 0 0 0 2px rgba(144, 148, 153, 0.2);
 }
 
@@ -3506,7 +3506,7 @@ onMounted(() => {
 }
 
 .status-text--1 {
-  color: #909399;
+  color: #71717A;
 }
 
 .host-icon {
@@ -3516,7 +3516,7 @@ onMounted(() => {
 
 .config-info {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .text-muted {
@@ -3566,7 +3566,7 @@ onMounted(() => {
 
 .action-edit:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -3576,7 +3576,7 @@ onMounted(() => {
 
 .action-refresh:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-files:hover {
@@ -3603,7 +3603,7 @@ onMounted(() => {
 
 .agent-status-text {
   font-size: 11px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.2;
 }
 
@@ -3617,13 +3617,13 @@ onMounted(() => {
 .host-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: #f0f2f5;
-  color: #909399;
+  background: #F4F4F5;
+  color: #71717A;
 }
 
 .host-avatar.host-status-1 {
@@ -3638,7 +3638,7 @@ onMounted(() => {
 
 .host-avatar.host-status--1 {
   background: #f4f4f5;
-  color: #909399;
+  color: #71717A;
 }
 
 .host-avatar .el-icon {
@@ -3653,7 +3653,7 @@ onMounted(() => {
 
 .hostname {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3662,7 +3662,7 @@ onMounted(() => {
 
 .host-meta {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -3684,20 +3684,20 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
   width: fit-content;
 }
 
 .group-icon {
   font-size: 14px;
-  color: #409eff;
+  color: #18181B;
   flex-shrink: 0;
 }
 
 .group-name {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3710,7 +3710,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
   width: fit-content;
   max-width: 100%;
@@ -3718,7 +3718,7 @@ onMounted(() => {
 
 .credential-icon {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   flex-shrink: 0;
 }
 
@@ -3732,7 +3732,7 @@ onMounted(() => {
 
 .credential-cell-new .credential-name {
   font-size: 12px;
-  color: #606266;
+  color: #3F3F46;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3775,7 +3775,7 @@ onMounted(() => {
 }
 
 .status-dot--1 {
-  background: #909399;
+  background: #71717A;
   box-shadow: 0 0 0 2px rgba(144, 148, 153, 0.2);
 }
 
@@ -3793,7 +3793,7 @@ onMounted(() => {
 }
 
 .status-text--1 {
-  color: #909399;
+  color: #71717A;
 }
 
 .host-icon {
@@ -3803,7 +3803,7 @@ onMounted(() => {
 
 .config-info {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .text-muted {
@@ -3811,17 +3811,17 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 /* 对话框样式 */
@@ -3838,7 +3838,7 @@ onMounted(() => {
 :deep(.cloud-account-dialog),
 :deep(.group-edit-dialog),
 :deep(.agent-install-dialog) {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 :deep(.host-import-dialog .el-dialog__header),
@@ -3908,7 +3908,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 10px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
 }
 
@@ -3923,26 +3923,26 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: #f8fafc;
+  background: #FAFAFA;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .agent-target-name {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .agent-target-ip {
-  color: #606266;
+  color: #3F3F46;
   font-size: 13px;
 }
 
 .agent-install-server {
   padding: 12px 14px;
-  background: #fbfcfe;
+  background: #FAFAFA;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .agent-install-server.warning {
@@ -3959,14 +3959,14 @@ onMounted(() => {
 }
 
 .agent-install-server-title {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
   font-weight: 700;
 }
 
 .agent-install-server-desc {
   margin-top: 4px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -3975,20 +3975,20 @@ onMounted(() => {
   font-family: Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 1.6;
-  color: #1f2937;
-  background: #f9fafb;
+  color: #18181B;
+  background: #FAFAFA;
 }
 
 .agent-install-tips {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .agent-install-tips code {
   padding: 2px 6px;
-  background: #f3f4f6;
+  background: #F4F4F5;
   border-radius: 4px;
-  color: #111827;
+  color: #18181B;
 }
 
 /* 云主机导入样式 */
@@ -4003,7 +4003,7 @@ onMounted(() => {
   align-items: center;
   margin-bottom: 16px;
   padding: 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
 }
 
@@ -4016,19 +4016,19 @@ onMounted(() => {
 .host-list-preview {
   margin-top: 20px;
   padding: 16px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
 }
 
 .host-list-preview h4 {
   margin: 0 0 12px 0;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 新的表格样式 */
 .host-table {
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 6px 6px;
 }
 
 .host-table :deep(.el-table__header-wrapper) {
@@ -4036,7 +4036,7 @@ onMounted(() => {
 }
 
 .host-table :deep(.el-table__header th) {
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid #E4E4E7;
 }
 
 .host-table :deep(.el-table__body tr) {
@@ -4044,7 +4044,7 @@ onMounted(() => {
 }
 
 .host-table :deep(.el-table__body tr:hover > td) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 资源显示单元格样式 */
@@ -4065,7 +4065,7 @@ onMounted(() => {
 
 .resource-label {
   font-size: 12px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -4102,7 +4102,7 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4110,7 +4110,7 @@ onMounted(() => {
 
 .config-item .el-icon {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   flex-shrink: 0;
 }
 
@@ -4159,7 +4159,7 @@ onMounted(() => {
 
 .credential-name {
   font-size: 12px;
-  color: #303133;
+  color: #18181B;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4174,7 +4174,7 @@ onMounted(() => {
 /* 终端按钮样式 */
 /* 主机详情对话框样式 */
 .host-detail-dialog {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .host-detail-content {
@@ -4191,8 +4191,8 @@ onMounted(() => {
 
 .info-card {
   background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 12px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -4201,14 +4201,14 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border-bottom: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .info-icon {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4218,37 +4218,37 @@ onMounted(() => {
 }
 
 .info-icon-basic {
-  background: linear-gradient(135deg, #409eff 0%, #66b1ff 100%);
+  background: #FAFAFA;
 }
 
 .info-icon-system {
-  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+  background: #ECFDF5;
 }
 
 .info-icon-auth {
-  background: linear-gradient(135deg, #e6a23c 0%, #ebb563 100%);
+  background: #FFFBEB;
 }
 
 .info-icon-tags {
-  background: linear-gradient(135deg, #909399 0%, #a6a9ad 100%);
+  background: #FAFAFA;
 }
 
 .info-icon-agent {
-  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+  background: #ECFDF5;
 }
 
 .info-icon-resource {
-  background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
+  background: #FEF2F2;
 }
 
 .info-icon-remark {
-  background: linear-gradient(135deg, #606266 0%, #909399 100%);
+  background: #FAFAFA;
 }
 
 .info-card-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .info-card-body {
@@ -4269,13 +4269,13 @@ onMounted(() => {
 
 .info-label {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   flex-shrink: 0;
 }
 
 .info-value {
   font-size: 15px;
-  color: #303133;
+  color: #18181B;
   font-weight: 500;
   text-align: right;
   word-break: break-all;
@@ -4300,14 +4300,14 @@ onMounted(() => {
 .section-title {
   font-size: 17px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 备注区域 */
 .remark-section {
   background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 12px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -4316,14 +4316,14 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border-bottom: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .remark-content {
   padding: 16px 20px;
   font-size: 15px;
-  color: #606266;
+  color: #3F3F46;
   line-height: 1.6;
   white-space: pre-wrap;
 }
@@ -4341,7 +4341,7 @@ onMounted(() => {
 }
 
 .hostname-clickable:hover {
-  color: #409eff;
+  color: #18181B;
 }
 
 .hostname-cell {
@@ -4349,10 +4349,10 @@ onMounted(() => {
 }
 
 .terminal-button {
-  background-color: #1a1a1a !important;
-  color: #ffffff !important;
-  border-color: #1a1a1a !important;
-  border-radius: 8px;
+  background-color: #F4F4F5 !important;
+  color: #18181B !important;
+  border-color: #E4E4E7 !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
   margin-right: 12px;
@@ -4373,8 +4373,8 @@ onMounted(() => {
 /* 终端视图 */
 .terminal-view {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -4383,7 +4383,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background: #1a1a1a;
+  background: #F4F4F5;
   border-bottom: 1px solid #333;
 }
 
@@ -4398,7 +4398,7 @@ onMounted(() => {
 
 .terminal-view-title .el-icon {
   font-size: 20px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .terminal-current-group {
@@ -4713,7 +4713,7 @@ onMounted(() => {
 .host-avatar-lg {
   width: 72px;
   height: 72px;
-  border-radius: 16px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4727,9 +4727,9 @@ onMounted(() => {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: 6px;
   padding: 2px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), transparent);
+  background: #FAFAFA;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -4737,18 +4737,18 @@ onMounted(() => {
 }
 
 .host-avatar-lg.host-status-1 {
-  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
-  color: #fff;
+  background: #ECFDF5;
+  color: #18181B;
 }
 
 .host-avatar-lg.host-status-0 {
-  background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
-  color: #fff;
+  background: #FEF2F2;
+  color: #18181B;
 }
 
 .host-avatar-lg.host-status--1 {
-  background: linear-gradient(135deg, #909399 0%, #a6a9ad 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .detail-header-info {
@@ -4758,7 +4758,7 @@ onMounted(() => {
 .detail-hostname {
   font-size: 26px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 8px;
 }
 
@@ -4770,7 +4770,7 @@ onMounted(() => {
 
 .detail-ip {
   font-size: 16px;
-  color: #606266;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', monospace;
 }
 
@@ -4785,7 +4785,7 @@ onMounted(() => {
 .resource-card {
   background: #fafbfc;
   border: 1px solid #e8e8e8;
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 16px;
   transition: all 0.3s ease;
 }
@@ -4801,7 +4801,7 @@ onMounted(() => {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: #606266;
+  color: #3F3F46;
   margin-bottom: 10px;
 }
 
@@ -4810,7 +4810,7 @@ onMounted(() => {
 }
 
 .cpu-icon {
-  color: #409eff;
+  color: #18181B;
 }
 
 .memory-icon {
@@ -4831,7 +4831,7 @@ onMounted(() => {
 .resource-value {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .resource-usage {
@@ -4846,15 +4846,15 @@ onMounted(() => {
 }
 
 .resource-usage.usage-low :deep(.el-progress-bar__inner) {
-  background: linear-gradient(90deg, #67c23a 0%, #85ce61 100%);
+  background: #ECFDF5;
 }
 
 .resource-usage.usage-high :deep(.el-progress-bar__inner) {
-  background: linear-gradient(90deg, #e6a23c 0%, #ebb563 100%);
+  background: #FFFBEB;
 }
 
 .resource-usage.usage-critical :deep(.el-progress-bar__inner) {
-  background: linear-gradient(90deg, #f56c6c 0%, #f78989 100%);
+  background: #FEF2F2;
 }
 
 .usage-text {
@@ -4883,7 +4883,7 @@ onMounted(() => {
   gap: 16px;
   padding: 12px;
   background: #f8f9fa;
-  border-radius: 8px;
+  border-radius: 6px;
   margin-top: 16px;
 }
 
@@ -4892,7 +4892,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
 }
 
 .legend-dot {
@@ -4923,28 +4923,28 @@ onMounted(() => {
   gap: 18px;
   margin-bottom: 0;
   padding: 18px 20px;
-  border: 1px solid #e5e9f2;
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-icon {
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1px solid #E4E4E7;
   border-radius: 9px;
-  color: #111827;
-  background: rgba(255, 175, 53, 0.18);
+  color: #18181B;
+  background: #F4F4F5;
 }
 
 .page-title {
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
 }
 
 .page-subtitle {
-  color: #667085;
+  color: #71717A;
 }
 
 .asset-overview {
@@ -4958,14 +4958,14 @@ onMounted(() => {
 .asset-overview-item {
   min-height: 58px;
   padding: 10px 12px;
-  border: 1px solid #edf1f7;
-  border-radius: 8px;
-  background: #f8fafc;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .asset-overview-value {
   display: block;
-  color: #111827;
+  color: #18181B;
   font-size: 20px;
   font-weight: 750;
   line-height: 1.1;
@@ -4974,7 +4974,7 @@ onMounted(() => {
 .asset-overview-label {
   display: block;
   margin-top: 5px;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -4989,21 +4989,21 @@ onMounted(() => {
   height: 36px;
   padding: 0 14px;
   border-radius: 7px;
-  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12);
+  box-shadow: var(--shadow-xs);
 }
 
 .terminal-button {
   margin-right: 0;
   background: #ffffff !important;
-  border-color: #d8dee9 !important;
-  color: #344054 !important;
+  border-color: #E4E4E7 !important;
+  color: #3F3F46 !important;
   box-shadow: none;
 }
 
 .terminal-button:hover {
-  background: #f8fafc !important;
-  border-color: #111827 !important;
-  color: #111827 !important;
+  background: #FAFAFA !important;
+  border-color: #18181B !important;
+  color: #18181B !important;
 }
 
 .main-content {
@@ -5013,9 +5013,9 @@ onMounted(() => {
 .left-panel,
 .table-wrapper,
 .terminal-view {
-  border: 1px solid #e5e9f2;
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .left-panel {
@@ -5025,18 +5025,18 @@ onMounted(() => {
 
 .panel-header {
   padding: 14px 16px;
-  border-bottom-color: #edf1f7;
-  background: #fbfcfe;
+  border-bottom-color: #F4F4F5;
+  background: #FAFAFA;
 }
 
 .panel-title {
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
 }
 
 .panel-icon,
 .search-icon {
-  color: #d97706;
+  color: #18181B;
 }
 
 .group-search :deep(.el-input__wrapper) {
@@ -5049,12 +5049,12 @@ onMounted(() => {
 }
 
 .group-tree :deep(.el-tree-node__content:hover) {
-  background: #f8fafc;
+  background: #FAFAFA;
 }
 
 .group-tree :deep(.is-current > .el-tree-node__content) {
-  background: rgba(255, 175, 53, 0.16);
-  color: #111827;
+  background: rgba(24, 24, 27, 0.12);
+  color: #18181B;
 }
 
 .right-panel {
@@ -5067,10 +5067,10 @@ onMounted(() => {
 
 .filter-bar {
   padding: 14px 16px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid #E4E4E7;
   border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  border-radius: 6px 6px 0 0;
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-inputs {
@@ -5088,28 +5088,28 @@ onMounted(() => {
 
 .selected-group-bar {
   background: #fffaf2;
-  border: 1px solid #e5e9f2;
+  border: 1px solid #E4E4E7;
   border-bottom: 0;
-  color: #344054;
+  color: #3F3F46;
 }
 
 .group-path {
-  color: #111827;
+  color: #18181B;
 }
 
 .table-wrapper {
   border-top: 0;
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__header th) {
-  background: #f8fafc !important;
-  color: #475467 !important;
+  background: #FAFAFA !important;
+  color: #3F3F46 !important;
   font-size: 13px;
 }
 
 .modern-table :deep(.el-table__body td) {
-  border-bottom-color: #edf1f7;
+  border-bottom-color: #F4F4F5;
 }
 
 .host-inventory-table {
@@ -5139,11 +5139,11 @@ onMounted(() => {
 .host-avatar {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .hostname {
-  color: #111827;
+  color: #18181B;
   font-weight: 650;
 }
 
@@ -5154,7 +5154,7 @@ onMounted(() => {
 .host-inventory-table .host-meta {
   max-width: 100%;
   overflow: hidden;
-  color: #667085;
+  color: #71717A;
 }
 
 .host-inventory-table .ip {
@@ -5165,7 +5165,7 @@ onMounted(() => {
 .host-meta,
 .config-item,
 .resource-label {
-  color: #667085;
+  color: #71717A;
 }
 
 .host-inventory-table .resource-info {
@@ -5186,7 +5186,7 @@ onMounted(() => {
 }
 
 .host-inventory-table .resource-info :deep(.el-progress__text) {
-  color: #667085;
+  color: #71717A;
   font-size: 11px !important;
 }
 
@@ -5224,7 +5224,7 @@ onMounted(() => {
 }
 
 .status-dot--1 {
-  background: #98a2b3;
+  background: #71717A;
   box-shadow: 0 0 0 3px rgba(152, 162, 179, 0.16);
 }
 
@@ -5250,7 +5250,7 @@ onMounted(() => {
   min-height: 54px;
   padding: 12px 16px;
   background: #fff;
-  border-top-color: #edf1f7;
+  border-top-color: #F4F4F5;
 }
 
 :deep(.host-import-dialog),
@@ -5261,7 +5261,7 @@ onMounted(() => {
 :deep(.group-edit-dialog),
 :deep(.host-detail-dialog),
 :deep(.agent-install-dialog) {
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 :deep(.host-import-dialog .el-dialog__header),
@@ -5272,8 +5272,8 @@ onMounted(() => {
 :deep(.group-edit-dialog .el-dialog__header),
 :deep(.host-detail-dialog .el-dialog__header),
 :deep(.agent-install-dialog .el-dialog__header) {
-  background: #fbfcfe;
-  border-bottom-color: #edf1f7;
+  background: #FAFAFA;
+  border-bottom-color: #F4F4F5;
 }
 
 @media (max-width: 1280px) {

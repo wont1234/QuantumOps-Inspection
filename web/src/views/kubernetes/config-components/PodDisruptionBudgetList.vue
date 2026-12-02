@@ -468,8 +468,8 @@ defineExpose({
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar-left {
@@ -492,14 +492,14 @@ defineExpose({
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -508,7 +508,7 @@ defineExpose({
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -521,12 +521,12 @@ defineExpose({
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .resource-value {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 名称单元格 */
@@ -539,17 +539,17 @@ defineExpose({
 .name-icon-wrapper {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+  border-radius: 6px;
+  background: #FAFAFA;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   flex-shrink: 0;
 }
 
 .name-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .name-content {
@@ -560,7 +560,7 @@ defineExpose({
 
 .name-text {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 表头图标 */
@@ -575,12 +575,12 @@ defineExpose({
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .namespace-text {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 操作按钮 */
@@ -591,7 +591,7 @@ defineExpose({
 }
 
 .action-btn {
-  color: #d4af37;
+  color: #18181B;
   padding: 4px;
 }
 
@@ -618,29 +618,29 @@ defineExpose({
 
 /* YAML 编辑弹窗 */
 .yaml-dialog :deep(.el-dialog__header) {
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
-  color: #d4af37;
-  border-radius: 8px 8px 0 0;
+  background: #FAFAFA;
+  color: #18181B;
+  border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
 
 .yaml-dialog :deep(.el-dialog__title) {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
   font-weight: 600;
 }
 
 .yaml-dialog :deep(.el-dialog__body) {
   padding: 24px;
-  background-color: #1a1a1a;
+  background-color: #F4F4F5;
 }
 
 .yaml-editor-wrapper {
   display: flex;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   overflow: hidden;
-  background-color: #000000;
+  background-color: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -664,8 +664,8 @@ defineExpose({
 
 .yaml-textarea {
   flex: 1;
-  background-color: #000000;
-  color: #d4af37;
+  background-color: #F4F4F5;
+  color: #18181B;
   border: none;
   outline: none;
   padding: 16px;
@@ -691,16 +691,16 @@ defineExpose({
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 </style>

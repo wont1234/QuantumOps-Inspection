@@ -564,8 +564,8 @@ onMounted(async () => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -577,29 +577,29 @@ onMounted(async () => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -608,8 +608,8 @@ onMounted(async () => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -646,23 +646,23 @@ onMounted(async () => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -671,18 +671,18 @@ onMounted(async () => {
 }
 
 .search-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .search-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .search-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.25);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 /* Top 统计 */
@@ -695,9 +695,9 @@ onMounted(async () => {
 
 .top-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .top-header {
@@ -713,7 +713,7 @@ onMounted(async () => {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .top-list {
@@ -725,7 +725,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #f5f7fa;
+  border-bottom: 1px solid #FAFAFA;
 }
 
 .top-item:last-child {
@@ -736,30 +736,30 @@ onMounted(async () => {
   width: 24px;
   height: 24px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
   font-weight: 600;
-  color: #909399;
+  color: #71717A;
   margin-right: 12px;
 }
 
 .top-rank.rank-1 {
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  color: #d4af37;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .top-rank.rank-2 {
-  background: linear-gradient(135deg, #1a1a1a 0%, #333 100%);
-  color: #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .top-rank.rank-3 {
-  background: linear-gradient(135deg, #333 0%, #4a4a4a 100%);
-  color: #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .top-name {
@@ -768,35 +768,35 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .top-count {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin-left: 12px;
 }
 
 /* 表格 */
 .table-wrapper {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 /* 访问日志表格样式 */
 .access-log-table {
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .access-log-table :deep(.el-table__header th) {
-  background-color: #fafafa;
+  background-color: #FAFAFA;
   font-weight: 600;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   padding: 12px 0;
 }
 
@@ -809,20 +809,20 @@ onMounted(async () => {
 }
 
 .access-log-table :deep(.el-table__row:hover td) {
-  background-color: #f5f7fa !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 表格单元格样式 */
 .time-cell {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   white-space: nowrap;
 }
 
 .ip-cell {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-weight: 500;
   white-space: nowrap;
@@ -834,24 +834,24 @@ onMounted(async () => {
 
 .uri-cell {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
 }
 
 .size-cell {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
 }
 
 .host-cell {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .ua-cell {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .pagination-wrapper {
@@ -866,7 +866,7 @@ onMounted(async () => {
 }
 
 .response-normal {
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 
@@ -882,9 +882,9 @@ onMounted(async () => {
 
 .empty-tip {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 60px 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 @media (max-width: 1200px) {

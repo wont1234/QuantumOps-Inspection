@@ -134,7 +134,7 @@ const updatePorts = () => {
 
 .port-item-card {
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
   background: #ffffff;
   transition: all 0.3s ease;
@@ -142,7 +142,7 @@ const updatePorts = () => {
 }
 
 .port-item-card:hover {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   box-shadow: none;
 }
 
@@ -163,14 +163,14 @@ const updatePorts = () => {
 
 .port-number {
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 14px;
 }
 
 .port-name {
   padding: 4px 12px;
-  background: #f3f4f6;
-  color: #374151;
+  background: #F4F4F5;
+  color: #3F3F46;
   border: 1px solid #e5e7eb;
   border-radius: 999px;
   font-size: 12px;
@@ -212,20 +212,20 @@ const updatePorts = () => {
 }
 
 .port-card-body :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .port-card-body :deep(.el-input__wrapper:hover) {
-  border-color: #9ca3af;
+  border-color: #71717A;
   box-shadow: none;
 }
 
 .port-card-body :deep(.el-input__wrapper.is-focus) {
-  border-color: #111827;
+  border-color: #18181B;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
 }
 
@@ -234,22 +234,22 @@ const updatePorts = () => {
 }
 
 .port-card-body :deep(.el-input-number .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .port-card-body :deep(.el-select .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .empty-ports {
   padding: 60px 20px;
   text-align: center;
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1px dashed #e0e0e0;
 }
 
@@ -266,17 +266,17 @@ const updatePorts = () => {
 }
 
 .add-port-section .el-button {
-  border-radius: 8px;
+  border-radius: 6px;
   font-weight: 700;
-  background: #111827;
-  border: 1px solid #111827;
-  color: #ffffff;
+  background: #18181B;
+  border: 1px solid #18181B;
+  color: #18181B;
   box-shadow: none;
 }
 
 .add-port-section .el-button:hover {
-  background: #374151;
-  border-color: #374151;
+  background: #3F3F46;
+  border-color: #3F3F46;
   color: #ffffff;
   box-shadow: none;
 }
@@ -288,7 +288,7 @@ const updatePorts = () => {
   height: 32px;
   padding: 0;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff1f2;
   color: #dc2626;
 }

@@ -508,8 +508,8 @@ onUnmounted(() => {
 .evidence-card {
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.07);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-header {
@@ -538,23 +538,24 @@ onUnmounted(() => {
 .page-title-icon {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #111827;
-  color: #fff;
+  background: #F4F4F5;
+  color: #18181B;
   font-size: 20px;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #111827;
+  color: #18181B;
 }
 
 .page-subtitle {
-  color: #64748b;
+  color: #71717A;
   margin-top: 4px;
   font-size: 13px;
 }
@@ -577,7 +578,7 @@ onUnmounted(() => {
 
 .section-title {
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 16px;
 }
 
@@ -617,9 +618,9 @@ onUnmounted(() => {
 .source-note {
   margin-top: 12px;
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  background: #f8fafc;
-  color: #475569;
+  border-radius: 6px;
+  background: #FAFAFA;
+  color: #3F3F46;
   line-height: 1.7;
   padding: 16px;
 }
@@ -632,10 +633,8 @@ onUnmounted(() => {
 
 .analysis-progress-card {
   border: 1px solid #fde68a;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 88% 18%, rgba(251, 191, 36, 0.18), transparent 28%),
-    linear-gradient(135deg, #fffdf5 0%, #ffffff 48%, #f8fafc 100%);
+  border-radius: 6px;
+  background: #FAFAFA;
   padding: 18px;
   min-height: 260px;
 }
@@ -648,13 +647,13 @@ onUnmounted(() => {
 }
 
 .progress-title {
-  color: #111827;
+  color: #18181B;
   font-size: 18px;
   font-weight: 900;
 }
 
 .progress-subtitle {
-  color: #64748b;
+  color: #71717A;
   line-height: 1.7;
   margin-top: 6px;
 }
@@ -666,13 +665,13 @@ onUnmounted(() => {
   margin: 18px 0;
   padding: 12px 14px;
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.78);
-  color: #64748b;
+  color: #71717A;
 }
 
 .progress-target strong {
-  color: #111827;
+  color: #18181B;
   word-break: break-all;
 }
 
@@ -687,9 +686,9 @@ onUnmounted(() => {
   align-items: flex-start;
   gap: 8px;
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
-  color: #334155;
+  color: #3F3F46;
   line-height: 1.55;
   padding: 12px;
 }
@@ -699,14 +698,14 @@ onUnmounted(() => {
   height: 8px;
   flex: 0 0 auto;
   border-radius: 999px;
-  background: #111827;
+  background: #18181B;
   margin-top: 7px;
   box-shadow: 0 0 0 5px rgba(17, 24, 39, 0.08);
 }
 
 .progress-hint {
   margin-top: 14px;
-  color: #64748b;
+  color: #71717A;
   line-height: 1.7;
 }
 
@@ -720,12 +719,12 @@ onUnmounted(() => {
   word-break: break-word;
   line-height: 1.7;
   font-family: inherit;
-  color: #111827;
+  color: #18181B;
 }
 
 .result-markdown {
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
   padding: 18px;
   max-height: none;
@@ -739,18 +738,18 @@ onUnmounted(() => {
 
 .evidence-card pre {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #0f172a;
+  background: #18181B;
   color: #f8d675;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 16px;
   max-height: 420px;
   overflow: auto;
 }
 
 .black-button {
-  background: #111827;
-  border-color: #111827;
-  color: #fff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 @media (max-width: 980px) {

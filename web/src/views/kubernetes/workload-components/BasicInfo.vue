@@ -109,21 +109,21 @@ const emit = defineEmits<{
 
 <style scoped>
 .basic-panel {
-  --editor-primary: #1d4ed8;
-  --editor-primary-dark: #1e40af;
-  --editor-primary-soft: #dbeafe;
+  --editor-primary: #18181B;
+  --editor-primary-dark: #18181B;
+  --editor-primary-soft: #F4F4F5;
   --editor-ink: #101828;
-  --editor-muted: #475569;
-  --editor-border: #cbd5e1;
+  --editor-muted: #3F3F46;
+  --editor-border: #E4E4E7;
   --editor-danger: #be123c;
   --editor-danger-soft: #fff1f2;
 }
 
 .info-panel {
-  background: #f8fafc;
-  border-radius: 18px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid var(--editor-border);
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -137,7 +137,7 @@ const emit = defineEmits<{
   gap: 10px;
   padding: 16px 18px;
   border-bottom: 1px solid var(--editor-border);
-  background: linear-gradient(135deg, #eaf2ff 0%, #dbeafe 100%);
+  background: #FAFAFA;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -150,10 +150,10 @@ const emit = defineEmits<{
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: var(--editor-primary-soft);
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  color: var(--editor-primary);
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  color: #18181B;
   box-shadow: none;
 }
 
@@ -178,7 +178,7 @@ const emit = defineEmits<{
   display: block;
   font-size: 13px;
   font-weight: 800;
-  color: #344054;
+  color: #3F3F46;
   margin-bottom: 8px;
   letter-spacing: 0;
 }
@@ -186,19 +186,19 @@ const emit = defineEmits<{
 .form-row .el-input :deep(.el-input__wrapper) {
   background: #ffffff;
   border: 1px solid #d8dee8;
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.2s ease;
 }
 
 .form-row .el-input :deep(.el-input__wrapper:hover) {
   border-color: #bfdbfe;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
 }
 
 .form-row .el-input :deep(.el-input__wrapper.is-focus) {
   border-color: var(--editor-primary);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 4px rgba(24, 24, 27, 0.12);
 }
 
 .form-row .el-input-number {
@@ -208,7 +208,7 @@ const emit = defineEmits<{
 .form-row .el-input-number :deep(.el-input__wrapper) {
   background: #ffffff;
   border: 1px solid #d8dee8;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .form-tip {
@@ -222,7 +222,7 @@ const emit = defineEmits<{
   margin-bottom: 18px;
   padding: 14px;
   background: #eaf2ff;
-  border-radius: 16px;
+  border-radius: 6px;
   border: 1px solid var(--editor-border);
 }
 
@@ -249,7 +249,7 @@ const emit = defineEmits<{
   color: #ffffff;
   font-weight: 700;
   letter-spacing: 0;
-  box-shadow: 0 10px 22px rgba(29, 78, 216, 0.22);
+  box-shadow: var(--shadow-xs);
   transition: all 0.2s ease;
 }
 
@@ -257,7 +257,7 @@ const emit = defineEmits<{
   border-color: var(--editor-primary-dark);
   background: var(--editor-primary-dark);
   color: #ffffff;
-  box-shadow: 0 14px 28px rgba(29, 78, 216, 0.28);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
@@ -282,15 +282,15 @@ const emit = defineEmits<{
   gap: 10px;
   padding: 10px;
   background: #ffffff;
-  border-radius: 14px;
+  border-radius: 6px;
   border: 1px solid #c7d2e4;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--shadow-xs);
   transition: all 0.2s ease;
 }
 
 .key-value-row:hover {
   border-color: #93c5fd;
-  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.14);
+  box-shadow: var(--shadow-sm);
 }
 
 .key-value-row .el-input {
@@ -316,7 +316,7 @@ const emit = defineEmits<{
 .kv-delete-btn:hover {
   background: #ffe4e6;
   color: #be123c;
-  box-shadow: 0 10px 20px rgba(225, 29, 72, 0.12);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
@@ -332,7 +332,7 @@ const emit = defineEmits<{
   color: var(--editor-muted);
   font-size: 13px;
   background: #ffffff;
-  border-radius: 14px;
-  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  border: 1px dashed #E4E4E7;
 }
 </style>

@@ -445,8 +445,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -458,27 +458,27 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .header-actions {
@@ -499,8 +499,8 @@ onMounted(() => {
   align-items: center;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-inputs {
@@ -519,9 +519,9 @@ onMounted(() => {
 
 .table-wrapper {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .app-cell {
@@ -533,9 +533,9 @@ onMounted(() => {
 .app-icon-small {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
+  background: #FAFAFA;
   border-radius: 6px;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -549,7 +549,7 @@ onMounted(() => {
 }
 
 .app-icon-small .el-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 18px;
 }
 
@@ -560,12 +560,12 @@ onMounted(() => {
 
 .app-name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .app-code {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .pagination-wrapper {
@@ -582,9 +582,9 @@ onMounted(() => {
 }
 
 .template-card {
-  background: #fafafa;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 16px;
   cursor: pointer;
   transition: all 0.3s;
@@ -594,16 +594,16 @@ onMounted(() => {
 }
 
 .template-card:hover {
-  border-color: #d4af37;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-sm);
 }
 
 .template-icon {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 8px;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -617,7 +617,7 @@ onMounted(() => {
 }
 
 .template-icon .el-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .template-info {
@@ -627,26 +627,26 @@ onMounted(() => {
 
 .template-name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 4px;
 }
 
 .template-desc {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .black-button {
-  background-color: #000 !important;
-  border-color: #000 !important;
-  color: #fff !important;
+  background-color: #18181B !important;
+  border-color: #18181B !important;
+  color: #FFFFFF !important;
 }
 
 .black-button:hover {
-  background-color: #333 !important;
-  border-color: #333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 </style>

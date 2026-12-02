@@ -408,22 +408,22 @@ watch(() => props.attached, (newVal) => {
 
 .section {
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 4px;
   overflow: hidden;
 }
 
 .section-header {
   padding: 12px 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #ebeef5;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .section-header h3 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .section-body {
@@ -432,7 +432,7 @@ watch(() => props.attached, (newVal) => {
 
 /* 线程表格样式 */
 .text-danger { color: #f56c6c; }
-.text-primary { color: #409eff; }
+.text-primary { color: #18181B; }
 .text-muted { color: #c0c4cc; }
 
 .state-tag {
@@ -498,7 +498,7 @@ watch(() => props.attached, (newVal) => {
   margin: 0 0 12px 0;
   font-size: 13px;
   font-weight: 600;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .gc-cards {
@@ -512,9 +512,9 @@ watch(() => props.attached, (newVal) => {
   min-width: 180px;
   max-width: 250px;
   padding: 12px 16px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #FAFAFA;
   border-radius: 6px;
-  color: #fff;
+  color: #18181B;
 }
 
 .gc-name {

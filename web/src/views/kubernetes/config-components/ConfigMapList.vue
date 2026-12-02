@@ -816,8 +816,8 @@ defineExpose({
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar-left {
@@ -840,14 +840,14 @@ defineExpose({
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -856,7 +856,7 @@ defineExpose({
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -869,7 +869,7 @@ defineExpose({
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 名称单元格 */
@@ -882,17 +882,17 @@ defineExpose({
 .name-icon-wrapper {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+  border-radius: 6px;
+  background: #FAFAFA;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   flex-shrink: 0;
 }
 
 .name-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .name-content {
@@ -903,7 +903,7 @@ defineExpose({
 
 .name-text {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 表头图标 */
@@ -918,12 +918,12 @@ defineExpose({
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .namespace-text {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 操作按钮 */
@@ -934,7 +934,7 @@ defineExpose({
 }
 
 .action-btn {
-  color: #d4af37;
+  color: #18181B;
   padding: 4px;
 }
 
@@ -961,29 +961,29 @@ defineExpose({
 
 /* YAML 编辑弹窗 */
 .yaml-dialog :deep(.el-dialog__header) {
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
-  color: #d4af37;
-  border-radius: 8px 8px 0 0;
+  background: #FAFAFA;
+  color: #18181B;
+  border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
 
 .yaml-dialog :deep(.el-dialog__title) {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
   font-weight: 600;
 }
 
 .yaml-dialog :deep(.el-dialog__body) {
   padding: 24px;
-  background-color: #1a1a1a;
+  background-color: #F4F4F5;
 }
 
 .yaml-editor-wrapper {
   display: flex;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   overflow: hidden;
-  background-color: #000000;
+  background-color: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -1007,8 +1007,8 @@ defineExpose({
 
 .yaml-textarea {
   flex: 1;
-  background-color: #000000;
-  color: #d4af37;
+  background-color: #F4F4F5;
+  color: #18181B;
   border: none;
   outline: none;
   padding: 16px;
@@ -1064,17 +1064,17 @@ defineExpose({
 .data-section {
   margin-bottom: 32px;
   padding: 16px;
-  background-color: #f5f7fa;
-  border-radius: 8px;
-  border: 1px solid #e4e7ed;
+  background-color: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
 }
 
 .binarydata-section {
   margin-bottom: 32px;
   padding: 16px;
-  background-color: #f5f7fa;
-  border-radius: 8px;
-  border: 1px solid #e4e7ed;
+  background-color: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
 }
 
 .section-header {
@@ -1087,7 +1087,7 @@ defineExpose({
 .section-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .data-title {
@@ -1124,7 +1124,7 @@ defineExpose({
 
 .table-title {
   font-weight: 600;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .form-table {
@@ -1138,50 +1138,50 @@ defineExpose({
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 /* ConfigMap 创建/编辑弹窗美化 */
 .configmap-editor-dialog {
-  --cfg-primary: #111827;
+  --cfg-primary: #18181B;
   --cfg-border: #e6ebf2;
-  --cfg-muted: #667085;
-  --cfg-ink: #111827;
+  --cfg-muted: #71717A;
+  --cfg-ink: #18181B;
 }
 
 .configmap-list {
-  --cfg-primary: #2563eb;
+  --cfg-primary: #18181B;
   --cfg-border: #e6ebf2;
-  --cfg-muted: #667085;
-  --cfg-ink: #111827;
+  --cfg-muted: #71717A;
+  --cfg-ink: #18181B;
 }
 
 .configmap-list .search-bar,
 .configmap-list .table-wrapper {
   border: 1px solid var(--cfg-border);
-  border-radius: 18px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .configmap-list .search-icon,
 .configmap-list .header-icon-blue {
-  color: var(--cfg-primary);
+  color: #18181B;
 }
 
 .configmap-list .name-icon-wrapper {
   border: 0;
-  background: #eff6ff;
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.16);
+  background: #F4F4F5;
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.12);
 }
 
 .configmap-list .name-icon {
@@ -1195,13 +1195,13 @@ defineExpose({
 
 .configmap-list .modern-table :deep(.el-table__header th) {
   background: #f8fbff !important;
-  color: #475467;
+  color: #3F3F46;
   font-weight: 900;
   border-bottom: 1px solid var(--cfg-border);
 }
 
 .configmap-list .modern-table :deep(.el-table__row td) {
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .configmap-list .modern-table :deep(.el-table__row:hover) {
@@ -1209,10 +1209,10 @@ defineExpose({
 }
 
 .configmap-editor-dialog :deep(.el-dialog) {
-  border-radius: 24px;
+  border-radius: 6px;
   overflow: hidden;
   background: #f7faff;
-  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.22);
+  box-shadow: var(--shadow-xs);
 }
 
 .configmap-editor-dialog :deep(.el-dialog__header) {
@@ -1231,9 +1231,7 @@ defineExpose({
 .configmap-editor-dialog :deep(.el-dialog__body) {
   padding: 22px;
   max-height: min(74vh, 820px);
-  background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 28%),
-    #f7faff;
+  background: #FAFAFA;
 }
 
 .configmap-editor-dialog :deep(.el-dialog__footer) {
@@ -1248,11 +1246,9 @@ defineExpose({
   margin-bottom: 18px;
   padding: 20px 22px;
   border: 1px solid var(--cfg-border);
-  border-radius: 22px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(248, 251, 255, 0.92)),
-    radial-gradient(circle at 90% 10%, rgba(37, 99, 235, 0.13), transparent 32%);
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.06);
+  border-radius: 6px;
+  background: #FAFAFA;
+  box-shadow: var(--shadow-xs);
 }
 
 .configmap-hero-kicker {
@@ -1260,9 +1256,9 @@ defineExpose({
   margin-bottom: 8px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: #F4F4F5;
   color: var(--cfg-primary);
-  border: 1px solid #d1d5db;
+  border: 1px solid #E4E4E7;
   font-size: 12px;
   font-weight: 900;
 }
@@ -1289,10 +1285,10 @@ defineExpose({
 
 .configmap-hero-badges span {
   padding: 8px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #E4E4E7;
   border-radius: 999px;
   background: #ffffff;
-  color: #111827;
+  color: #18181B;
   font-size: 12px;
   font-weight: 900;
 }
@@ -1300,16 +1296,16 @@ defineExpose({
 .resource-fields {
   padding: 18px;
   border: 1px solid var(--cfg-border);
-  border-radius: 18px;
+  border-radius: 6px;
   background: #ffffff;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .configmap-form :deep(.el-input__wrapper),
 .configmap-form :deep(.el-select .el-input__wrapper),
 .configmap-form :deep(.el-textarea__inner) {
   border: 1px solid #d7e2f2;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
@@ -1327,9 +1323,9 @@ defineExpose({
 .form-tabs {
   overflow: hidden;
   border: 1px solid var(--cfg-border);
-  border-radius: 18px;
+  border-radius: 6px;
   background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .form-tabs :deep(.el-tabs__header) {
@@ -1342,7 +1338,7 @@ defineExpose({
 .form-tabs :deep(.el-tabs__item) {
   height: 54px;
   line-height: 54px;
-  color: #475467;
+  color: #3F3F46;
   font-weight: 900;
 }
 
@@ -1365,7 +1361,7 @@ defineExpose({
   margin-bottom: 18px;
   padding: 18px;
   border: 1px solid var(--cfg-border);
-  border-radius: 18px;
+  border-radius: 6px;
   background: #f8fbff;
 }
 
@@ -1377,7 +1373,7 @@ defineExpose({
 
 .section-header .el-button,
 .metadata-header .el-button {
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--cfg-primary);
   border-color: var(--cfg-primary);
   color: #ffffff;
@@ -1386,18 +1382,18 @@ defineExpose({
 
 .section-header .el-button:hover,
 .metadata-header .el-button:hover {
-  background: #374151;
-  border-color: #374151;
+  background: #3F3F46;
+  border-color: #3F3F46;
   color: #ffffff;
 }
 
 .configmap-editor-dialog :deep(.configmap-add-btn.el-button--primary),
 .configmap-editor-dialog :deep(.configmap-add-btn.el-button--primary.is-plain),
 .configmap-form :deep(.configmap-add-btn.el-button--primary) {
-  background: #111827 !important;
-  border-color: #111827 !important;
-  color: #ffffff !important;
-  border-radius: 10px !important;
+  background: #18181B !important;
+  border-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-radius: 6px !important;
   box-shadow: none !important;
 }
 
@@ -1405,32 +1401,32 @@ defineExpose({
 .configmap-editor-dialog :deep(.configmap-add-btn.el-button--primary:focus),
 .configmap-form :deep(.configmap-add-btn.el-button--primary:hover),
 .configmap-form :deep(.configmap-add-btn.el-button--primary:focus) {
-  background: #374151 !important;
-  border-color: #374151 !important;
-  color: #ffffff !important;
+  background: #27272A !important;
+  border-color: #27272A !important;
+  color: #FFFFFF !important;
 }
 
 .configmap-editor-dialog :deep(.configmap-add-btn.el-button--primary span),
 .configmap-form :deep(.configmap-add-btn.el-button--primary span) {
-  color: #ffffff !important;
+  color: #FFFFFF !important;
 }
 
 .form-table {
   overflow: hidden;
   border: 1px solid var(--cfg-border);
-  border-radius: 14px;
+  border-radius: 6px;
 }
 
 .form-table :deep(.el-table__header th) {
   background: #ffffff !important;
-  color: #475467;
+  color: #3F3F46;
   font-weight: 900;
   border-bottom: 1px solid var(--cfg-border);
 }
 
 .form-table :deep(.el-table__row td) {
   background: #ffffff;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid #E4E4E7;
   vertical-align: top;
 }
 
@@ -1441,15 +1437,15 @@ defineExpose({
 }
 
 .black-button {
-  background: #1f2937 !important;
-  border-color: #1f2937 !important;
-  color: #ffffff !important;
-  border-radius: 12px;
+  background: #18181B !important;
+  border-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-radius: 6px;
 }
 
 .black-button:hover {
-  background: #111827 !important;
-  border-color: #111827 !important;
+  background: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .yaml-dialog :deep(.el-dialog__header) {
@@ -1458,7 +1454,7 @@ defineExpose({
 }
 
 .yaml-dialog :deep(.el-dialog__title) {
-  color: #111827;
+  color: #18181B;
 }
 
 .yaml-dialog :deep(.el-dialog__body) {
@@ -1466,9 +1462,9 @@ defineExpose({
 }
 
 .yaml-editor-wrapper {
-  border-color: #d4af37;
-  border-radius: 16px;
-  background: #000000;
+  border-color: #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -1478,8 +1474,8 @@ defineExpose({
 }
 
 .yaml-textarea {
-  background: #000000;
-  color: #d4af37;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 @media (max-width: 960px) {

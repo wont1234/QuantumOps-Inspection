@@ -560,7 +560,7 @@ watch(() => props.visible, (visible) => {
 <style scoped lang="scss">
 .file-browser-dialog {
   :deep(.el-dialog__header) {
-    border-bottom: 1px solid #e4e7ed;
+    border-bottom: 1px solid #E4E4E7;
     padding: 20px 24px;
     margin-right: 0;
   }
@@ -580,7 +580,7 @@ watch(() => props.visible, (visible) => {
 
   .loading-text {
     font-size: 14px;
-    color: #909399;
+    color: #71717A;
   }
 }
 
@@ -589,9 +589,9 @@ watch(() => props.visible, (visible) => {
   .breadcrumb-card {
     background: #ffffff;
     padding: 20px;
-    border-radius: 8px;
+    border-radius: 6px;
     margin-bottom: 20px;
-    border: 1px solid #e4e7ed;
+    border: 1px solid #E4E4E7;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 
     .breadcrumb-header {
@@ -602,13 +602,13 @@ watch(() => props.visible, (visible) => {
 
       .location-icon {
         font-size: 18px;
-        color: #409eff;
+        color: #18181B;
       }
 
       .breadcrumb-title {
         font-size: 14px;
         font-weight: 600;
-        color: #303133;
+        color: #18181B;
       }
     }
 
@@ -617,7 +617,7 @@ watch(() => props.visible, (visible) => {
 
       :deep(.el-breadcrumb__item) {
         .el-breadcrumb__inner {
-          color: #606266;
+          color: #3F3F46;
           font-weight: 500;
           cursor: pointer;
           transition: all 0.3s;
@@ -626,7 +626,7 @@ watch(() => props.visible, (visible) => {
           gap: 6px;
 
           &:hover {
-            color: #409eff;
+            color: #18181B;
           }
         }
 
@@ -638,7 +638,7 @@ watch(() => props.visible, (visible) => {
       .breadcrumb-home {
         :deep(.el-breadcrumb__inner) {
           font-weight: 600;
-          color: #409eff;
+          color: #18181B;
         }
       }
     }
@@ -650,7 +650,7 @@ watch(() => props.visible, (visible) => {
 
       .path-icon {
         font-size: 16px;
-        color: #409eff;
+        color: #18181B;
         flex-shrink: 0;
       }
 
@@ -658,9 +658,9 @@ watch(() => props.visible, (visible) => {
         flex: 1;
 
         :deep(.el-input__wrapper) {
-          background: #f5f7fa;
+          background: #FAFAFA;
           border-radius: 6px;
-          border: 1px solid #e4e7ed;
+          border: 1px solid #E4E4E7;
           box-shadow: none;
           transition: all 0.3s;
 
@@ -669,7 +669,7 @@ watch(() => props.visible, (visible) => {
           }
 
           &.is-focus {
-            border-color: #409eff;
+            border-color: #E4E4E7;
             background: #ffffff;
           }
         }
@@ -677,7 +677,7 @@ watch(() => props.visible, (visible) => {
         :deep(.el-input__inner) {
           font-family: 'Consolas', 'Monaco', monospace;
           font-size: 13px;
-          color: #303133;
+          color: #18181B;
           font-weight: 500;
           letter-spacing: 0.5px;
         }
@@ -685,7 +685,7 @@ watch(() => props.visible, (visible) => {
         .path-prefix {
           font-family: 'Consolas', 'Monaco', monospace;
           font-size: 12px;
-          color: #909399;
+          color: #71717A;
           margin-right: 6px;
         }
       }
@@ -706,23 +706,23 @@ watch(() => props.visible, (visible) => {
     }
 
     .toolbar-btn {
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 20px;
       font-weight: 500;
       transition: all 0.3s;
 
       &:hover {
         transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        box-shadow: var(--shadow-sm);
       }
     }
 
     .upload-btn {
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 10px 24px;
       font-weight: 500;
-      background-color: #303133;
-      border-color: #303133;
+      background-color: #18181B;
+      border-color: #18181B;
       color: #ffffff;
       transition: all 0.3s;
 
@@ -730,7 +730,7 @@ watch(() => props.visible, (visible) => {
         background-color: #1d1e1f;
         border-color: #1d1e1f;
         transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        box-shadow: var(--shadow-sm);
       }
     }
   }
@@ -739,9 +739,9 @@ watch(() => props.visible, (visible) => {
   .upload-progress-container {
     margin-bottom: 20px;
     padding: 16px;
-    background: #f5f7fa;
-    border-radius: 8px;
-    border: 1px solid #e4e7ed;
+    background: #FAFAFA;
+    border-radius: 6px;
+    border: 1px solid #E4E4E7;
 
     .upload-info {
       display: flex;
@@ -751,14 +751,14 @@ watch(() => props.visible, (visible) => {
 
       .upload-icon {
         font-size: 18px;
-        color: #409eff;
+        color: #18181B;
         animation: upload-pulse 1.5s ease-in-out infinite;
       }
 
       .upload-filename {
         flex: 1;
         font-size: 14px;
-        color: #303133;
+        color: #18181B;
         font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -768,7 +768,7 @@ watch(() => props.visible, (visible) => {
       .upload-percent {
         font-size: 14px;
         font-weight: 600;
-        color: #409eff;
+        color: #18181B;
         min-width: 45px;
         text-align: right;
       }
@@ -776,7 +776,7 @@ watch(() => props.visible, (visible) => {
       .upload-status {
         font-size: 13px;
         font-weight: 600;
-        color: #409eff;
+        color: #18181B;
         margin-left: auto;
         white-space: nowrap;
       }
@@ -788,7 +788,7 @@ watch(() => props.visible, (visible) => {
       }
 
       .el-progress-bar__outer {
-        background-color: #e4e7ed;
+        background-color: #E4E4E7;
       }
 
       .el-progress-bar__inner {
@@ -811,15 +811,15 @@ watch(() => props.visible, (visible) => {
   // 文件列表
   .file-list-container {
     .file-table {
-      border-radius: 12px;
+      border-radius: 6px;
       overflow: hidden;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+      box-shadow: var(--shadow-xs);
 
       :deep(.el-table__body tr) {
         transition: all 0.3s;
 
         &:hover {
-          background-color: #f5f7fa;
+          background-color: #FAFAFA;
           transform: scale(1.001);
         }
       }
@@ -830,7 +830,7 @@ watch(() => props.visible, (visible) => {
         justify-content: center;
 
         .icon-directory {
-          color: #409eff;
+          color: #18181B;
           transition: all 0.3s;
 
           &:hover {
@@ -839,7 +839,7 @@ watch(() => props.visible, (visible) => {
         }
 
         .icon-file {
-          color: #909399;
+          color: #71717A;
         }
       }
 
@@ -851,7 +851,7 @@ watch(() => props.visible, (visible) => {
 
         .file-name-text {
           font-size: 14px;
-          color: #303133;
+          color: #18181B;
           font-weight: 500;
         }
 
@@ -859,7 +859,7 @@ watch(() => props.visible, (visible) => {
           cursor: pointer;
 
           .file-name-text {
-            color: #409eff;
+            color: #18181B;
           }
 
           &:hover {
@@ -871,8 +871,8 @@ watch(() => props.visible, (visible) => {
 
         .dir-tag {
           border: none;
-          background: #ecf5ff;
-          color: #409eff;
+          background: #F4F4F5;
+          color: #18181B;
           font-size: 12px;
         }
       }
@@ -880,7 +880,7 @@ watch(() => props.visible, (visible) => {
       .file-size {
         font-family: 'Consolas', 'Monaco', monospace;
         font-size: 13px;
-        color: #606266;
+        color: #3F3F46;
         font-weight: 500;
       }
 
@@ -888,8 +888,8 @@ watch(() => props.visible, (visible) => {
         font-family: 'Consolas', 'Monaco', monospace;
         font-size: 12px;
         background: #f4f4f5;
-        color: #606266;
-        border: 1px solid #e4e7ed;
+        color: #3F3F46;
+        border: 1px solid #E4E4E7;
         border-radius: 6px;
         padding: 4px 10px;
       }
@@ -899,11 +899,11 @@ watch(() => props.visible, (visible) => {
         align-items: center;
         gap: 6px;
         font-size: 13px;
-        color: #606266;
+        color: #3F3F46;
 
         .time-icon {
           font-size: 14px;
-          color: #909399;
+          color: #71717A;
         }
       }
 
@@ -939,7 +939,7 @@ watch(() => props.visible, (visible) => {
       .el-empty__description {
         margin-top: 16px;
         font-size: 14px;
-        color: #909399;
+        color: #71717A;
       }
     }
   }

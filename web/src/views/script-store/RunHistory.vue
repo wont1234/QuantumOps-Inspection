@@ -777,9 +777,9 @@ onMounted(fetchData)
 .page-title-icon {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  border-radius: 6px;
+  background: #F4F4F5;
+  color: #18181B;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -810,7 +810,7 @@ onMounted(fetchData)
   justify-content: space-between;
   background: var(--el-fill-color-light);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 14px 20px;
   margin-bottom: 20px;
 }
@@ -1017,7 +1017,7 @@ onMounted(fetchData)
   justify-content: center;
   align-items: center;
   padding: 16px;
-  background: #f8fafc;
+  background: #FAFAFA;
   border-radius: 6px;
 }
 

@@ -454,7 +454,7 @@ defineExpose({
   justify-content: center;
   padding: 60px 20px;
   gap: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .service-detail-container {
@@ -464,7 +464,7 @@ defineExpose({
 /* 基本信息区域 */
 .info-section {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   margin-bottom: 20px;
   border: 1px solid #e8e8e8;
@@ -476,7 +476,7 @@ defineExpose({
   gap: 8px;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 2px solid #d4af37;
+  border-bottom: 2px solid #E4E4E7;
 }
 
 .section-icon {
@@ -486,7 +486,7 @@ defineExpose({
 .section-title {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .info-grid {
@@ -504,13 +504,13 @@ defineExpose({
 
 .info-item label {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
 }
 
 .info-item span {
   font-size: 14px;
-  color: #1a1a1a;
+  color: #18181B;
   font-weight: 500;
 }
 
@@ -524,7 +524,7 @@ defineExpose({
 .selector-section label,
 .annotations-section label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 600;
   margin-bottom: 8px;
   display: block;
@@ -547,7 +547,7 @@ defineExpose({
 }
 
 .annotations-container {
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 6px;
   padding: 12px;
   max-height: 120px;
@@ -567,14 +567,14 @@ defineExpose({
 }
 
 .annotation-key {
-  color: #909399;
+  color: #71717A;
   font-weight: 600;
   min-width: 120px;
   flex-shrink: 0;
 }
 
 .annotation-value {
-  color: #606266;
+  color: #3F3F46;
   flex: 1;
 }
 
@@ -589,7 +589,7 @@ defineExpose({
 /* Tab区域 */
 .detail-tabs {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
   border: 1px solid #e8e8e8;
 }
@@ -614,7 +614,7 @@ defineExpose({
 
 .modern-table :deep(.el-table__header th) {
   background: #fafbfc;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 600;
 }
 
@@ -625,18 +625,18 @@ defineExpose({
 }
 
 .name-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
 }
 
 .name-text {
   font-weight: 500;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .image-text {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
 }
 
@@ -649,7 +649,7 @@ defineExpose({
 }
 
 .action-btn {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .action-btn:hover {

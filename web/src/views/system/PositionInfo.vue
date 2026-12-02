@@ -587,8 +587,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -600,29 +600,29 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -637,8 +637,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -661,9 +661,9 @@ onMounted(() => {
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -673,32 +673,32 @@ onMounted(() => {
 
 /* 搜索框样式 */
 .search-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
   background-color: #fff;
 }
 
 .search-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .search-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.25);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -716,7 +716,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -724,7 +724,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 /* 表头图标 */
@@ -739,7 +739,7 @@ onMounted(() => {
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 操作按钮 */
@@ -769,12 +769,12 @@ onMounted(() => {
 
 .action-auth:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-edit:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -783,17 +783,17 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 /* 对话框样式 */
@@ -812,15 +812,15 @@ onMounted(() => {
 
 .panel {
   flex: 1;
-  border-radius: 12px;
-  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .assigned-panel {
-  background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+  background: #FAFAFA;
 }
 
 .available-panel {
@@ -829,7 +829,7 @@ onMounted(() => {
 
 .panel-header {
   padding: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -842,12 +842,12 @@ onMounted(() => {
   gap: 8px;
   font-weight: 600;
   font-size: 15px;
-  color: #303133;
+  color: #18181B;
 }
 
 .panel-icon {
   font-size: 18px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .badge {
@@ -859,7 +859,7 @@ onMounted(() => {
 }
 
 .search-box :deep(.el-input__wrapper) {
-  border-radius: 20px;
+  border-radius: 6px;
 }
 
 .panel-body {
@@ -878,8 +878,8 @@ onMounted(() => {
 .user-card {
   position: relative;
   background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 12px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 12px;
   display: flex;
   align-items: center;
@@ -890,12 +890,12 @@ onMounted(() => {
 
 .user-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 .selected-card {
-  border-color: #d4af37;
-  background: linear-gradient(135deg, #fffaf0 0%, #fff5e6 100%);
+  border-color: #E4E4E7;
+  background: #FAFAFA;
 }
 
 .available-card {
@@ -906,7 +906,7 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #d4af37 0%, #c9a227 100%);
+  background: #FAFAFA;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -926,7 +926,7 @@ onMounted(() => {
 .user-name {
   font-weight: 600;
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -934,7 +934,7 @@ onMounted(() => {
 
 .user-username {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   margin-top: 2px;
 }
 
@@ -960,15 +960,15 @@ onMounted(() => {
 }
 
 .add-btn {
-  background: #ecf5ff;
-  border-color: #d9ecff;
-  color: #409eff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .add-btn:hover {
-  background: #409eff;
-  border-color: #409eff;
-  color: #fff;
+  background: #27272A;
+  border-color: #27272A;
+  color: #FFFFFF;
 }
 
 .panel-pagination {
@@ -979,7 +979,7 @@ onMounted(() => {
 
 /* 编辑对话框样式 */
 :deep(.position-edit-dialog) {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 :deep(.position-edit-dialog .el-dialog__header) {
@@ -998,7 +998,7 @@ onMounted(() => {
 
 /* 分配用户对话框样式 */
 :deep(.assign-users-dialog) {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 :deep(.assign-users-dialog .el-dialog__header) {

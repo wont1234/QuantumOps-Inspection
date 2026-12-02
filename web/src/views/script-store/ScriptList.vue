@@ -317,9 +317,9 @@ onMounted(fetchScripts)
 .page-title-icon {
   width: 44px;
   height: 44px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  border-radius: 10px;
+  background: #F4F4F5;
+  color: #18181B;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -361,7 +361,7 @@ onMounted(fetchScripts)
 .script-card {
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -372,7 +372,7 @@ onMounted(fetchScripts)
 
 .script-card:hover {
   border-color: var(--el-color-primary-light-5);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 

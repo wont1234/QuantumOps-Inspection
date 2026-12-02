@@ -602,8 +602,8 @@ onMounted(loadTemplates)
 .page-head,
 .type-rail,
 .table-panel {
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -617,14 +617,14 @@ onMounted(loadTemplates)
 
 .page-head h2 {
   margin: 0;
-  color: #111827;
+  color: #18181B;
   font-size: 21px;
   font-weight: 750;
 }
 
 .page-head p {
   margin: 5px 0 0;
-  color: #667085;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -664,7 +664,7 @@ onMounted(loadTemplates)
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: #344054;
+  color: #3F3F46;
   cursor: pointer;
   text-align: left;
 }
@@ -682,8 +682,8 @@ onMounted(loadTemplates)
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 8px;
-  background: #f5f7fa;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .platform-logo.mini {
@@ -725,13 +725,13 @@ onMounted(loadTemplates)
 }
 
 .type-item strong {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
 }
 
 .type-item em {
   margin-top: 3px;
-  color: #667085;
+  color: #71717A;
   font-style: normal;
   font-size: 12px;
 }
@@ -752,12 +752,12 @@ onMounted(loadTemplates)
 }
 
 .name-cell strong {
-  color: #111827;
+  color: #18181B;
   font-size: 13px;
 }
 
 .name-cell span {
-  color: #98a2b3;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -774,10 +774,10 @@ onMounted(loadTemplates)
   gap: 7px;
   max-width: 100%;
   padding: 2px 8px 2px 4px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid #E4E4E7;
   border-radius: 7px;
-  background: #f8fafc;
-  color: #111827;
+  background: #FAFAFA;
+  color: #18181B;
   font-size: 13px;
   font-weight: 650;
 }
@@ -786,12 +786,12 @@ onMounted(loadTemplates)
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  color: #667085;
+  color: #71717A;
 }
 
 .icon-btn:hover {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 .icon-btn.danger:hover {
@@ -801,7 +801,7 @@ onMounted(loadTemplates)
 
 .drawer-section {
   padding: 16px 0;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .drawer-section:first-child {
@@ -814,13 +814,13 @@ onMounted(loadTemplates)
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
-  color: #111827;
+  color: #18181B;
   font-size: 15px;
   font-weight: 750;
 }
 
 .section-title em {
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   font-style: normal;
   font-weight: 500;
@@ -842,14 +842,14 @@ onMounted(loadTemplates)
   display: block;
   margin-bottom: 0;
   padding: 12px;
-  border: 1px solid #e5e9f2;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #FAFAFA;
 }
 
 .template-editor-card :deep(.el-form-item__label) {
   margin-bottom: 8px;
-  color: #111827;
+  color: #18181B;
   font-weight: 700;
 }
 
@@ -864,8 +864,8 @@ onMounted(loadTemplates)
 :global(.monitor-drawer .el-drawer__header) {
   margin-bottom: 0;
   padding: 16px 22px 14px;
-  border-bottom: 1px solid #edf1f7;
-  background: #fbfcfe;
+  border-bottom: 1px solid #F4F4F5;
+  background: #FAFAFA;
 }
 
 :global(.monitor-drawer .el-drawer__body) {
@@ -874,8 +874,8 @@ onMounted(loadTemplates)
 
 :global(.monitor-drawer .el-drawer__footer) {
   padding: 12px 22px;
-  border-top: 1px solid #edf1f7;
-  background: #fbfcfe;
+  border-top: 1px solid #F4F4F5;
+  background: #FAFAFA;
 }
 
 @media (max-width: 1120px) {

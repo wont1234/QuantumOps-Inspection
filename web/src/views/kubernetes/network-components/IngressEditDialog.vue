@@ -801,7 +801,7 @@ defineExpose({
 .basic-info-section {
   margin-bottom: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #dcdfe6;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 /* Tab 样式 */
@@ -814,16 +814,16 @@ defineExpose({
 }
 
 .ingress-tabs :deep(.el-tabs__item) {
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
 .ingress-tabs :deep(.el-tabs__item.is-active) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .ingress-tabs :deep(.el-tabs__active-bar) {
-  background-color: #d4af37;
+  background-color: #18181B;
 }
 
 .tab-content {
@@ -839,8 +839,8 @@ defineExpose({
   margin-bottom: 24px;
   padding: 20px;
   background-color: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .rule-header {
@@ -849,7 +849,7 @@ defineExpose({
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .rule-title {
@@ -858,11 +858,11 @@ defineExpose({
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .rule-title .title-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 18px;
 }
 
@@ -872,7 +872,7 @@ defineExpose({
 
 .rule-paths-section {
   padding-top: 16px;
-  border-top: 1px dashed #e4e7ed;
+  border-top: 1px dashed #E4E4E7;
 }
 
 .paths-header {
@@ -885,7 +885,7 @@ defineExpose({
 .paths-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .paths-list {
@@ -896,8 +896,8 @@ defineExpose({
 
 .path-card {
   padding: 16px;
-  background-color: #fef9e7;
-  border: 1px solid #d4af37;
+  background-color: #F4F4F5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
 }
 
@@ -908,7 +908,7 @@ defineExpose({
   margin-bottom: 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .path-card-body {
@@ -924,8 +924,8 @@ defineExpose({
   margin-bottom: 20px;
   padding: 20px;
   background-color: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .tls-header {
@@ -934,7 +934,7 @@ defineExpose({
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .tls-title {
@@ -943,11 +943,11 @@ defineExpose({
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .tls-title .title-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 18px;
 }
 
@@ -963,9 +963,9 @@ defineExpose({
 }
 
 .host-tag {
-  background-color: #fef9e7;
-  border-color: #d4af37;
-  color: #303133;
+  background-color: #F4F4F5;
+  border-color: #E4E4E7;
+  color: #18181B;
 }
 
 .host-input {
@@ -985,7 +985,7 @@ defineExpose({
 
 .field-group label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
@@ -996,9 +996,9 @@ defineExpose({
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  background-color: #fafafa;
-  border-radius: 8px;
-  border: 1px dashed #dcdfe6;
+  background-color: #FAFAFA;
+  border-radius: 6px;
+  border: 1px dashed #E4E4E7;
 }
 
 .empty-state .empty-icon {
@@ -1009,7 +1009,7 @@ defineExpose({
 
 .empty-state p {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   margin: 0;
 }
 
@@ -1020,7 +1020,7 @@ defineExpose({
   align-items: flex-start;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .header-text {
@@ -1030,13 +1030,13 @@ defineExpose({
 .header-text .title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 4px;
 }
 
 .header-text .description {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   font-weight: 400;
 }
 
@@ -1050,14 +1050,14 @@ defineExpose({
 .kv-item {
   padding: 16px;
   background-color: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   transition: all 0.3s;
 }
 
 .kv-item:hover {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.1);
 }
 
 .kv-row {
@@ -1079,7 +1079,7 @@ defineExpose({
 }
 
 .equal-sign {
-  color: #909399;
+  color: #71717A;
   font-weight: 600;
   font-size: 16px;
   padding-top: 26px;
@@ -1108,21 +1108,21 @@ defineExpose({
 /* 输入框样式 */
 :deep(.el-input__wrapper) {
   background-color: #fff;
-  border-color: #dcdfe6;
+  border-color: #E4E4E7;
   box-shadow: none;
 }
 
 :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 0 0 1px #d4af37;
+  border-color: #E4E4E7;
+  box-shadow: 0 0 0 1px #E4E4E7;
 }
 
 :deep(.el-input__inner) {
-  color: #606266;
+  color: #3F3F46;
 }
 
 :deep(.el-select .el-input__wrapper) {
@@ -1130,7 +1130,7 @@ defineExpose({
 }
 
 :deep(.el-select .el-input__inner) {
-  color: #606266;
+  color: #3F3F46;
 }
 
 :deep(.el-input-number .el-input__wrapper) {
@@ -1138,50 +1138,50 @@ defineExpose({
 }
 
 :deep(.el-input-number .el-input__inner) {
-  color: #606266;
+  color: #3F3F46;
 }
 
 :deep(.el-input-number__decrease),
 :deep(.el-input-number__increase) {
-  background-color: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background-color: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 :deep(.el-input-number__decrease:hover),
 :deep(.el-input-number__increase:hover) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 按钮样式 */
 :deep(.el-button--primary) {
-  background-color: #d4af37;
-  border-color: #d4af37;
-  color: #000000;
+  background-color: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
   font-weight: 500;
 }
 
 :deep(.el-button--primary:hover) {
-  background-color: #bfa13f;
-  border-color: #bfa13f;
-  color: #000000;
+  background-color: #27272A;
+  border-color: #27272A;
+  color: #FFFFFF;
 }
 
 :deep(.el-button--default) {
   background-color: #fff;
-  border-color: #dcdfe6;
-  color: #606266;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 :deep(.el-button--default:hover) {
-  border-color: #d4af37;
-  color: #d4af37;
+  border-color: #E4E4E7;
+  color: #18181B;
   background-color: #fff;
 }
 
 /* Link 按钮样式 */
 :deep(.el-button.is-link) {
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 
@@ -1191,14 +1191,14 @@ defineExpose({
 
 /* Primary Link 按钮样式（添加按钮）- 金色文字 */
 :deep(.el-button--primary.is-link) {
-  color: #d4af37;
+  color: #FFFFFF;
   font-weight: 500;
-  background-color: transparent;
+  background-color: #18181B;
 }
 
 :deep(.el-button--primary.is-link:hover) {
-  color: #bfa13f;
-  background-color: transparent;
+  color: #FFFFFF;
+  background-color: #27272A;
 }
 
 :deep(.el-button.is-link.is-danger) {
@@ -1215,17 +1215,17 @@ defineExpose({
 }
 
 :deep(.el-dialog__header) {
-  border-bottom: 1px solid #d4af37;
+  border-bottom: 1px solid #E4E4E7;
   padding: 20px;
 }
 
 :deep(.el-dialog__title) {
-  color: #d4af37;
+  color: #18181B;
   font-weight: 500;
 }
 
 :deep(.el-dialog__headerbtn .el-dialog__close) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 :deep(.el-dialog__headerbtn .el-dialog__close:hover) {
@@ -1234,32 +1234,32 @@ defineExpose({
 
 :deep(.el-dialog__body) {
   padding: 20px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 :deep(.el-dialog__footer) {
-  border-top: 1px solid #dcdfe6;
+  border-top: 1px solid #E4E4E7;
   padding: 15px 20px;
 }
 
 /* Form label */
 :deep(.el-form-item__label) {
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
 /* 网络资源编辑弹窗统一视觉：去掉旧金色，保持和 QuantumOps 其他模块一致 */
 :deep(.network-resource-dialog.el-dialog),
 :deep(.network-resource-dialog .el-dialog) {
-  --net-dialog-ink: #111827;
-  --net-dialog-muted: #6b7280;
+  --net-dialog-ink: #18181B;
+  --net-dialog-muted: #71717A;
   --net-dialog-border: #e5e7eb;
-  --net-dialog-soft: #f8fafc;
+  --net-dialog-soft: #FAFAFA;
   --net-dialog-panel: #ffffff;
-  border-radius: 18px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--net-dialog-panel);
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.2);
+  box-shadow: var(--shadow-xs);
 }
 
 :deep(.network-resource-dialog .el-dialog__header),
@@ -1279,7 +1279,7 @@ defineExpose({
 
 :deep(.network-resource-dialog .el-dialog__headerbtn .el-dialog__close),
 :deep(.network-resource-dialog.el-dialog .el-dialog__headerbtn .el-dialog__close) {
-  color: #9ca3af;
+  color: #71717A;
 }
 
 :deep(.network-resource-dialog .el-dialog__headerbtn:hover .el-dialog__close),
@@ -1290,7 +1290,7 @@ defineExpose({
 :deep(.network-resource-dialog .el-dialog__body),
 :deep(.network-resource-dialog.el-dialog .el-dialog__body) {
   padding: 20px 24px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  background: #FAFAFA;
   color: var(--net-dialog-ink);
 }
 
@@ -1305,7 +1305,7 @@ defineExpose({
   margin-bottom: 18px;
   padding: 18px 18px 2px;
   border: 1px solid var(--net-dialog-border);
-  border-radius: 14px;
+  border-radius: 6px;
   background: #ffffff;
 }
 
@@ -1349,16 +1349,16 @@ defineExpose({
 .kv-item {
   border-color: var(--net-dialog-border);
   background: #ffffff;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .rule-item,
 .tls-item {
-  border-radius: 16px;
+  border-radius: 6px;
 }
 
 .path-card {
-  border-radius: 14px;
+  border-radius: 6px;
 }
 
 .rule-header,
@@ -1379,12 +1379,12 @@ defineExpose({
 
 .rule-title .title-icon,
 .tls-title .title-icon {
-  color: #111827;
+  color: #18181B;
 }
 
 .field-group label,
 :deep(.el-form-item__label) {
-  color: #374151;
+  color: #3F3F46;
   font-weight: 700;
 }
 
@@ -1392,7 +1392,7 @@ defineExpose({
 :deep(.el-select .el-input__wrapper),
 :deep(.el-input-number .el-input__wrapper) {
   border: 1px solid #d8dee8;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #ffffff;
   box-shadow: none;
 }
@@ -1400,76 +1400,76 @@ defineExpose({
 :deep(.el-input__wrapper:hover),
 :deep(.el-select .el-input__wrapper:hover),
 :deep(.el-input-number .el-input__wrapper:hover) {
-  border-color: #9ca3af;
+  border-color: #71717A;
   box-shadow: none;
 }
 
 :deep(.el-input__wrapper.is-focus),
 :deep(.el-select .el-input__wrapper.is-focus),
 :deep(.el-input-number .el-input__wrapper.is-focus) {
-  border-color: #111827;
+  border-color: #18181B;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
 }
 
 :deep(.el-input-number__decrease),
 :deep(.el-input-number__increase) {
   border-color: #d8dee8;
-  background: #f9fafb;
-  color: #6b7280;
+  background: #FAFAFA;
+  color: #71717A;
 }
 
 :deep(.el-input-number__decrease:hover),
 :deep(.el-input-number__increase:hover) {
-  color: #111827;
+  color: #18181B;
 }
 
 :deep(.el-button--primary:not(.is-link)) {
   height: 36px;
   padding: 0 18px;
-  border: 1px solid #111827;
-  border-radius: 10px;
-  background: #111827;
-  color: #ffffff;
+  border: 1px solid #18181B;
+  border-radius: 6px;
+  background: #18181B;
+  color: #FFFFFF;
   font-weight: 800;
   box-shadow: none;
 }
 
 :deep(.el-button--primary:not(.is-link):hover) {
-  border-color: #374151;
-  background: #374151;
-  color: #ffffff;
+  border-color: #27272A;
+  background: #27272A;
+  color: #FFFFFF;
 }
 
 :deep(.el-button--default) {
   height: 36px;
   padding: 0 18px;
   border: 1px solid #d8dee8;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #ffffff;
-  color: #4b5563;
+  color: #3F3F46;
   font-weight: 700;
 }
 
 :deep(.el-button--default:hover) {
-  border-color: #9ca3af;
-  background: #f9fafb;
-  color: #111827;
+  border-color: #71717A;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 :deep(.el-button--primary.is-link) {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #E4E4E7;
   border-radius: 9px;
-  background: #ffffff;
-  color: #111827;
+  background: #18181B;
+  color: #FFFFFF;
   font-weight: 800;
 }
 
 :deep(.el-button--primary.is-link:hover) {
-  border-color: #9ca3af;
-  background: #f3f4f6;
-  color: #111827;
+  border-color: #27272A;
+  background: #27272A;
+  color: #FFFFFF;
 }
 
 :deep(.el-button.is-link.is-danger),
@@ -1492,20 +1492,20 @@ defineExpose({
 }
 
 .host-tag {
-  border-color: #d1d5db;
-  background: #f3f4f6;
-  color: #111827;
+  border-color: #E4E4E7;
+  background: #F4F4F5;
+  color: #18181B;
   font-weight: 700;
 }
 
 .kv-item:hover {
-  border-color: #9ca3af;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+  border-color: #71717A;
+  box-shadow: var(--shadow-sm);
 }
 
 .empty-state {
   border-color: #d8dee8;
-  background: #f9fafb;
+  background: #FAFAFA;
 }
 
 .dialog-footer {

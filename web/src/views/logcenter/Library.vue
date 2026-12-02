@@ -225,22 +225,22 @@ onMounted(loadData)
 <style scoped>
 .storage-panel { padding: 20px; }
 .library-tabs :deep(.el-tabs__header) { margin: 0 0 16px; padding: 0 4px; }
-.library-tabs :deep(.el-tabs__item) { height: 42px; color: #667085; font-size: 14px; }
-.library-tabs :deep(.el-tabs__item.is-active) { color: #111827; font-weight: 650; }
-.library-tabs :deep(.el-tabs__active-bar) { height: 2px; background: #111827; }
+.library-tabs :deep(.el-tabs__item) { height: 42px; color: #71717A; font-size: 14px; }
+.library-tabs :deep(.el-tabs__item.is-active) { color: #18181B; font-weight: 650; }
+.library-tabs :deep(.el-tabs__active-bar) { height: 2px; background: #18181B; }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
-.panel-head h3 { margin: 0; color: #111827; font-size: 15px; }
-.panel-head p { margin: 6px 0 0; color: #667085; font-size: 13px; }
-.storage-summary { display: flex; align-items: center; gap: 16px; color: #667085; font-size: 12px; }
+.panel-head h3 { margin: 0; color: #18181B; font-size: 15px; }
+.panel-head p { margin: 6px 0 0; color: #71717A; font-size: 13px; }
+.storage-summary { display: flex; align-items: center; gap: 16px; color: #71717A; font-size: 12px; }
 .storage-summary span { display: inline-flex; align-items: center; gap: 6px; }
-.summary-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+.summary-dot { width: 7px; height: 7px; border-radius: 50%; background: #71717A; }
 .summary-dot.healthy { background: #22c55e; }
 .storage-empty-tip { margin-bottom: 16px; }
 .storage-name { display: flex; align-items: center; gap: 8px; }
-.storage-name strong { color: #111827; }
+.storage-name strong { color: #18181B; }
 .storage-name span { padding: 2px 6px; border-radius: 4px; background: #eef2ff; color: #4338ca; font-size: 11px; }
 .storage-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-.form-tip { margin-top: 6px; color: #98a2b3; font-size: 12px; line-height: 1.5; }
+.form-tip { margin-top: 6px; color: #71717A; font-size: 12px; line-height: 1.5; }
 .full { width: 100%; }
 @media (max-width: 760px) { .storage-form-grid { grid-template-columns: 1fr; } }
 </style>

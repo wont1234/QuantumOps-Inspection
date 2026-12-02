@@ -212,7 +212,7 @@ const getSchedulingTypeLabel = (type: string) => {
 .scheduling-radio-item {
   margin: 0 !important;
   padding: 12px 24px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   background: #fff;
   transition: all 0.3s;
@@ -221,24 +221,24 @@ const getSchedulingTypeLabel = (type: string) => {
 }
 
 .scheduling-radio-item:hover {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: #E4E4E7;
+  background: #F4F4F5;
 }
 
 .scheduling-radio-item.is-checked {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: #E4E4E7;
+  background: #F4F4F5;
 }
 
 .radio-label {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .scheduling-type-tip {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   margin-top: 8px;
 }
 
@@ -256,13 +256,13 @@ const getSchedulingTypeLabel = (type: string) => {
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .match-rules-header span {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .match-rules-list {
@@ -273,15 +273,15 @@ const getSchedulingTypeLabel = (type: string) => {
 
 .match-rule-item {
   background: #f8f9fa;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 20px;
   transition: all 0.3s;
 }
 
 .match-rule-item:hover {
-  border-color: #409eff;
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.1);
 }
 
 .rule-row {
@@ -304,7 +304,7 @@ const getSchedulingTypeLabel = (type: string) => {
 .form-grid-label {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .grid-input {
@@ -315,7 +315,7 @@ const getSchedulingTypeLabel = (type: string) => {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid #E4E4E7;
 }
 
 .label-option {
@@ -325,16 +325,16 @@ const getSchedulingTypeLabel = (type: string) => {
 }
 
 .label-key {
-  color: #303133;
+  color: #18181B;
   font-weight: 500;
 }
 
 .label-separator {
-  color: #909399;
+  color: #71717A;
 }
 
 .label-value {
-  color: #606266;
+  color: #3F3F46;
   font-size: 12px;
 }
 </style>

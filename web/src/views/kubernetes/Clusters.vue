@@ -1857,20 +1857,20 @@ watch(paginatedClusterList, () => {
   gap: 16px;
   padding: 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   transition: all 0.3s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 .stat-icon {
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1879,27 +1879,27 @@ watch(paginatedClusterList, () => {
 }
 
 .stat-icon-blue {
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
-  color: #d4af37;
-  border: 1px solid #d4af37;
+  background: #F4F4F5;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .stat-icon-green {
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-  color: #d4af37;
-  border: 1px solid #d4af37;
+  background: #F4F4F5;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .stat-orange {
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
-  color: #d4af37;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .stat-icon-purple {
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-  color: #d4af37;
-  border: 1px solid #d4af37;
+  background: #F4F4F5;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .stat-content {
@@ -1908,14 +1908,14 @@ watch(paginatedClusterList, () => {
 
 .stat-label {
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   margin-bottom: 8px;
 }
 
 .stat-value {
   font-size: 28px;
   font-weight: 700;
-  color: #d4af37;
+  color: #18181B;
   line-height: 1;
 }
 
@@ -1927,8 +1927,8 @@ watch(paginatedClusterList, () => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -1940,29 +1940,29 @@ watch(paginatedClusterList, () => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -1973,20 +1973,20 @@ watch(paginatedClusterList, () => {
 }
 
 .sync-button {
-  background: linear-gradient(135deg, #67C23A 0%, #85CE61 100%);
-  color: #fff;
+  background: #ECFDF5;
+  color: #18181B;
   border: none;
   font-weight: 500;
   padding: 10px 20px;
   font-size: 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 8px rgba(103, 194, 58, 0.2);
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(103, 194, 58, 0.4);
-    background: linear-gradient(135deg, #85CE61 0%, #67C23A 100%);
+    box-shadow: var(--shadow-sm);
+    background: #ECFDF5;
   }
 
   &:active {
@@ -2003,9 +2003,9 @@ watch(paginatedClusterList, () => {
   padding: 16px 24px;
   margin-bottom: 16px;
   background: #fff;
-  border: 2px solid rgba(212, 175, 55, 0.3);
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.15);
+  border: 2px solid rgba(24, 24, 27, 0.12);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -2027,7 +2027,7 @@ watch(paginatedClusterList, () => {
 
 .batch-actions-left :deep(.el-checkbox__label) {
   font-size: 15px;
-  color: #1a1a1a;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -2049,7 +2049,7 @@ watch(paginatedClusterList, () => {
 }
 
 .batch-actions-left :deep(.el-checkbox__inner) {
-  border: 2px solid #d4af37;
+  border: 2px solid #E4E4E7;
   background: #ffffff;
   width: 22px;
   height: 22px;
@@ -2063,18 +2063,18 @@ watch(paginatedClusterList, () => {
 }
 
 .batch-actions-left :deep(.el-checkbox__inner:hover) {
-  border-color: #c9a227;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.12);
 }
 
 .batch-actions-left :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .batch-actions-left :deep(.el-checkbox__input.is-indeterminate .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .batch-actions-left :deep(.el-checkbox__input.is-checked .el-checkbox__inner::after) {
@@ -2095,7 +2095,7 @@ watch(paginatedClusterList, () => {
 
 .batch-actions-left :deep(.el-checkbox__label) {
   font-size: 15px;
-  color: #1a1a1a;
+  color: #18181B;
   font-weight: 600;
   line-height: 22px;
   padding-left: 8px;
@@ -2103,7 +2103,7 @@ watch(paginatedClusterList, () => {
 
 .selected-count {
   font-size: 15px;
-  color: #1a1a1a;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -2115,20 +2115,20 @@ watch(paginatedClusterList, () => {
 }
 
 .batch-actions-right .el-button {
-  border-radius: 8px;
+  border-radius: 6px;
   font-weight: 600;
   font-size: 14px;
   padding: 10px 18px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   border: 2px solid;
-  background: #1a1a1a;
-  color: #ffffff;
-  border-color: #1a1a1a;
+  background: #F4F4F5;
+  color: #18181B;
+  border-color: #E4E4E7;
 }
 
 .batch-actions-right .el-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sm);
   background: #333333;
   border-color: #333333;
   color: #ffffff;
@@ -2140,9 +2140,9 @@ watch(paginatedClusterList, () => {
 .batch-actions-right .el-button--info,
 .batch-actions-right .el-button--danger,
 .batch-actions-right .el-button--success {
-  background: #1a1a1a;
-  border-color: #1a1a1a;
-  color: #ffffff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .batch-actions-right .el-button--primary:hover,
@@ -2150,31 +2150,31 @@ watch(paginatedClusterList, () => {
 .batch-actions-right .el-button--info:hover,
 .batch-actions-right .el-button--danger:hover,
 .batch-actions-right .el-button--success:hover {
-  background: #333333;
-  border-color: #333333;
-  color: #ffffff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  background: #27272A;
+  border-color: #27272A;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
 }
 
 /* 表格复选框金色样式 */
 .modern-table :deep(.el-checkbox__inner) {
-  border: 2px solid #d4af37;
+  border: 2px solid #E4E4E7;
   background: #ffffff;
   border-radius: 4px;
 }
 
 .modern-table :deep(.el-checkbox__inner:hover) {
-  border-color: #c9a227;
+  border-color: #E4E4E7;
 }
 
 .modern-table :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .modern-table :deep(.el-checkbox__input.is-indeterminate .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .modern-table :deep(.el-checkbox__input.is-checked .el-checkbox__inner::after) {
@@ -2191,8 +2191,8 @@ watch(paginatedClusterList, () => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2219,9 +2219,9 @@ watch(paginatedClusterList, () => {
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -2230,8 +2230,8 @@ watch(paginatedClusterList, () => {
 }
 
 .search-btn {
-  background: #000;
-  border-color: #000;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
 }
 
 .search-btn:hover {
@@ -2242,8 +2242,8 @@ watch(paginatedClusterList, () => {
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -2261,7 +2261,7 @@ watch(paginatedClusterList, () => {
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -2269,7 +2269,7 @@ watch(paginatedClusterList, () => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .modern-table :deep(.el-button--link) {
@@ -2277,13 +2277,13 @@ watch(paginatedClusterList, () => {
 }
 
 .cluster-name-link {
-  color: #303133 !important;
+  color: #18181B !important;
   font-size: 14px;
   font-weight: 500;
 }
 
 .cluster-name-link:hover {
-  color: #409eff !important;
+  color: #18181B !important;
 }
 
 .modern-table :deep(.el-tag) {
@@ -2294,31 +2294,31 @@ watch(paginatedClusterList, () => {
 
 /* 搜索框样式优化 */
 .search-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
   background-color: #fff;
 }
 
 .search-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .search-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.25);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar :deep(.el-select .el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表头图标 */
@@ -2333,11 +2333,11 @@ watch(paginatedClusterList, () => {
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .header-icon-purple {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 操作按钮 */
@@ -2362,13 +2362,13 @@ watch(paginatedClusterList, () => {
 }
 
 .action-btn:hover {
-  background-color: #f5f7fa;
+  background-color: #FAFAFA;
   transform: scale(1.1);
 }
 
 .action-auth:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-sync:hover {
@@ -2378,7 +2378,7 @@ watch(paginatedClusterList, () => {
 
 .action-edit:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -2387,28 +2387,28 @@ watch(paginatedClusterList, () => {
 }
 
 .black-button {
-  background: #111827 !important;
-  color: #ffffff !important;
-  border-color: #111827 !important;
-  border-radius: 10px;
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 18px;
   font-weight: 600;
-  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.12);
+  box-shadow: var(--shadow-xs);
 }
 
 .black-button:hover {
-  background: #1f2937 !important;
-  border-color: #1f2937 !important;
+  background: #27272A !important;
+  border-color: #27272A !important;
   transform: translateY(-1px);
 }
 
 .form-section {
   margin-bottom: 16px;
   padding: 18px 20px 4px;
-  border: 1px solid #e5e9f2;
-  border-radius: 14px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #ffffff;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .form-section:last-of-type {
@@ -2418,7 +2418,7 @@ watch(paginatedClusterList, () => {
 .section-title {
   font-size: 14px;
   font-weight: 700;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 16px;
   display: flex;
   align-items: center;
@@ -2430,7 +2430,7 @@ watch(paginatedClusterList, () => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #111827;
+  background: #18181B;
   box-shadow: 0 0 0 5px rgba(17, 24, 39, 0.08);
   flex-shrink: 0;
 }
@@ -2439,9 +2439,9 @@ watch(paginatedClusterList, () => {
   display: flex;
   width: 100%;
   border: 1px solid #d7deea;
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
-  background-color: #1f2937;
+  background-color: #18181B;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
@@ -2449,8 +2449,8 @@ watch(paginatedClusterList, () => {
   display: flex;
   flex-direction: column;
   padding: 12px 8px;
-  background-color: #111827;
-  border-right: 1px solid #374151;
+  background-color: #18181B;
+  border-right: 1px solid #3F3F46;
   user-select: none;
   min-width: 40px;
   text-align: right;
@@ -2460,7 +2460,7 @@ watch(paginatedClusterList, () => {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'source-code-pro', monospace;
   font-size: 13px;
   line-height: 1.6;
-  color: #6b7280;
+  color: #71717A;
   min-height: 20.8px;
 }
 
@@ -2471,8 +2471,8 @@ watch(paginatedClusterList, () => {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'source-code-pro', monospace;
   font-size: 13px;
   line-height: 1.6;
-  color: #d1d5db;
-  background-color: #1f2937;
+  color: #E4E4E7;
+  background-color: #18181B;
   border: none;
   outline: none;
   resize: vertical;
@@ -2480,11 +2480,11 @@ watch(paginatedClusterList, () => {
 }
 
 .code-textarea::placeholder {
-  color: #6b7280;
+  color: #71717A;
 }
 
 .code-textarea:focus {
-  background-color: #1f2937;
+  background-color: #18181B;
   color: #e5e7eb;
 }
 
@@ -2494,15 +2494,15 @@ watch(paginatedClusterList, () => {
   gap: 6px;
   margin-top: 8px;
   padding: 10px 12px;
-  background-color: #f8fafc;
-  border: 1px solid #e5e9f2;
-  border-radius: 10px;
+  background-color: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   font-size: 12px;
-  color: #667085;
+  color: #71717A;
 }
 
 .code-tip .el-icon {
-  color: #111827;
+  color: #18181B;
   font-size: 14px;
 }
 
@@ -2519,8 +2519,8 @@ watch(paginatedClusterList, () => {
   gap: 14px;
   padding: 16px 18px;
   margin-bottom: 16px;
-  border: 1px solid #e5e9f2;
-  border-radius: 16px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #ffffff;
 }
 
@@ -2528,13 +2528,13 @@ watch(paginatedClusterList, () => {
 .credential-overview-icon {
   width: 46px;
   height: 46px;
-  border-radius: 14px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  background: #111827;
-  border: 1px solid #111827;
+  color: #18181B;
+  background: #18181B;
+  border: 1px solid #18181B;
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -2544,25 +2544,25 @@ watch(paginatedClusterList, () => {
   font-size: 17px;
   line-height: 1.4;
   font-weight: 700;
-  color: #111827;
+  color: #18181B;
 }
 
 .cluster-dialog-hero-desc,
 .credential-overview-desc {
   margin-top: 4px;
   font-size: 13px;
-  color: #667085;
+  color: #71717A;
 }
 
 .cluster-form :deep(.el-form-item__label) {
-  color: #344054;
+  color: #3F3F46;
   font-weight: 600;
 }
 
 .cluster-form :deep(.el-input__wrapper),
 .cluster-form :deep(.el-textarea__inner),
 .cluster-form :deep(.el-select__wrapper) {
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: 0 0 0 1px #d7deea inset;
 }
 
@@ -2575,33 +2575,33 @@ watch(paginatedClusterList, () => {
 .cluster-form :deep(.el-input__wrapper.is-focus),
 .cluster-form :deep(.el-textarea__inner:focus),
 .cluster-form :deep(.el-select__wrapper.is-focused) {
-  box-shadow: 0 0 0 1px #111827 inset, 0 0 0 3px rgba(17, 24, 39, 0.08);
+  box-shadow: 0 0 0 1px #18181B inset, 0 0 0 3px rgba(17, 24, 39, 0.08);
 }
 
 .cluster-form :deep(.el-radio-button__inner) {
   border-color: #d7deea;
-  color: #475467;
+  color: #3F3F46;
   font-weight: 600;
 }
 
 .cluster-form :deep(.el-radio-button__inner:hover) {
-  color: #111827;
-  border-color: #111827;
+  color: #18181B;
+  border-color: #18181B;
 }
 
 .cluster-form :deep(.el-radio-button:first-child .el-radio-button__inner) {
-  border-radius: 10px 0 0 10px;
+  border-radius: 6px 0 0 6px;
 }
 
 .cluster-form :deep(.el-radio-button:last-child .el-radio-button__inner) {
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 6px 6px 0;
 }
 
 .cluster-form :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-  background: #111827;
-  border-color: #111827;
-  color: #ffffff;
-  box-shadow: -1px 0 0 0 #111827;
+  background: #18181B;
+  border-color: #18181B;
+  color: #18181B;
+  box-shadow: -1px 0 0 0 #18181B;
 }
 
 .upload-row {
@@ -2615,9 +2615,9 @@ watch(paginatedClusterList, () => {
 }
 
 .upload-row :deep(.el-button) {
-  background: #111827;
-  border-color: #111827;
-  color: #ffffff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #18181B;
 }
 
 .upload-row :deep(.el-button:hover),
@@ -2630,21 +2630,21 @@ watch(paginatedClusterList, () => {
 .tls-tip {
   margin-left: 12px;
   font-size: 12px;
-  color: #667085;
+  color: #71717A;
   padding: 5px 10px;
   border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #e5e9f2;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
 }
 
 .cluster-submit-button {
-  border-radius: 10px;
+  border-radius: 6px;
   font-weight: 700;
   padding: 10px 20px;
-  background: #111827;
-  border-color: #111827;
-  color: #ffffff;
-  box-shadow: 0 10px 20px rgba(17, 24, 39, 0.16);
+  background: #18181B;
+  border-color: #18181B;
+  color: #18181B;
+  box-shadow: var(--shadow-xs);
 }
 
 .cluster-submit-button:hover {
@@ -2663,8 +2663,8 @@ watch(paginatedClusterList, () => {
 
 .credential-description {
   margin-bottom: 16px;
-  border: 1px solid #e5e9f2;
-  border-radius: 14px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -2674,13 +2674,13 @@ watch(paginatedClusterList, () => {
 
 .credential-description :deep(.el-descriptions__label) {
   width: 130px;
-  background: #f8fafc !important;
-  color: #475467;
+  background: #FAFAFA !important;
+  color: #3F3F46;
   font-weight: 700;
 }
 
 .credential-description :deep(.el-descriptions__content) {
-  color: #111827;
+  color: #18181B;
   font-weight: 500;
 }
 
@@ -2698,7 +2698,7 @@ watch(paginatedClusterList, () => {
   gap: 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: #18181B;
 }
 
 .credential-toolbar-actions {
@@ -2721,7 +2721,7 @@ watch(paginatedClusterList, () => {
   gap: 8px;
   font-weight: 500;
   font-size: 15px;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 12px;
 }
 
@@ -2751,7 +2751,7 @@ watch(paginatedClusterList, () => {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
   font-size: 12px;
   line-height: 1.5;
-  background-color: #f5f7fa;
+  background-color: #FAFAFA;
 }
 
 .no-credential-tip {
@@ -2773,13 +2773,13 @@ watch(paginatedClusterList, () => {
 
 .tab-icon {
   font-size: 16px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 :deep(.el-tabs__item) {
   &.is-active {
     .tab-icon {
-      color: #d4af37;
+      color: #18181B;
     }
   }
 }
@@ -2794,17 +2794,17 @@ watch(paginatedClusterList, () => {
 
   .el-message-box__btns {
     .el-button--primary {
-      background: #f56c6c;
-      border-color: #f56c6c;
+      background: #18181B;
+      border-color: #18181B;
 
       &:hover {
-        background: #f78989;
-        border-color: #f78989;
+        background: #27272A;
+        border-color: #27272A;
       }
 
       &:active {
-        background: #dd6161;
-        border-color: #dd6161;
+        background: #27272A;
+        border-color: #27272A;
       }
     }
   }
@@ -2821,7 +2821,7 @@ watch(paginatedClusterList, () => {
 
 :deep(.cluster-edit-dialog),
 :deep(.cluster-config-dialog) {
-  border-radius: 18px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -2829,12 +2829,12 @@ watch(paginatedClusterList, () => {
 :deep(.cluster-config-dialog .el-dialog__header) {
   padding: 22px 28px 16px;
   margin-right: 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 :deep(.cluster-edit-dialog .el-dialog__title),
 :deep(.cluster-config-dialog .el-dialog__title) {
-  color: #111827;
+  color: #18181B;
   font-size: 20px;
   font-weight: 800;
 }
@@ -2844,13 +2844,13 @@ watch(paginatedClusterList, () => {
   max-height: 70vh;
   overflow-y: auto;
   padding: 20px 28px 18px;
-  background: #fbfcfe;
+  background: #FAFAFA;
 }
 
 :deep(.cluster-edit-dialog .el-dialog__footer),
 :deep(.cluster-config-dialog .el-dialog__footer) {
   padding: 16px 28px 20px;
-  border-top: 1px solid #eef2f7;
+  border-top: 1px solid #F4F4F5;
   background: #ffffff;
 }
 </style>

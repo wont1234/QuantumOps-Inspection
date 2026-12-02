@@ -371,26 +371,26 @@ onMounted(() => {
 .mfa-icon {
   width: 64px;
   height: 64px;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
-  border-radius: 16px;
+  background: #FAFAFA;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 28px;
-  border: 2px solid #d4af37;
+  border: 2px solid #E4E4E7;
 }
 
 .mfa-title h2 {
   margin: 0 0 8px 0;
   font-size: 24px;
-  color: #303133;
+  color: #18181B;
 }
 
 .mfa-title p {
   margin: 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
 }
 
 .mfa-content {
@@ -405,19 +405,19 @@ onMounted(() => {
   gap: 20px;
   padding: 24px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
+  border: 1px solid #E4E4E7;
 }
 
 .mfa-status-card.disabled {
   border-color: #e6a23c;
-  background: linear-gradient(135deg, #fdf6ec 0%, #fff 100%);
+  background: #FAFAFA;
 }
 
 .mfa-status-card.enabled {
   border-color: #67c23a;
-  background: linear-gradient(135deg, #f0f9eb 0%, #fff 100%);
+  background: #FAFAFA;
 }
 
 .status-icon {
@@ -444,13 +444,13 @@ onMounted(() => {
 .status-info h3 {
   margin: 0 0 8px 0;
   font-size: 18px;
-  color: #303133;
+  color: #18181B;
 }
 
 .status-info p {
   margin: 0;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .status-actions {
@@ -461,15 +461,15 @@ onMounted(() => {
 .mfa-info-card {
   padding: 24px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
+  border: 1px solid #E4E4E7;
 }
 
 .mfa-info-card h4 {
   margin: 0 0 16px 0;
   font-size: 16px;
-  color: #303133;
+  color: #18181B;
 }
 
 .mfa-info-card ol {
@@ -479,7 +479,7 @@ onMounted(() => {
 
 .mfa-info-card li {
   margin-bottom: 8px;
-  color: #606266;
+  color: #3F3F46;
   font-size: 14px;
   line-height: 1.6;
 }
@@ -490,7 +490,7 @@ onMounted(() => {
   gap: 8px;
   padding: 12px 16px;
   background: #fdf6ec;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 13px;
   color: #e6a23c;
 }
@@ -511,13 +511,13 @@ onMounted(() => {
 .setup-step h4 {
   margin: 0 0 12px 0;
   font-size: 16px;
-  color: #303133;
+  color: #18181B;
 }
 
 .setup-step p {
   margin: 0 0 16px 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
 }
 
 .qr-code-container {
@@ -529,8 +529,8 @@ onMounted(() => {
 .qr-code {
   width: 200px;
   height: 200px;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
 }
 
 .qr-loading {
@@ -540,13 +540,13 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .loading-icon {
   font-size: 32px;
-  color: #d4af37;
+  color: #18181B;
   animation: spin 1s linear infinite;
 }
 
@@ -561,16 +561,16 @@ onMounted(() => {
   justify-content: center;
   gap: 8px;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .manual-code code {
   padding: 4px 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
   font-family: monospace;
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
 }
 
 .verify-input {
@@ -597,7 +597,7 @@ onMounted(() => {
 
 .disable-content p {
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
   margin-bottom: 20px;
 }
 
@@ -609,7 +609,7 @@ onMounted(() => {
 
 .backup-icon {
   font-size: 48px;
-  color: #d4af37;
+  color: #18181B;
   margin-bottom: 16px;
 }
 
@@ -619,8 +619,8 @@ onMounted(() => {
   gap: 12px;
   margin: 20px 0;
   padding: 16px;
-  background: #f5f7fa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .backup-code-item {
@@ -629,8 +629,8 @@ onMounted(() => {
   border-radius: 4px;
   font-family: monospace;
   font-size: 16px;
-  color: #303133;
-  border: 1px solid #ebeef5;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 /* 响应式 */

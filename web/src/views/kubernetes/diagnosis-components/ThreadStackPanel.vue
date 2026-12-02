@@ -413,7 +413,7 @@ watch(() => props.attached, (newVal) => {
 
 .input-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
 }
 
@@ -429,7 +429,7 @@ watch(() => props.attached, (newVal) => {
   width: 320px;
   flex-shrink: 0;
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -440,17 +440,17 @@ watch(() => props.attached, (newVal) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .thread-info {
   font-size: 12px;
   font-weight: normal;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .thread-list {
@@ -470,12 +470,12 @@ watch(() => props.attached, (newVal) => {
 }
 
 .thread-item:hover {
-  background: #f5f7fa;
+  background: #FAFAFA;
 }
 
 .thread-item.active {
-  background: #ecf5ff;
-  border-left: 3px solid #409eff;
+  background: #F4F4F5;
+  border-left: 3px solid #E4E4E7;
 }
 
 .thread-item.blocked {
@@ -489,7 +489,7 @@ watch(() => props.attached, (newVal) => {
 .thread-id {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 12px;
-  color: #409eff;
+  color: #18181B;
   font-weight: 600;
   min-width: 35px;
 }
@@ -497,7 +497,7 @@ watch(() => props.attached, (newVal) => {
 .thread-name {
   flex: 1;
   font-size: 12px;
-  color: #303133;
+  color: #18181B;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -507,7 +507,7 @@ watch(() => props.attached, (newVal) => {
 .stack-section {
   flex: 1;
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   display: flex;
   flex-direction: column;

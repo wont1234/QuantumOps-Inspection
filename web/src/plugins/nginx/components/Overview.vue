@@ -937,8 +937,8 @@ onUnmounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -950,29 +950,29 @@ onUnmounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .last-refresh-time {
@@ -993,8 +993,8 @@ onUnmounted(() => {
 .empty-tip {
   padding: 80px 0;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 /* 顶部区域: 活跃访客 + 核心指标 */
@@ -1006,15 +1006,15 @@ onUnmounted(() => {
 }
 
 .active-visitors-card {
-  background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   padding: 24px 20px;
-  color: #fff;
+  color: #18181B;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 12px rgba(64, 158, 255, 0.25);
+  box-shadow: var(--shadow-xs);
 }
 
 .av-number {
@@ -1037,9 +1037,9 @@ onUnmounted(() => {
 
 .core-metrics-panel {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .metrics-grid {
@@ -1060,14 +1060,14 @@ onUnmounted(() => {
 
 .metric-header {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   margin-bottom: 8px;
 }
 
 .metric-main {
   font-size: 28px;
   font-weight: 700;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 10px;
 }
 
@@ -1081,11 +1081,11 @@ onUnmounted(() => {
 }
 
 .sub-label {
-  color: #909399;
+  color: #71717A;
 }
 
 .sub-value {
-  color: #606266;
+  color: #3F3F46;
 }
 
 .predict-up {
@@ -1126,9 +1126,9 @@ onUnmounted(() => {
 
 .chart-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .chart-header {
@@ -1144,7 +1144,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .chart-content {
@@ -1170,9 +1170,9 @@ onUnmounted(() => {
   font-size: 13px;
 }
 
-.vs-label { color: #909399; }
-.vs-value { font-weight: 600; color: #303133; }
-.vs-pct { color: #909399; font-size: 12px; }
+.vs-label { color: #71717A; }
+.vs-value { font-weight: 600; color: #18181B; }
+.vs-pct { color: #71717A; font-size: 12px; }
 
 /* 三列区域: 来路 | 受访页 | 入口页 */
 .three-column-section {
@@ -1184,9 +1184,9 @@ onUnmounted(() => {
 
 .list-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .list-header {
@@ -1199,7 +1199,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .list-body {
@@ -1209,7 +1209,7 @@ onUnmounted(() => {
 
 .list-empty {
   text-align: center;
-  color: #909399;
+  color: #71717A;
   padding: 40px 0;
   font-size: 13px;
 }
@@ -1220,7 +1220,7 @@ onUnmounted(() => {
   gap: 8px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #fafafa;
+  border-bottom: 1px solid #FAFAFA;
 }
 
 .list-item:last-child {
@@ -1229,7 +1229,7 @@ onUnmounted(() => {
 
 .list-item-name {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1239,7 +1239,7 @@ onUnmounted(() => {
 .list-item-value {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   text-align: right;
   grid-column: 2;
 }
@@ -1247,13 +1247,13 @@ onUnmounted(() => {
 .list-item-bar {
   grid-column: 1 / -1;
   height: 4px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 2px;
 }
 
 .list-item-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #d4af37, #c9a227);
+  background: #FAFAFA;
   border-radius: 2px;
   transition: width 0.3s;
 }
@@ -1287,7 +1287,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   padding: 8px 4px;
-  border-bottom: 1px solid #fafafa;
+  border-bottom: 1px solid #FAFAFA;
   font-size: 13px;
 }
 
@@ -1299,34 +1299,34 @@ onUnmounted(() => {
   width: 24px;
   height: 24px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .geo-item:nth-child(1) .geo-rank {
-  background: linear-gradient(135deg, #f6c052 0%, #e6a723 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .geo-item:nth-child(2) .geo-rank {
-  background: linear-gradient(135deg, #a0a0a0 0%, #808080 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .geo-item:nth-child(3) .geo-rank {
-  background: linear-gradient(135deg, #cd7f32 0%, #b87333 100%);
-  color: #fff;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .geo-name {
   flex: 1;
-  color: #303133;
+  color: #18181B;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1334,11 +1334,11 @@ onUnmounted(() => {
 
 .geo-count {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .geo-pct {
-  color: #909399;
+  color: #71717A;
   width: 50px;
   text-align: right;
 }
@@ -1366,16 +1366,16 @@ onUnmounted(() => {
 
 .ds-label {
   flex: 1;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .ds-value {
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .ds-pct {
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 

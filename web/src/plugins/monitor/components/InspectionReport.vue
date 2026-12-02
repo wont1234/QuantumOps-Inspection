@@ -555,7 +555,7 @@ onMounted(() => {
       margin: 0;
       font-size: 20px;
       font-weight: 600;
-      color: #111827;
+      color: #18181B;
     }
   }
 
@@ -563,7 +563,7 @@ onMounted(() => {
     margin-bottom: 16px;
 
     .daily-card {
-      background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+      background: #FAFAFA;
       border: 1px solid #bbf7d0;
 
       .daily-header {
@@ -604,7 +604,7 @@ onMounted(() => {
 
           .score-unit {
             font-size: 13px;
-            color: #6b7280;
+            color: #71717A;
           }
         }
 
@@ -618,14 +618,14 @@ onMounted(() => {
 
             .m-label {
               font-size: 12px;
-              color: #6b7280;
+              color: #71717A;
               margin-bottom: 4px;
             }
 
             .m-val {
               font-size: 16px;
               font-weight: 600;
-              color: #1f2937;
+              color: #18181B;
 
               &.success { color: #16a34a; }
               &.warning { color: #d97706; }

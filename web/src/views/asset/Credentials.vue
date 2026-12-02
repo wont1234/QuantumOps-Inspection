@@ -457,8 +457,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   flex-shrink: 0;
 }
 
@@ -471,29 +471,29 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -507,8 +507,8 @@ onMounted(() => {
 .filter-bar {
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -532,27 +532,27 @@ onMounted(() => {
 }
 
 .filter-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   transition: all 0.3s ease;
 }
 
 .filter-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .filter-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .reset-btn {
-  background: #f5f7fa;
-  border-color: #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #3F3F46;
 }
 
 .reset-btn:hover {
@@ -564,8 +564,8 @@ onMounted(() => {
 .table-wrapper {
   flex: 1;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -584,7 +584,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .name-cell {
@@ -600,7 +600,7 @@ onMounted(() => {
 
 .name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .usage-cell {
@@ -611,7 +611,7 @@ onMounted(() => {
 
 .usage-count {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .text-muted {
@@ -653,7 +653,7 @@ onMounted(() => {
 
 .action-edit:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -673,17 +673,17 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 /* 对话框样式 */
@@ -694,7 +694,7 @@ onMounted(() => {
 }
 
 :deep(.credential-dialog) {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 :deep(.credential-dialog .el-dialog__header) {
@@ -738,8 +738,8 @@ onMounted(() => {
 .page-header,
 .filter-bar,
 .table-wrapper {
-  border: 1px solid #e5e9f2;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+  border: 1px solid #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-header {
@@ -747,26 +747,26 @@ onMounted(() => {
   gap: 16px;
   margin-bottom: 0;
   padding: 18px 20px;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .page-title-icon {
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1px solid #E4E4E7;
   border-radius: 9px;
-  color: #111827;
-  background: rgba(255, 175, 53, 0.18);
+  color: #18181B;
+  background: #F4F4F5;
 }
 
 .page-title {
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   font-weight: 750;
 }
 
 .page-subtitle {
-  color: #667085;
+  color: #71717A;
 }
 
 .header-actions,
@@ -778,8 +778,8 @@ onMounted(() => {
 .filter-bar {
   margin-bottom: 0;
   padding: 14px 16px;
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-input {
@@ -794,47 +794,47 @@ onMounted(() => {
 .filter-bar :deep(.el-select__wrapper) {
   border: 0;
   border-radius: 7px;
-  box-shadow: 0 0 0 1px #e5e9f2 inset;
+  box-shadow: 0 0 0 1px #E4E4E7 inset;
 }
 
 .filter-bar :deep(.el-input__wrapper:hover),
 .filter-bar :deep(.el-select__wrapper:hover) {
-  box-shadow: 0 0 0 1px #d8dee9 inset;
+  box-shadow: 0 0 0 1px #E4E4E7 inset;
 }
 
 .filter-bar :deep(.el-input__wrapper.is-focus),
 .filter-bar :deep(.el-select__wrapper.is-focused) {
-  box-shadow: 0 0 0 1px #111827 inset, 0 0 0 3px rgba(255, 175, 53, 0.16);
+  box-shadow: 0 0 0 1px #18181B inset, 0 0 0 3px rgba(24, 24, 27, 0.12);
 }
 
 .table-wrapper {
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .modern-table :deep(.el-table__header th) {
-  background: #f8fafc !important;
-  color: #475467 !important;
+  background: #FAFAFA !important;
+  color: #3F3F46 !important;
 }
 
 .modern-table :deep(.el-table__body td) {
-  border-bottom-color: #edf1f7;
+  border-bottom-color: #F4F4F5;
 }
 
 .name {
-  color: #111827;
+  color: #18181B;
   font-weight: 650;
 }
 
 .usage-count,
 .text-muted {
-  color: #667085;
+  color: #71717A;
 }
 
 .black-button {
   height: 36px;
   padding: 0 14px;
   border-radius: 7px;
-  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12);
+  box-shadow: var(--shadow-xs);
 }
 
 .reset-btn {
@@ -849,16 +849,16 @@ onMounted(() => {
 
 .pagination-wrapper {
   min-height: 54px;
-  border-top-color: #edf1f7;
+  border-top-color: #F4F4F5;
 }
 
 :deep(.credential-dialog) {
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 :deep(.credential-dialog .el-dialog__header) {
-  background: #fbfcfe;
-  border-bottom-color: #edf1f7;
+  background: #FAFAFA;
+  border-bottom-color: #F4F4F5;
 }
 
 @media (max-width: 900px) {

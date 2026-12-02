@@ -231,7 +231,7 @@ const emit = defineEmits<{
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: #111827;
+  color: #18181B;
 }
 
 .affinity-action-buttons {
@@ -246,17 +246,17 @@ const emit = defineEmits<{
 .affinity-action-buttons :deep(.el-button) {
   height: 36px;
   padding: 0 16px;
-  border: 1px solid #111827;
-  border-radius: 8px;
-  background: #111827;
-  color: #ffffff;
+  border: 1px solid #18181B;
+  border-radius: 6px;
+  background: #18181B;
+  color: #18181B;
   font-weight: 700;
   box-shadow: none;
 }
 
 .affinity-action-buttons :deep(.el-button:hover) {
-  border-color: #374151;
-  background: #374151;
+  border-color: #3F3F46;
+  background: #3F3F46;
   color: #ffffff;
   box-shadow: none;
 }
@@ -264,7 +264,7 @@ const emit = defineEmits<{
 .affinity-config-container {
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
   margin-bottom: 20px;
   flex: 1;
@@ -294,22 +294,22 @@ const emit = defineEmits<{
 }
 
 .config-header-actions :deep(.el-button--primary) {
-  border-color: #111827;
-  background: #111827;
-  color: #ffffff;
+  border-color: #18181B;
+  background: #18181B;
+  color: #FFFFFF;
   box-shadow: none;
 }
 
 .config-header-actions :deep(.el-button--primary:hover) {
-  border-color: #374151;
-  background: #374151;
-  color: #ffffff;
+  border-color: #27272A;
+  background: #27272A;
+  color: #FFFFFF;
 }
 
 .config-header-actions :deep(.el-button--default) {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   background: #ffffff;
-  color: #374151;
+  color: #3F3F46;
 }
 
 .config-container-body {
@@ -322,7 +322,7 @@ const emit = defineEmits<{
   margin-bottom: 18px;
   padding: 18px;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
 }
 
@@ -334,7 +334,7 @@ const emit = defineEmits<{
   display: block;
   font-size: 14px;
   font-weight: 700;
-  color: #111827;
+  color: #18181B;
   margin-bottom: 12px;
 }
 
@@ -347,20 +347,20 @@ const emit = defineEmits<{
 .affinity-radio-item {
   margin: 0 !important;
   padding: 10px 18px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   background: #fff;
   transition: all 0.2s;
 }
 
 .affinity-radio-item:hover {
-  border-color: #111827;
-  background: #f9fafb;
+  border-color: #18181B;
+  background: #FAFAFA;
 }
 
 .affinity-radio-item.is-checked {
-  border-color: #111827;
-  background: #f9fafb;
+  border-color: #18181B;
+  background: #FAFAFA;
 }
 
 .full-width-input {
@@ -370,11 +370,11 @@ const emit = defineEmits<{
 .form-tip {
   margin-top: 8px;
   padding: 8px 12px;
-  background: #f9fafb;
-  border-left: 3px solid #111827;
+  background: #FAFAFA;
+  border-left: 3px solid #18181B;
   border-radius: 4px;
   font-size: 12px;
-  color: #4b5563;
+  color: #3F3F46;
   line-height: 1.5;
 }
 
@@ -388,18 +388,18 @@ const emit = defineEmits<{
 .section-header :deep(.el-button--primary) {
   height: 32px;
   padding: 0 14px;
-  border-color: #111827;
-  border-radius: 8px;
-  background: #111827;
-  color: #ffffff;
+  border-color: #18181B;
+  border-radius: 6px;
+  background: #18181B;
+  color: #FFFFFF;
   font-weight: 700;
   box-shadow: none;
 }
 
 .section-header :deep(.el-button--primary:hover) {
-  border-color: #374151;
-  background: #374151;
-  color: #ffffff;
+  border-color: #27272A;
+  background: #27272A;
+  color: #FFFFFF;
 }
 
 .expressions-list,
@@ -410,15 +410,15 @@ const emit = defineEmits<{
 }
 
 .expression-config-row {
-  background: #f9fafb;
+  background: #FAFAFA;
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid #e5e7eb;
   transition: all 0.2s;
 }
 
 .expression-config-row:hover {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   box-shadow: none;
 }
 
@@ -438,7 +438,7 @@ const emit = defineEmits<{
 .config-grid-label {
   font-size: 13px;
   font-weight: 700;
-  color: #4b5563;
+  color: #3F3F46;
 }
 
 .expression-config-actions {
@@ -453,8 +453,8 @@ const emit = defineEmits<{
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: #f9fafb;
-  border-radius: 10px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e5e7eb;
 }
 
@@ -466,7 +466,7 @@ const emit = defineEmits<{
 }
 
 .label-separator {
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
 }
 
@@ -489,19 +489,19 @@ const emit = defineEmits<{
 .header-title {
   font-size: 16px;
   font-weight: 800;
-  color: #111827;
+  color: #18181B;
 }
 
 .affinity-rule-card {
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border-radius: 6px;
   overflow: hidden;
   transition: all 0.2s;
 }
 
 .affinity-rule-card:hover {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   box-shadow: none;
 }
 
@@ -510,7 +510,7 @@ const emit = defineEmits<{
   justify-content: space-between;
   align-items: center;
   padding: 14px 18px;
-  background: #f9fafb;
+  background: #FAFAFA;
   border-bottom: 1px solid #e5e7eb;
 }
 
@@ -536,13 +536,13 @@ const emit = defineEmits<{
 .detail-label {
   font-size: 14px;
   font-weight: 700;
-  color: #4b5563;
+  color: #3F3F46;
   min-width: 100px;
 }
 
 .detail-value {
   font-size: 14px;
-  color: #111827;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -557,7 +557,7 @@ const emit = defineEmits<{
 .labels-title {
   font-size: 13px;
   font-weight: 700;
-  color: #4b5563;
+  color: #3F3F46;
   margin-bottom: 12px;
 }
 
@@ -568,24 +568,24 @@ const emit = defineEmits<{
   padding: 8px 12px;
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 6px;
   margin-bottom: 8px;
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 13px;
 }
 
 .exp-key {
-  color: #111827;
+  color: #18181B;
   font-weight: 700;
 }
 
 .exp-operator {
-  color: #2563eb;
+  color: #18181B;
   font-weight: 700;
 }
 
 .exp-values {
-  color: #4b5563;
+  color: #3F3F46;
 }
 
 .rule-labels-list {
@@ -600,7 +600,7 @@ const emit = defineEmits<{
   border: 1px solid #e5e7eb;
   border-radius: 999px;
   font-size: 12px;
-  color: #4b5563;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', monospace;
 }
 
@@ -610,7 +610,7 @@ const emit = defineEmits<{
   height: 32px;
   padding: 0;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff1f2;
   color: #dc2626;
   box-shadow: none;
@@ -629,18 +629,18 @@ const emit = defineEmits<{
 
 .affinity-wrapper :deep(.el-input__wrapper),
 .affinity-wrapper :deep(.el-select .el-input__wrapper) {
-  border-color: #d1d5db;
+  border-color: #E4E4E7;
   box-shadow: none;
 }
 
 .affinity-wrapper :deep(.el-input__wrapper:hover),
 .affinity-wrapper :deep(.el-select .el-input__wrapper:hover) {
-  border-color: #9ca3af;
+  border-color: #71717A;
 }
 
 .affinity-wrapper :deep(.el-input__wrapper.is-focus),
 .affinity-wrapper :deep(.el-select .el-input__wrapper.is-focus) {
-  border-color: #111827;
+  border-color: #18181B;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08);
 }
 </style>

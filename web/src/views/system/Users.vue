@@ -815,7 +815,7 @@ onMounted(() => {
   margin: 0;
   font-size: 18px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 .content-wrapper {
@@ -828,7 +828,7 @@ onMounted(() => {
 .dept-tree-panel {
   width: 280px;
   min-width: 280px;
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e6e6e6;
   border-radius: 4px;
   display: flex;
@@ -838,7 +838,7 @@ onMounted(() => {
 .panel-header {
   padding: 12px 16px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   border-bottom: 1px solid #e6e6e6;
   background-color: #fff;
   border-radius: 4px 4px 0 0;
@@ -848,7 +848,7 @@ onMounted(() => {
   flex: 1;
   padding: 12px;
   overflow-y: auto;
-  background-color: #fafafa;
+  background-color: #FAFAFA;
   font-size: 15px;
 }
 
@@ -869,7 +869,7 @@ onMounted(() => {
 }
 
 .node-count {
-  color: #909399;
+  color: #71717A;
   font-size: 14px;
 }
 
@@ -887,7 +887,7 @@ onMounted(() => {
   justify-content: space-between;
   padding: 10px 16px;
   margin-bottom: 16px;
-  background-color: #f0f9ff;
+  background-color: #F4F4F5;
   border: 1px solid #b3d8ff;
   border-radius: 4px;
 }
@@ -899,12 +899,12 @@ onMounted(() => {
 }
 
 .dept-path-text .label {
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
 .dept-path-text .path {
-  color: #409eff;
+  color: #18181B;
 }
 
 .search-form {
@@ -913,19 +913,19 @@ onMounted(() => {
 
 /* 黑色按钮样式 */
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .black-button:focus {
-  background-color: #000000 !important;
-  border-color: #000000 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 /* 用户对话框样式 */
@@ -948,17 +948,17 @@ onMounted(() => {
   border-bottom: 2px solid #f0f0f0;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .form-section-title .el-icon {
   font-size: 18px;
-  color: #409eff;
+  color: #18181B;
 }
 
 .form-tip {
   margin-top: 6px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -970,14 +970,14 @@ onMounted(() => {
 /* 树形选择器节点样式 */
 .tree-node-count {
   margin-left: 8px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
 /* 角色选择器选项样式 */
 .role-code {
   margin-left: 12px;
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -996,7 +996,7 @@ onMounted(() => {
 
 /* 输入框图标样式 */
 .user-form :deep(.el-input__prefix) {
-  color: #a8abb2;
+  color: #71717A;
 }
 
 /* 响应式对话框 */

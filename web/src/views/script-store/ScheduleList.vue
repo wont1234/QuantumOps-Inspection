@@ -696,13 +696,14 @@ onMounted(() => {
 .header-icon-box {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #e6f7ff, #bae7ff);
+  border-radius: 6px;
+  background: #F4F4F5;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  color: #1890ff;
+  color: #18181B;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
@@ -723,7 +724,7 @@ onMounted(() => {
   align-items: center;
   background: var(--el-bg-color-overlay);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 14px 20px;
   margin-bottom: 16px;
   gap: 24px;
@@ -749,7 +750,7 @@ onMounted(() => {
 .metric-value-sm {
   font-size: 14px;
   font-weight: 600;
-  color: #409eff;
+  color: #18181B;
 }
 
 .metric-divider {
@@ -820,7 +821,7 @@ onMounted(() => {
 
 .next-run-text {
   font-size: 13px;
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 

@@ -5591,8 +5591,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -5604,29 +5604,30 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: #000;
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -5641,22 +5642,22 @@ onMounted(() => {
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .black-button {
-  background: #000 !important;
-  color: #fff !important;
-  border: none !important;
-  border-radius: 8px;
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  border: #18181B !important;
+  border-radius: 6px;
   padding: 10px 20px;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .black-button:hover {
-  background: #333 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  background: #27272A !important;
+  box-shadow: var(--shadow-sm);
 }
 
 /* 上下文选择栏 */
@@ -5664,8 +5665,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .context-selectors {
@@ -5686,7 +5687,7 @@ onMounted(() => {
   gap: 6px;
   font-size: 14px;
   font-weight: 500;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
 }
 
@@ -5701,8 +5702,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   flex-wrap: wrap;
 }
 
@@ -5711,13 +5712,13 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: #1a1a1a;
-  color: #fff;
-  border-radius: 8px;
+  background: #F4F4F5;
+  color: #18181B;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.3s ease;
   user-select: none;
-  border: 2px solid #1a1a1a;
+  border: 2px solid #E4E4E7;
 }
 
 .type-tab:hover {
@@ -5727,15 +5728,15 @@ onMounted(() => {
 }
 
 .type-tab.active {
-  background: #d4af37;
-  color: #1a1a1a;
-  border-color: #d4af37;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+  background: #18181B;
+  color: #18181B;
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
   font-weight: 600;
 }
 
 .type-tab.active .type-icon {
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .type-icon {
@@ -5744,7 +5745,7 @@ onMounted(() => {
 }
 
 .type-tab.active .type-icon {
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 .type-label {
@@ -5766,8 +5767,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-section {
@@ -5808,7 +5809,7 @@ onMounted(() => {
   padding: 16px 24px;
   margin-bottom: 16px;
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1px solid #e0e0e0;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   animation: slideDown 0.3s ease-out;
@@ -5832,23 +5833,23 @@ onMounted(() => {
 
 .selected-count {
   font-size: 15px;
-  color: #1a1a1a;
+  color: #18181B;
   font-weight: 700;
   padding: 8px 16px;
   background: #ffffff;
-  border: 2px solid #d4af37;
-  border-radius: 8px;
+  border: 2px solid #E4E4E7;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .selected-count::before {
   content: '';
   width: 10px;
   height: 10px;
-  background: #d4af37;
+  background: #18181B;
   border-radius: 50%;
   animation: pulse 2s ease-in-out infinite;
 }
@@ -5874,18 +5875,18 @@ onMounted(() => {
 
 .batch-btn {
   padding: 10px 18px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 2px solid #1a1a1a;
-  background: #1a1a1a;
-  color: #ffffff;
+  border: 2px solid #E4E4E7;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 .batch-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sm);
   background: #333333;
   border-color: #333333;
   color: #ffffff;
@@ -5897,9 +5898,9 @@ onMounted(() => {
 .batch-btn.el-button--success,
 .batch-btn.el-button--info,
 .batch-btn.el-button--primary {
-  background: #1a1a1a;
-  border-color: #1a1a1a;
-  color: #ffffff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .batch-btn.el-button--danger:hover,
@@ -5907,10 +5908,10 @@ onMounted(() => {
 .batch-btn.el-button--success:hover,
 .batch-btn.el-button--info:hover,
 .batch-btn.el-button--primary:hover {
-  background: #333333;
-  border-color: #333333;
-  color: #ffffff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  background: #27272A;
+  border-color: #27272A;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
 }
 
 /* 选择列样式优化 */
@@ -5929,7 +5930,7 @@ onMounted(() => {
 /* 自定义复选框样式 */
 .modern-table :deep(.el-checkbox__inner) {
   border-radius: 4px;
-  border: 2px solid #d4af37;
+  border: 2px solid #E4E4E7;
   background: transparent;
   width: 18px;
   height: 18px;
@@ -5937,18 +5938,18 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-checkbox__inner:hover) {
-  border-color: #c9a227;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.12);
 }
 
 .modern-table :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .modern-table :deep(.el-checkbox__input.is-indeterminate .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 .modern-table :deep(.el-checkbox__input.is-checked .el-checkbox__inner::after) {
@@ -5971,19 +5972,19 @@ onMounted(() => {
 
 /* 创建按钮样式 */
 .add-button {
-  background: #1a1a1a !important;
-  color: #fff !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   border: none !important;
   font-weight: 500;
   padding: 10px 20px;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.3s ease;
 }
 
 .add-button:hover {
   background: #333 !important;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 
 .add-button:active {
@@ -5991,19 +5992,19 @@ onMounted(() => {
 }
 
 .add-button-form {
-  background: #1a1a1a !important;
-  color: #fff !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   border: none !important;
   font-weight: 500;
   padding: 10px 20px;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.3s ease;
 }
 
 .add-button-form:hover {
   background: #333 !important;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 
 .add-button-form:active {
@@ -6015,8 +6016,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   gap: 16px;
 }
@@ -6037,39 +6038,39 @@ onMounted(() => {
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 表格容器 */
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
 /* 搜索框样式优化 */
 .search-bar :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
   background-color: #fff;
 }
 
 .search-bar :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .search-bar :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.25);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar :deep(.el-select .el-input__wrapper) {
-  border-radius: 8px;
-  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
@@ -6085,7 +6086,7 @@ onMounted(() => {
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 现代表格 */
@@ -6094,7 +6095,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__body-wrapper) {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
 }
 
 .modern-table :deep(.el-table__row) {
@@ -6107,7 +6108,7 @@ onMounted(() => {
 }
 
 .modern-table :deep(.el-table__row:hover) {
-  background-color: #f8fafc !important;
+  background-color: #FAFAFA !important;
 }
 
 .modern-table :deep(.el-tag) {
@@ -6126,17 +6127,17 @@ onMounted(() => {
 .workload-icon-wrapper {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: #d4af37;
+  border-radius: 6px;
+  background: #18181B;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(212, 175, 55, 0.25);
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.12);
 }
 
 .workload-icon {
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 18px;
 }
 
@@ -6155,22 +6156,22 @@ onMounted(() => {
 .workload-type-icon-box {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+  border-radius: 6px;
+  background: #F4F4F5;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   flex-shrink: 0;
 }
 
 .workload-type-icon-gold {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .workload-name {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6178,7 +6179,7 @@ onMounted(() => {
 }
 
 .golden-text {
-  color: #d4af37 !important;
+  color: #18181B !important;
 }
 
 .clickable {
@@ -6192,7 +6193,7 @@ onMounted(() => {
 
 .workload-namespace {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 标签单元格 */
@@ -6212,7 +6213,7 @@ onMounted(() => {
 }
 
 .label-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 20px;
   transition: all 0.3s;
 }
@@ -6221,17 +6222,17 @@ onMounted(() => {
   position: absolute;
   top: -6px;
   right: -6px;
-  background-color: #d4af37;
-  color: #000;
+  background-color: #18181B;
+  color: #18181B;
   font-size: 10px;
   font-weight: 600;
   min-width: 16px;
   height: 16px;
   line-height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   text-align: center;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   z-index: 1;
 }
 
@@ -6256,12 +6257,12 @@ onMounted(() => {
 .pod-count {
   font-size: 18px;
   font-weight: 600;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .pod-label {
   font-size: 11px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 资源单元格 */
@@ -6279,13 +6280,13 @@ onMounted(() => {
 }
 
 .resource-label {
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
   min-width: 45px;
 }
 
 .resource-value {
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', monospace;
   font-weight: 500;
 }
@@ -6299,26 +6300,26 @@ onMounted(() => {
 }
 
 .resource-separator {
-  color: #dcdfe6;
+  color: #E4E4E7;
   margin: 0 4px;
 }
 
 .resource-empty {
-  color: #909399;
+  color: #71717A;
 }
 
 /* 状态标签 */
 .status-badge {
   display: inline-block;
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
 }
 
 .status-running {
-  background: #f0f9ff;
-  color: #1890ff;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 .status-succeeded {
@@ -6363,14 +6364,14 @@ onMounted(() => {
 .pod-ip {
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 12px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 调度时间文本 */
 .schedule-text {
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 12px;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 镜像单元格 */
@@ -6389,8 +6390,8 @@ onMounted(() => {
 .image-item {
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 11px;
-  color: #606266;
-  background: #f5f7fa;
+  color: #3F3F46;
+  background: #FAFAFA;
   padding: 2px 8px;
   border-radius: 4px;
   max-width: 280px;
@@ -6401,15 +6402,15 @@ onMounted(() => {
 
 .image-more {
   font-size: 11px;
-  color: #909399;
-  background: #f5f7fa;
+  color: #71717A;
+  background: #FAFAFA;
   padding: 2px 6px;
   border-radius: 4px;
   cursor: pointer;
 }
 
 .image-empty {
-  color: #909399;
+  color: #71717A;
   font-size: 13px;
 }
 
@@ -6424,7 +6425,7 @@ onMounted(() => {
 .image-tooltip-item {
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 12px;
-  color: #303133;
+  color: #18181B;
   line-height: 1.5;
   word-break: break-all;
 }
@@ -6435,11 +6436,11 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .age-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 操作按钮 */
@@ -6456,7 +6457,7 @@ onMounted(() => {
   justify-content: center;
   gap: 4px;
   font-size: 13px;
-  color: #d4af37;
+  color: #18181B;
   padding: 4px;
 }
 
@@ -6486,7 +6487,7 @@ onMounted(() => {
 }
 
 .action-dropdown-menu :deep(.el-dropdown-menu__item .el-icon) {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
 }
 
@@ -6500,11 +6501,11 @@ onMounted(() => {
 
 .action-dropdown-menu :deep(.el-dropdown-menu__item:hover) {
   background-color: #f5f5f5;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .action-dropdown-menu :deep(.el-dropdown-menu__item:hover .el-icon) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .action-dropdown-menu :deep(.el-dropdown-menu__item.danger-item:hover) {
@@ -6527,14 +6528,14 @@ onMounted(() => {
 
 /* 标签弹窗 */
 .label-dialog :deep(.el-dialog__header) {
-  background: #d4af37;
-  color: #1a1a1a;
-  border-radius: 8px 8px 0 0;
+  background: #18181B;
+  color: #18181B;
+  border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
 
 .label-dialog :deep(.el-dialog__title) {
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 16px;
   font-weight: 600;
 }
@@ -6556,9 +6557,9 @@ onMounted(() => {
   align-items: center !important;
   gap: 6px !important;
   padding: 5px 12px !important;
-  background: rgba(212, 175, 55, 0.1) !important;
-  color: #d4af37 !important;
-  border: 1px solid #d4af37 !important;
+  background: rgba(24, 24, 27, 0.1) !important;
+  color: #18181B !important;
+  border: 1px solid #E4E4E7 !important;
   border-radius: 6px !important;
   font-family: 'Monaco', 'Menlo', monospace !important;
   font-size: 12px !important;
@@ -6569,9 +6570,9 @@ onMounted(() => {
 }
 
 .label-key-wrapper:hover {
-  background: rgba(212, 175, 55, 0.2) !important;
-  border-color: #c9a227 !important;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.3) !important;
+  background: rgba(24, 24, 27, 0.12) !important;
+  border-color: #E4E4E7 !important;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12) !important;
   transform: translateY(-1px);
 }
 
@@ -6613,14 +6614,14 @@ onMounted(() => {
 
 /* YAML 编辑弹窗 */
 .yaml-dialog :deep(.el-dialog__header) {
-  background: #d4af37;
-  color: #1a1a1a;
-  border-radius: 8px 8px 0 0;
+  background: #18181B;
+  color: #18181B;
+  border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
 
 .yaml-dialog :deep(.el-dialog__title) {
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 16px;
   font-weight: 600;
 }
@@ -6643,9 +6644,9 @@ onMounted(() => {
 
 .basic-info-section {
   padding: 24px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #ffffff 100%);
-  border-radius: 12px;
-  border: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
@@ -6675,7 +6676,7 @@ onMounted(() => {
 .basic-info-section .info-label {
   min-width: 80px;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
   font-weight: 600;
   white-space: nowrap;
   padding-top: 2px;
@@ -6683,7 +6684,7 @@ onMounted(() => {
 
 .basic-info-section .info-value {
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
   flex: 1;
   line-height: 1.6;
 }
@@ -6698,20 +6699,20 @@ onMounted(() => {
 
 .image-tag {
   padding: 8px 16px;
-  background: linear-gradient(135deg, #e8f4fd 0%, #f5f9ff 100%);
+  background: #FAFAFA;
   border: 1px solid #b3d8ff;
   border-radius: 6px;
   font-size: 13px;
-  color: #409eff;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   word-break: break-all;
   transition: all 0.3s ease;
 }
 
 .image-tag:hover {
-  background: linear-gradient(135deg, #d9ecff 0%, #e8f4fd 100%);
-  border-color: #409eff;
-  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.2);
+  background: #F4F4F5;
+  border-color: #E4E4E7;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.12);
 }
 
 /* 标签列表样式 */
@@ -6728,29 +6729,29 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  background: linear-gradient(135deg, #f0f2f5 0%, #ffffff 100%);
-  border: 1px solid #dcdfe6;
-  color: #606266;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  color: #3F3F46;
   transition: all 0.3s ease;
 }
 
 .labels-list .label-tag:hover {
-  background: linear-gradient(135deg, #e8f4fd 0%, #f5f9ff 100%);
-  border-color: #409eff;
-  color: #409eff;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
+  color: #18181B;
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.2);
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.12);
 }
 
 /* 注解样式 */
 .annotations-text {
   max-width: 100%;
   padding: 6px 12px;
-  background: #fafafa;
-  border: 1px solid #e4e7ed;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
   border-radius: 4px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   line-height: 1.6;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6761,7 +6762,7 @@ onMounted(() => {
 }
 
 .annotations-text:hover {
-  background: #f0f2f5;
+  background: #F4F4F5;
   border-color: #c0c4cc;
 }
 
@@ -6783,7 +6784,7 @@ onMounted(() => {
 
 /* Pods 表格样式 */
 .pods-table {
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
@@ -6794,7 +6795,7 @@ onMounted(() => {
 }
 
 .pods-table :deep(.el-table__header) {
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .pods-table :deep(.el-table__header th) {
@@ -6810,12 +6811,12 @@ onMounted(() => {
 }
 
 .pods-table :deep(.el-table__body tr:hover) {
-  background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%) !important;
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
+  background: #F4F4F5 !important;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.1);
 }
 
 .pods-table :deep(.el-table__body tr td) {
-  border-bottom: 1px solid #f0f2f5;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .pod-name-cell {
@@ -6828,27 +6829,27 @@ onMounted(() => {
 }
 
 .pod-name-cell:hover {
-  background: #ecf5ff;
+  background: #F4F4F5;
 }
 
 .pod-name-cell:hover .pod-name {
-  color: #409eff;
+  color: #18181B;
 }
 
 .pod-icon {
-  color: #409eff;
+  color: #18181B;
   font-size: 16px;
 }
 
 .pod-name {
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
   font-weight: 500;
 }
 
 .resource-value {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
@@ -6867,7 +6868,7 @@ onMounted(() => {
 
 .port-text {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   font-weight: 500;
 }
@@ -6880,12 +6881,12 @@ onMounted(() => {
 /* 服务表格样式 */
 .services-table {
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .services-table :deep(.el-table__header) {
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .services-table :deep(.el-table__header th) {
@@ -6901,7 +6902,7 @@ onMounted(() => {
 }
 
 .services-table :deep(.el-table__body tr:hover) {
-  background: linear-gradient(90deg, #f5f7ff 0%, #ffffff 100%) !important;
+  background: #F4F4F5 !important;
 }
 
 .service-name-wrapper {
@@ -6911,7 +6912,7 @@ onMounted(() => {
 }
 
 .service-icon {
-  color: #409eff;
+  color: #18181B;
   font-size: 18px;
   flex-shrink: 0;
 }
@@ -6919,7 +6920,7 @@ onMounted(() => {
 .service-name-text {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .ip-cell {
@@ -6931,7 +6932,7 @@ onMounted(() => {
 
 .ip-text {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   font-weight: 500;
   display: flex;
@@ -6954,14 +6955,14 @@ onMounted(() => {
   font-size: 11px;
   line-height: 18px;
   color: #fff;
-  background-color: #909399;
+  background-color: #71717A;
   border-radius: 9px;
   margin-left: 4px;
 }
 
 .empty-text {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .ports-combined {
@@ -6986,19 +6987,19 @@ onMounted(() => {
 .port-number {
   font-size: 14px;
   font-weight: 600;
-  color: #409eff;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
 .target-port {
   font-size: 13px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
 .port-arrow {
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -7009,21 +7010,21 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 500;
   color: #e6a23c;
-  background: linear-gradient(135deg, #fdf6ec 0%, #faecd8 100%);
+  background: #FAFAFA;
   border: 1px solid #f5dab1;
   border-radius: 4px;
 }
 
 .port-name {
   font-size: 11px;
-  color: #909399;
+  color: #71717A;
   font-style: italic;
   margin-left: 4px;
 }
 
 .age-text {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* Ingress 样式 */
@@ -7036,9 +7037,9 @@ onMounted(() => {
 .ingress-hosts-section,
 .ingress-rules-section {
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
@@ -7048,10 +7049,10 @@ onMounted(() => {
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 2px solid #f0f2f5;
+  border-bottom: 2px solid #F4F4F5;
   position: relative;
 }
 
@@ -7062,12 +7063,12 @@ onMounted(() => {
   left: 0;
   width: 50px;
   height: 2px;
-  background: linear-gradient(90deg, #409eff 0%, #66b1ff 100%);
+  background: #FAFAFA;
   border-radius: 2px;
 }
 
 .section-title .el-icon {
-  color: #409eff;
+  color: #18181B;
   font-size: 18px;
 }
 
@@ -7082,8 +7083,8 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  background: linear-gradient(135deg, #f0f7ff 0%, #e8f4ff 100%);
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #d4e7ff;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
@@ -7097,15 +7098,15 @@ onMounted(() => {
   left: 0;
   width: 4px;
   height: 100%;
-  background: linear-gradient(180deg, #409eff 0%, #66b1ff 100%);
+  background: #FAFAFA;
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
 .host-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
-  border-color: #409eff;
+  box-shadow: var(--shadow-sm);
+  border-color: #E4E4E7;
 }
 
 .host-item:hover::before {
@@ -7148,28 +7149,28 @@ onMounted(() => {
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 500;
-  color: #409eff;
+  color: #18181B;
   background: #ffffff;
   border: 1px solid #b3d8ff;
   border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(64, 158, 255, 0.1);
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.1);
   transition: all 0.2s ease;
 }
 
 .ingress-name-tag:hover {
-  background: #ecf5ff;
-  border-color: #409eff;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
   transform: scale(1.05);
 }
 
 .ingress-rules-table {
   margin-top: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .ingress-rules-table :deep(.el-table__header) {
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .ingress-rules-table :deep(.el-table__header th) {
@@ -7185,7 +7186,7 @@ onMounted(() => {
 }
 
 .ingress-rules-table :deep(.el-table__body tr:hover) {
-  background: linear-gradient(90deg, #f5f7ff 0%, #ffffff 100%) !important;
+  background: #F4F4F5 !important;
   transform: scale(1.005);
 }
 
@@ -7196,22 +7197,22 @@ onMounted(() => {
 }
 
 .rule-icon {
-  color: #409eff;
+  color: #18181B;
   font-size: 16px;
 }
 
 .rule-name-text {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .host-text-cell {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   font-weight: 500;
-  background: linear-gradient(135deg, #f0f7ff 0%, #e8f4ff 100%);
+  background: #FAFAFA;
   padding: 4px 10px;
   border-radius: 4px;
   display: inline-block;
@@ -7221,9 +7222,9 @@ onMounted(() => {
 .path-text-simple {
   font-size: 13px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-  background: linear-gradient(135deg, #fff9e6 0%, #fff3d6 100%);
+  background: #FAFAFA;
   padding: 4px 10px;
   border-radius: 4px;
   border: 1px solid #ffe6a1;
@@ -7247,7 +7248,7 @@ onMounted(() => {
   font-weight: 600;
   color: #1f2329;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-  background: linear-gradient(135deg, #fff9e6 0%, #fff3d6 100%);
+  background: #FAFAFA;
   padding: 4px 10px;
   border-radius: 4px;
   border: 1px solid #ffe6a1;
@@ -7257,8 +7258,8 @@ onMounted(() => {
 .service-name-cell {
   font-size: 13px;
   font-weight: 600;
-  color: #409eff;
-  background: linear-gradient(135deg, #ecf5ff 0%, #d9ecff 100%);
+  color: #18181B;
+  background: #FAFAFA;
   padding: 4px 10px;
   border-radius: 4px;
   border: 1px solid #b3d8ff;
@@ -7270,7 +7271,7 @@ onMounted(() => {
   font-weight: 600;
   color: #e6a23c;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-  background: linear-gradient(135deg, #fef3e6 0%, #fde7d0 100%);
+  background: #FAFAFA;
   padding: 4px 10px;
   border-radius: 4px;
   border: 1px solid #fad295;
@@ -7292,25 +7293,25 @@ onMounted(() => {
 }
 
 .pods-table :deep(.el-dropdown-menu__item .el-icon) {
-  color: #409eff;
+  color: #18181B;
   font-size: 14px;
 }
 
 /* 运行时信息表格样式 */
 .runtime-content {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 0;
 }
 
 .runtime-table {
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .runtime-table :deep(.el-table__header) {
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .runtime-table :deep(.el-table__header th) {
@@ -7326,11 +7327,11 @@ onMounted(() => {
 }
 
 .runtime-table :deep(.el-table__body tr:hover) {
-  background: linear-gradient(90deg, #f5f7ff 0%, #ffffff 100%) !important;
+  background: #F4F4F5 !important;
 }
 
 .runtime-table :deep(.el-table__body td) {
-  border-bottom: 1px solid #f0f2f5;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 .runtime-category {
@@ -7345,7 +7346,7 @@ onMounted(() => {
 }
 
 .category-icon.icon-pod {
-  color: #409eff;
+  color: #18181B;
 }
 
 .category-icon.icon-replica {
@@ -7361,7 +7362,7 @@ onMounted(() => {
 }
 
 .category-icon.icon-paused {
-  color: #909399;
+  color: #71717A;
 }
 
 .category-icon.icon-collision {
@@ -7369,13 +7370,13 @@ onMounted(() => {
 }
 
 .category-icon.icon-observer {
-  color: #909399;
+  color: #71717A;
 }
 
 .category-text {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .status-cell {
@@ -7403,11 +7404,11 @@ onMounted(() => {
 }
 
 .status-indicator.status-primary {
-  color: #409eff;
+  color: #18181B;
 }
 
 .status-indicator.status-info {
-  color: #909399;
+  color: #71717A;
 }
 
 .status-indicator.is-loading {
@@ -7441,11 +7442,11 @@ onMounted(() => {
 }
 
 .status-text.status-primary {
-  color: #409eff;
+  color: #18181B;
 }
 
 .status-text.status-info {
-  color: #909399;
+  color: #71717A;
 }
 
 .message-cell {
@@ -7455,13 +7456,13 @@ onMounted(() => {
 
 .message-text {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   line-height: 1.6;
 }
 
 .time-text {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
@@ -7471,7 +7472,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 24px;
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 24px;
 }
 
@@ -7480,8 +7481,8 @@ onMounted(() => {
   align-items: center;
   gap: 20px;
   padding: 24px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #eef1f6 100%);
-  border-radius: 12px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8eaed;
 }
 
@@ -7493,7 +7494,7 @@ onMounted(() => {
   height: 80px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-xs);
   flex-shrink: 0;
 }
 
@@ -7515,7 +7516,7 @@ onMounted(() => {
   margin: 0 0 8px 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .paused-status-text {
@@ -7535,8 +7536,8 @@ onMounted(() => {
   gap: 20px;
   padding: 24px;
   background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
@@ -7545,14 +7546,14 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 20px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #eef1f6 100%);
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .switch-label {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .paused-description {
@@ -7561,13 +7562,13 @@ onMounted(() => {
 
 .paused-info {
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .paused-info :deep(.el-descriptions__label) {
   font-weight: 600;
-  background: #f5f7fa !important;
+  background: #FAFAFA !important;
 }
 
 .paused-info :deep(.el-descriptions__content) {
@@ -7576,28 +7577,28 @@ onMounted(() => {
 
 .container-group-header {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   font-weight: 600;
   padding: 4px 0;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
   margin-bottom: 4px;
 }
 
 /* 历史版本表格样式 */
 .revisions-content {
   background: #fff;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .revisions-table {
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .revisions-table :deep(.el-table__header) {
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .revisions-table :deep(.el-table__header th) {
@@ -7613,11 +7614,11 @@ onMounted(() => {
 }
 
 .revisions-table :deep(.el-table__body tr:hover) {
-  background: linear-gradient(90deg, #f5f7ff 0%, #ffffff 100%) !important;
+  background: #F4F4F5 !important;
 }
 
 .revisions-table :deep(.el-table__body td) {
-  border-bottom: 1px solid #f0f2f5;
+  border-bottom: 1px solid #F4F4F5;
 }
 
 /* 版本单元格样式 */
@@ -7638,13 +7639,13 @@ onMounted(() => {
 .revision-icon {
   font-size: 14px;
   font-weight: 600;
-  color: #409eff;
+  color: #18181B;
 }
 
 .revision-number {
   font-size: 16px;
   font-weight: 700;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
@@ -7654,7 +7655,7 @@ onMounted(() => {
   gap: 4px;
   font-size: 12px;
   padding: 2px 8px;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 /* 镜像列样式增强 */
@@ -7669,14 +7670,14 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
   border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   transition: all 0.2s ease;
 }
 
 .image-card:hover {
-  background: linear-gradient(135deg, #ecf5ff 0%, #d9ecff 100%);
+  background: #F4F4F5;
   border-color: #b3d8ff;
   transform: translateX(4px);
 }
@@ -7687,9 +7688,9 @@ onMounted(() => {
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: linear-gradient(135deg, #409eff 0%, #66b1ff 100%);
+  background: #FAFAFA;
   border-radius: 6px;
-  color: #fff;
+  color: #18181B;
   font-size: 14px;
   flex-shrink: 0;
 }
@@ -7702,7 +7703,7 @@ onMounted(() => {
 .image-name {
   font-size: 13px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7716,7 +7717,7 @@ onMounted(() => {
   justify-content: center;
   gap: 12px;
   padding: 8px 16px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
   border-radius: 6px;
 }
 
@@ -7729,7 +7730,7 @@ onMounted(() => {
 
 .replica-label {
   font-size: 11px;
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
   text-transform: uppercase;
 }
@@ -7737,7 +7738,7 @@ onMounted(() => {
 .replica-value {
   font-size: 16px;
   font-weight: 700;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
 }
 
@@ -7748,7 +7749,7 @@ onMounted(() => {
 .replica-divider {
   width: 1px;
   height: 30px;
-  background: #dcdfe6;
+  background: #E4E4E7;
 }
 
 /* 时间单元格样式 */
@@ -7759,7 +7760,7 @@ onMounted(() => {
 }
 
 .time-icon {
-  color: #909399;
+  color: #71717A;
   font-size: 14px;
 }
 
@@ -7771,7 +7772,7 @@ onMounted(() => {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 6px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #eef1f6 100%);
+  background: #FAFAFA;
 }
 
 .status-dot {
@@ -7791,7 +7792,7 @@ onMounted(() => {
 }
 
 .status-dot.status-info {
-  color: #909399;
+  color: #71717A;
 }
 
 .status-text-enhanced {
@@ -7812,7 +7813,7 @@ onMounted(() => {
 }
 
 .status-text-enhanced.status-info {
-  color: #909399;
+  color: #71717A;
 }
 
 /* 操作按钮样式 */
@@ -7840,24 +7841,24 @@ onMounted(() => {
 }
 
 .view-btn {
-  background: linear-gradient(135deg, #ecf5ff 0%, #d9ecff 100%);
+  background: #FAFAFA;
   border-color: #b3d8ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .view-btn:hover {
-  background: linear-gradient(135deg, #d9ecff 0%, #b3d8ff 100%);
-  border-color: #409eff;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
 }
 
 .rollback-btn {
-  background: linear-gradient(135deg, #fef3e6 0%, #fde7d0 100%);
+  background: #FAFAFA;
   border-color: #fad295;
   color: #e6a23c;
 }
 
 .rollback-btn:hover {
-  background: linear-gradient(135deg, #fde7d0 0%, #fbd6b6 100%);
+  background: #F4F4F5;
   border-color: #e6a23c;
 }
 
@@ -7872,7 +7873,7 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   background: #1e1e1e;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -7887,9 +7888,9 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: #1e1e1e;
-  border-radius: 8px;
+  border-radius: 6px;
   z-index: 10;
-  color: #409eff;
+  color: #18181B;
   font-size: 16px;
   gap: 12px;
 }
@@ -7911,8 +7912,8 @@ onMounted(() => {
   gap: 10px;
   margin-bottom: 16px;
   padding: 12px;
-  background: #f5f7fa;
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
 }
 
 .logs-wrapper {
@@ -7920,7 +7921,7 @@ onMounted(() => {
   height: 500px;
   overflow: auto;
   background: #1e1e1e;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
 }
 
@@ -7929,7 +7930,7 @@ onMounted(() => {
   font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
   font-size: 13px;
   line-height: 1.6;
-  color: #d4af37;
+  color: #18181B;
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -7940,7 +7941,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #409eff;
+  color: #18181B;
   font-size: 16px;
   gap: 16px;
 }
@@ -7957,7 +7958,7 @@ onMounted(() => {
 .detail-section {
   margin-bottom: 24px;
   padding-bottom: 24px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .detail-section:last-child {
@@ -7967,7 +7968,7 @@ onMounted(() => {
 .section-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 16px;
 }
 
@@ -7989,13 +7990,13 @@ onMounted(() => {
 
 .info-label {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
 }
 
 .info-value {
   font-size: 14px;
-  color: #303133;
+  color: #18181B;
 }
 
 .tags-container {
@@ -8018,20 +8019,20 @@ onMounted(() => {
   display: flex;
   gap: 12px;
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
 }
 
 .annotation-key {
   font-size: 13px;
   font-weight: 500;
-  color: #606266;
+  color: #3F3F46;
   min-width: 200px;
 }
 
 .annotation-value {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   word-break: break-all;
 }
 
@@ -8043,19 +8044,19 @@ onMounted(() => {
 
 .image-item {
   padding: 8px 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
 }
 
 .image-name {
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
 }
 
 .image-in-cell, .port-in-cell {
   font-size: 12px;
-  color: #606266;
+  color: #3F3F46;
   padding: 2px 0;
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
 }
@@ -8063,9 +8064,9 @@ onMounted(() => {
 .yaml-editor-wrapper {
   display: flex;
   border: 1px solid #333;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
-  background-color: #000000;
+  background-color: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -8089,8 +8090,8 @@ onMounted(() => {
 
 .yaml-textarea {
   flex: 1;
-  background-color: #000000;
-  color: #d4af37;
+  background-color: #F4F4F5;
+  color: #18181B;
   border: none;
   outline: none;
   padding: 16px;
@@ -8141,9 +8142,9 @@ onMounted(() => {
 .workload-edit-dialog :deep(.el-dialog) {
   background: #ffffff;
   border: 1px solid #e8e8e8;
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-xs);
   margin: auto;
   max-height: calc(100vh - 100px);
   display: flex;
@@ -8151,8 +8152,8 @@ onMounted(() => {
 }
 
 .workload-edit-dialog :deep(.el-dialog__header) {
-  background: #d4af37;
-  border-bottom: 2px solid #c9a227;
+  background: #18181B;
+  border-bottom: 2px solid #E4E4E7;
   padding: 24px 32px;
   margin: 0;
   position: relative;
@@ -8165,20 +8166,20 @@ onMounted(() => {
 .workload-edit-dialog :deep(.el-dialog__title) {
   font-size: 20px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #18181B;
   letter-spacing: 0.5px;
   font-family: 'Helvetica Neue', Arial, sans-serif;
 }
 
 .workload-edit-dialog :deep(.el-dialog__headerbtn .el-dialog__close) {
-  color: #1a1a1a;
+  color: #18181B;
   font-size: 20px;
   transition: all 0.3s ease;
   font-weight: bold;
 }
 
 .workload-edit-dialog :deep(.el-dialog__headerbtn .el-dialog__close:hover) {
-  color: #000000;
+  color: #18181B;
   transform: rotate(90deg);
 }
 
@@ -8207,7 +8208,7 @@ onMounted(() => {
 .edit-sidebar {
   width: 360px;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #fafafa 0%, #f5f5f5 100%);
+  background: #FAFAFA;
   border-right: 2px solid #e8e8e8;
   overflow-y: auto;
 }
@@ -8221,12 +8222,12 @@ onMounted(() => {
 }
 
 .edit-sidebar::-webkit-scrollbar-thumb {
-  background: #d4af37;
+  background: #18181B;
   border-radius: 4px;
 }
 
 .edit-sidebar::-webkit-scrollbar-thumb:hover {
-  background: #c9a227;
+  background: #18181B;
 }
 
 .edit-main {
@@ -8246,7 +8247,7 @@ onMounted(() => {
 
 .edit-main :deep(.el-tabs__header) {
   margin: 0;
-  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+  background: #FAFAFA;
   border-bottom: 2px solid #e8e8e8;
   padding: 0 32px;
 }
@@ -8268,18 +8269,18 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-tabs__item:hover) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .edit-main :deep(.el-tabs__item.is-active) {
-  color: #d4af37;
+  color: #18181B;
   background: transparent;
   font-weight: 600;
 }
 
 .edit-main :deep(.el-tabs__active-bar) {
   height: 3px;
-  background: #d4af37;
+  background: #18181B;
 }
 
 .edit-main :deep(.el-tabs__content) {
@@ -8294,16 +8295,16 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-tabs__content)::-webkit-scrollbar-track {
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .edit-main :deep(.el-tabs__content)::-webkit-scrollbar-thumb {
-  background: #d4af37;
+  background: #18181B;
   border-radius: 5px;
 }
 
 .edit-main :deep(.el-tabs__content)::-webkit-scrollbar-thumb:hover {
-  background: #c9a227;
+  background: #18181B;
 }
 
 /* 调度页面样式 */
@@ -8324,8 +8325,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 12px 20px;
-  background: #d4af37;
-  border-bottom: 1px solid #d4af37;
+  background: #18181B;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .panel-icon {
@@ -8354,33 +8355,33 @@ onMounted(() => {
   color: #999;
   font-size: 16px;
   gap: 20px;
-  background: #fafafa;
-  border-radius: 12px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px dashed #e0e0e0;
 }
 
 .placeholder :deep(.el-icon) {
   font-size: 64px;
   opacity: 0.4;
-  color: #d4af37;
+  color: #18181B;
 }
 
 /* 白金风格按钮样式 */
 .edit-main :deep(.el-button--primary),
 .edit-sidebar :deep(.el-button--primary) {
-  background: #d4af37;
-  border: none;
-  color: #1a1a1a;
+  background: #18181B;
+  border: #18181B;
+  color: #FFFFFF;
   font-weight: 600;
   letter-spacing: 0.3px;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.3);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
   transition: all 0.3s ease;
 }
 
 .edit-main :deep(.el-button--primary:hover),
 .edit-sidebar :deep(.el-button--primary:hover) {
-  background: #c9a227;
-  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+  background: #27272A;
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
@@ -8400,9 +8401,9 @@ onMounted(() => {
 
 .edit-main :deep(.el-button--default:hover),
 .edit-sidebar :deep(.el-button--default:hover) {
-  background: #fafafa;
-  border-color: #d4af37;
-  color: #d4af37;
+  background: #FAFAFA;
+  border-color: #E4E4E7;
+  color: #18181B;
 }
 
 .edit-main :deep(.el-button--danger) {
@@ -8420,9 +8421,9 @@ onMounted(() => {
 .edit-main :deep(.el-input__wrapper),
 .edit-main :deep(.el-textarea__inner),
 .edit-main :deep(.el-select .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
@@ -8430,15 +8431,15 @@ onMounted(() => {
 .edit-main :deep(.el-input__wrapper:hover),
 .edit-main :deep(.el-textarea__inner:hover),
 .edit-main :deep(.el-select .el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.1);
 }
 
 .edit-main :deep(.el-input__wrapper.is-focus),
 .edit-main :deep(.el-textarea__inner:focus),
 .edit-main :deep(.el-select .el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(24, 24, 27, 0.12);
 }
 
 .edit-main :deep(.el-input__inner) {
@@ -8452,7 +8453,7 @@ onMounted(() => {
 
 .edit-main :deep(.el-textarea__inner) {
   color: #333;
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .edit-main :deep(.el-select .el-input__inner) {
@@ -8461,9 +8462,9 @@ onMounted(() => {
 
 /* 白金风格标签 */
 .edit-main :deep(.el-tag) {
-  background: rgba(212, 175, 55, 0.1);
-  border: 1px solid #d4af37;
-  color: #d4af37;
+  background: rgba(24, 24, 27, 0.1);
+  border: 1px solid #E4E4E7;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -8499,8 +8500,8 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 /* 白金风格表格 */
@@ -8510,7 +8511,7 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-table th) {
-  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+  background: #FAFAFA;
   color: #333;
   font-weight: 600;
   border-bottom: 2px solid #e8e8e8;
@@ -8521,7 +8522,7 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-table tr:hover) {
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .edit-main :deep(.el-table td) {
@@ -8530,7 +8531,7 @@ onMounted(() => {
 
 /* 白金风格折叠面板 */
 .edit-main :deep(.el-collapse-item__header) {
-  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+  background: #FAFAFA;
   border: 1px solid #e8e8e8;
   color: #333;
   font-weight: 600;
@@ -8539,7 +8540,7 @@ onMounted(() => {
 
 .edit-main :deep(.el-collapse-item__header:hover) {
   background: #ffffff;
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .edit-main :deep(.el-collapse-item__wrap) {
@@ -8549,8 +8550,8 @@ onMounted(() => {
 
 /* 白金风格开关 */
 .edit-main :deep(.el-switch.is-checked .el-switch__core) {
-  background: #d4af37;
-  border-color: #d4af37;
+  background: #18181B;
+  border-color: #E4E4E7;
 }
 
 /* 白金风格选择器下拉 */
@@ -8564,18 +8565,18 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-select-dropdown__item:hover) {
-  background: #fafafa;
-  color: #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .edit-main :deep(.el-select-dropdown__item.is-selected) {
-  background: rgba(212, 175, 55, 0.1);
-  color: #d4af37;
+  background: rgba(24, 24, 27, 0.1);
+  color: #18181B;
 }
 
 /* 白金风格数字输入框 */
 .edit-main :deep(.el-input-number .el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
 }
 
@@ -8583,12 +8584,12 @@ onMounted(() => {
 .edit-main :deep(.el-input-number__increase) {
   background: #f5f5f5;
   border-left: 1px solid #e0e0e0;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .edit-main :deep(.el-input-number__decrease:hover),
 .edit-main :deep(.el-input-number__increase:hover) {
-  color: #c9a227;
+  color: #18181B;
 }
 
 /* 创建工作负载弹窗样式 */
@@ -8599,8 +8600,8 @@ onMounted(() => {
 }
 
 .yaml-editor-container {
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
   background: #fafbfc;
 }
@@ -8612,7 +8613,7 @@ onMounted(() => {
 
 .create-workload-dialog :deep(.el-dialog__footer) {
   padding: 16px 20px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid #E4E4E7;
 }
 
 /* Pod 操作菜单样式 */
@@ -8631,9 +8632,9 @@ onMounted(() => {
 .container-name {
   font-size: 12px;
   font-weight: 600;
-  color: #909399;
+  color: #71717A;
   padding: 4px 8px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
   margin-bottom: 6px;
 }
@@ -8653,12 +8654,12 @@ onMounted(() => {
   border-radius: 4px;
   transition: all 0.2s ease;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .menu-item:hover {
-  background: #f5f7fa;
-  color: #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .menu-item.danger {
@@ -8677,25 +8678,25 @@ onMounted(() => {
 .menu-error {
   text-align: center;
   padding: 20px;
-  color: #909399;
+  color: #71717A;
   font-size: 14px;
 }
 
 /* 容器管理美化：工作负载详情与编辑器 */
 .workloads-container {
-  --k8s-primary: #2563eb;
-  --k8s-primary-soft: #eff6ff;
-  --k8s-ink: #111827;
-  --k8s-muted: #667085;
+  --k8s-primary: #18181B;
+  --k8s-primary-soft: #F4F4F5;
+  --k8s-ink: #18181B;
+  --k8s-muted: #71717A;
   --k8s-border: #e6ebf2;
   --k8s-surface: #ffffff;
 }
 
 .detail-dialog :deep(.el-dialog) {
-  border-radius: 24px;
+  border-radius: 6px;
   overflow: hidden;
   background: #f7faff;
-  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.2);
+  box-shadow: var(--shadow-xs);
 }
 
 .detail-dialog :deep(.el-dialog__header) {
@@ -8713,9 +8714,7 @@ onMounted(() => {
 
 .detail-dialog :deep(.el-dialog__body) {
   padding: 22px;
-  background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 32%),
-    #f7faff;
+  background: #FAFAFA;
 }
 
 .detail-wrapper {
@@ -8729,11 +8728,9 @@ onMounted(() => {
   align-items: stretch;
   padding: 24px;
   border: 1px solid var(--k8s-border);
-  border-radius: 22px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(248, 251, 255, 0.92)),
-    radial-gradient(circle at 92% 12%, rgba(37, 99, 235, 0.14), transparent 30%);
-  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+  border-radius: 6px;
+  background: #FAFAFA;
+  box-shadow: var(--shadow-xs);
 }
 
 .detail-kind-chip {
@@ -8742,7 +8739,7 @@ onMounted(() => {
   width: fit-content;
   padding: 7px 12px;
   border-radius: 999px;
-  background: #eff6ff;
+  background: #F4F4F5;
   color: var(--k8s-primary);
   border: 1px solid #bfdbfe;
   font-weight: 800;
@@ -8791,7 +8788,7 @@ onMounted(() => {
   min-height: 86px;
   padding: 14px;
   border: 1px solid #dbe7f5;
-  border-radius: 18px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.82);
 }
 
@@ -8817,9 +8814,9 @@ onMounted(() => {
 .detail-meta-card {
   padding: 16px;
   border: 1px solid var(--k8s-border);
-  border-radius: 18px;
+  border-radius: 6px;
   background: #ffffff;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .detail-meta-card.images-card {
@@ -8834,25 +8831,25 @@ onMounted(() => {
 }
 
 .image-tag {
-  border: 1px solid #dbeafe;
-  border-radius: 12px;
+  border: 1px solid #F4F4F5;
+  border-radius: 6px;
   background: #f8fbff;
-  color: #1d4ed8;
+  color: #18181B;
 }
 
 .labels-list .label-tag,
 .annotations-text {
   border-radius: 999px;
   background: #f8fbff;
-  border-color: #dbeafe;
-  color: #344054;
+  border-color: #F4F4F5;
+  color: #3F3F46;
 }
 
 .detail-tabs {
   border: 1px solid var(--k8s-border);
-  border-radius: 18px;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-xs);
 }
 
 .detail-tabs :deep(.el-tabs__header) {
@@ -8861,7 +8858,7 @@ onMounted(() => {
 }
 
 .detail-tabs :deep(.el-tabs__item) {
-  color: #475467;
+  color: #3F3F46;
   font-weight: 700;
 }
 
@@ -8894,12 +8891,12 @@ onMounted(() => {
 
 /* 编辑工作负载 UI v2：去掉旧金色体系，统一成蓝灰配置面板 */
 .workload-edit-dialog {
-  --workload-editor-primary: #2563eb;
-  --workload-editor-primary-dark: #1d4ed8;
-  --workload-editor-primary-soft: #eff6ff;
+  --workload-editor-primary: #18181B;
+  --workload-editor-primary-dark: #18181B;
+  --workload-editor-primary-soft: #F4F4F5;
   --workload-editor-primary-softer: #f8fbff;
   --workload-editor-ink: #101828;
-  --workload-editor-muted: #667085;
+  --workload-editor-muted: #71717A;
   --workload-editor-border: #e4eaf2;
   --workload-editor-panel: #ffffff;
   --workload-editor-page: #f5f7fb;
@@ -8910,11 +8907,9 @@ onMounted(() => {
 .workload-edit-dialog :deep(.el-dialog) {
   max-width: 1760px;
   border: 1px solid rgba(226, 232, 240, 0.92) !important;
-  border-radius: 22px !important;
-  background:
-    radial-gradient(circle at 96% -8%, rgba(37, 99, 235, 0.1), transparent 28%),
-    var(--workload-editor-page) !important;
-  box-shadow: 0 28px 90px rgba(15, 23, 42, 0.24) !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__header) {
@@ -8942,7 +8937,7 @@ onMounted(() => {
   height: 10px;
   border-radius: 999px;
   background: var(--workload-editor-primary);
-  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 6px rgba(24, 24, 27, 0.12);
 }
 
 .workload-edit-dialog :deep(.el-dialog__headerbtn) {
@@ -8950,16 +8945,16 @@ onMounted(() => {
   right: 18px;
   width: 34px;
   height: 34px;
-  border-radius: 12px;
+  border-radius: 6px;
   transition: all 0.2s ease;
 }
 
 .workload-edit-dialog :deep(.el-dialog__headerbtn:hover) {
-  background: #f1f5f9;
+  background: #F4F4F5;
 }
 
 .workload-edit-dialog :deep(.el-dialog__headerbtn .el-dialog__close) {
-  color: #64748b !important;
+  color: #71717A !important;
   font-size: 18px !important;
   font-weight: 700 !important;
 }
@@ -8981,9 +8976,7 @@ onMounted(() => {
   height: min(760px, calc(100vh - 184px)) !important;
   max-height: none !important;
   padding: 16px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(245, 247, 251, 0.95)),
-    var(--workload-editor-page) !important;
+  background: #FAFAFA !important;
 }
 
 .edit-sidebar {
@@ -8999,9 +8992,9 @@ onMounted(() => {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--workload-editor-border);
-  border-radius: 20px;
+  border-radius: 6px;
   background: var(--workload-editor-panel) !important;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.07);
+  box-shadow: var(--shadow-xs);
 }
 
 .edit-sidebar::-webkit-scrollbar,
@@ -9017,12 +9010,12 @@ onMounted(() => {
 .edit-sidebar::-webkit-scrollbar-thumb,
 .edit-main :deep(.el-tabs__content)::-webkit-scrollbar-thumb {
   border-radius: 999px !important;
-  background: #cbd5e1 !important;
+  background: #E4E4E7 !important;
 }
 
 .edit-sidebar::-webkit-scrollbar-thumb:hover,
 .edit-main :deep(.el-tabs__content)::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8 !important;
+  background: #71717A !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__footer) {
@@ -9039,35 +9032,35 @@ onMounted(() => {
 .workload-edit-dialog .dialog-footer :deep(.el-button) {
   height: 36px;
   padding: 0 18px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-weight: 700;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.el-button--default) {
   border: 1px solid #d8dee8 !important;
   background: #ffffff !important;
-  color: #475467 !important;
+  color: #3F3F46 !important;
   box-shadow: none !important;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.el-button--default:hover) {
   border-color: #b8c2d3 !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
   color: var(--workload-editor-ink) !important;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.black-button),
 .workload-edit-dialog .dialog-footer :deep(.el-button--primary) {
-  border: none !important;
-  background: #111827 !important;
-  color: #ffffff !important;
-  box-shadow: 0 12px 24px rgba(17, 24, 39, 0.18) !important;
+  border: #18181B !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.black-button:hover),
 .workload-edit-dialog .dialog-footer :deep(.el-button--primary:hover) {
-  background: #1f2937 !important;
-  box-shadow: 0 14px 28px rgba(17, 24, 39, 0.22) !important;
+  background: #27272A !important;
+  box-shadow: var(--shadow-sm) !important;
   transform: translateY(-1px);
 }
 
@@ -9083,8 +9076,7 @@ onMounted(() => {
   margin: 0 !important;
   padding: 10px 16px 0 !important;
   border-bottom: 1px solid var(--workload-editor-border) !important;
-  background:
-    linear-gradient(180deg, #ffffff 0%, #fbfdff 100%) !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main :deep(.el-tabs__nav) {
@@ -9097,8 +9089,8 @@ onMounted(() => {
   margin-right: 6px;
   padding: 0 18px !important;
   border: none !important;
-  border-radius: 12px 12px 0 0;
-  color: #667085 !important;
+  border-radius: 6px 6px 0 0;
+  color: #71717A !important;
   font-size: 14px !important;
   font-weight: 700 !important;
   letter-spacing: 0 !important;
@@ -9122,7 +9114,7 @@ onMounted(() => {
 
 .edit-main :deep(.el-tabs__content) {
   padding: 0 !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main .tab-content {
@@ -9134,9 +9126,9 @@ onMounted(() => {
 .edit-main .info-panel {
   overflow: hidden;
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 18px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.panel-header),
@@ -9144,8 +9136,7 @@ onMounted(() => {
 .edit-main .panel-header {
   padding: 16px 18px !important;
   border-bottom: 1px solid var(--workload-editor-border) !important;
-  background:
-    linear-gradient(135deg, #ffffff 0%, #f8fbff 100%) !important;
+  background: #FAFAFA !important;
 }
 
 .edit-sidebar :deep(.panel-icon),
@@ -9156,10 +9147,10 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  background: var(--workload-editor-primary-soft) !important;
-  color: var(--workload-editor-primary) !important;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   box-shadow: none !important;
   font-size: 17px !important;
 }
@@ -9183,7 +9174,7 @@ onMounted(() => {
 .edit-main :deep(.form-row label),
 .edit-main :deep(.el-form-item__label),
 .edit-main :deep(.port-field label) {
-  color: #344054 !important;
+  color: #3F3F46 !important;
   font-size: 13px !important;
   font-weight: 800 !important;
 }
@@ -9196,8 +9187,8 @@ onMounted(() => {
 .edit-sidebar :deep(.form-section) {
   padding: 14px !important;
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 16px !important;
-  background: #f8fafc !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
 }
 
 .edit-sidebar :deep(.form-section-header label) {
@@ -9212,8 +9203,8 @@ onMounted(() => {
 .edit-main :deep(.panel-header .el-button) {
   border: 1px solid #bfdbfe !important;
   border-radius: 999px !important;
-  background: var(--workload-editor-primary-soft) !important;
-  color: var(--workload-editor-primary) !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   font-weight: 800 !important;
   box-shadow: none !important;
 }
@@ -9223,10 +9214,10 @@ onMounted(() => {
 .edit-main :deep(.add-btn:hover),
 .edit-main :deep(.add-port-section .el-button:hover),
 .edit-main :deep(.panel-header .el-button:hover) {
-  border-color: #93c5fd !important;
-  background: #dbeafe !important;
-  color: var(--workload-editor-primary-dark) !important;
-  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.12) !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm) !important;
   transform: translateY(-1px);
 }
 
@@ -9234,16 +9225,16 @@ onMounted(() => {
 .edit-main :deep(.item-row),
 .edit-main :deep(.command-item) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 14px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.key-value-row:hover),
 .edit-main :deep(.item-row:hover),
 .edit-main :deep(.command-item:hover) {
   border-color: #bfdbfe !important;
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.1) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .edit-sidebar :deep(.separator),
@@ -9267,7 +9258,7 @@ onMounted(() => {
   border-color: #fda4af !important;
   background: #ffe4e6 !important;
   color: #be123c !important;
-  box-shadow: 0 10px 20px rgba(225, 29, 72, 0.12) !important;
+  box-shadow: var(--shadow-sm) !important;
   transform: translateY(-1px);
 }
 
@@ -9278,16 +9269,15 @@ onMounted(() => {
 .edit-main :deep(.container-section) {
   overflow: hidden;
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 20px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.section-header) {
   padding: 16px 18px !important;
   border-bottom: 1px solid var(--workload-editor-border) !important;
-  background:
-    linear-gradient(135deg, #ffffff 0%, #f7fbff 100%) !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main :deep(.section-title) {
@@ -9305,7 +9295,7 @@ onMounted(() => {
   height: 24px;
   border-radius: 999px;
   background: var(--workload-editor-primary);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 0 0 4px rgba(24, 24, 27, 0.1);
 }
 
 .edit-main :deep(.container-list) {
@@ -9320,10 +9310,10 @@ onMounted(() => {
 .edit-main :deep(.el-collapse-item) {
   margin-bottom: 14px;
   border: 1px solid var(--workload-editor-border);
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
   background: #ffffff;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .edit-main :deep(.el-collapse-item:last-child) {
@@ -9347,7 +9337,7 @@ onMounted(() => {
 
 .edit-main :deep(.el-collapse-item__wrap) {
   border: none !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main :deep(.el-collapse-item__content) {
@@ -9363,17 +9353,17 @@ onMounted(() => {
   width: 34px !important;
   height: 34px !important;
   flex: 0 0 34px !important;
-  border: 1px solid #bfdbfe !important;
-  border-radius: 12px !important;
-  background: var(--workload-editor-primary-soft) !important;
-  color: var(--workload-editor-primary) !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
 .edit-main :deep(.container-icon-badge.init) {
-  border-color: #c4b5fd !important;
-  background: #f5f3ff !important;
-  color: #7c3aed !important;
+  border-color: #E4E4E7 !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.container-name) {
@@ -9397,21 +9387,21 @@ onMounted(() => {
 
 .edit-main :deep(.container-detail) {
   padding: 18px !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__header) {
   position: static !important;
   padding: 8px !important;
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 14px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__item) {
   height: 38px !important;
   line-height: 38px !important;
-  border-radius: 10px !important;
+  border-radius: 6px !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__item.is-active) {
@@ -9429,7 +9419,7 @@ onMounted(() => {
 .edit-main :deep(.el-select .el-input__wrapper),
 .edit-sidebar :deep(.el-select .el-input__wrapper) {
   border: 1px solid #d8dee8 !important;
-  border-radius: 10px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
@@ -9441,7 +9431,7 @@ onMounted(() => {
 .edit-main :deep(.el-select .el-input__wrapper:hover),
 .edit-sidebar :deep(.el-select .el-input__wrapper:hover) {
   border-color: #bfdbfe !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08) !important;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08) !important;
 }
 
 .edit-main :deep(.el-input__wrapper.is-focus),
@@ -9451,7 +9441,7 @@ onMounted(() => {
 .edit-main :deep(.el-select .el-input__wrapper.is-focus),
 .edit-sidebar :deep(.el-select .el-input__wrapper.is-focus) {
   border-color: var(--workload-editor-primary) !important;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12) !important;
+  box-shadow: 0 0 0 4px rgba(24, 24, 27, 0.12) !important;
 }
 
 .edit-main :deep(.el-input__inner),
@@ -9464,8 +9454,8 @@ onMounted(() => {
 
 .edit-main :deep(.el-input.is-disabled .el-input__wrapper),
 .edit-sidebar :deep(.el-input.is-disabled .el-input__wrapper) {
-  background: #f1f5f9 !important;
-  color: #94a3b8 !important;
+  background: #F4F4F5 !important;
+  color: #71717A !important;
 }
 
 .edit-main :deep(.el-tag) {
@@ -9491,22 +9481,22 @@ onMounted(() => {
 .edit-main :deep(.el-input-number__decrease),
 .edit-main :deep(.el-input-number__increase) {
   border-color: #d8dee8 !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
   color: var(--workload-editor-primary) !important;
 }
 
 .edit-main :deep(.el-table) {
   overflow: hidden;
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 14px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
   color: var(--workload-editor-ink) !important;
 }
 
 .edit-main :deep(.el-table th) {
   border-bottom: 1px solid var(--workload-editor-border) !important;
-  background: #f8fafc !important;
-  color: #475467 !important;
+  background: #FAFAFA !important;
+  color: #3F3F46 !important;
   font-weight: 900 !important;
 }
 
@@ -9518,21 +9508,21 @@ onMounted(() => {
 .edit-main :deep(.volume-item),
 .edit-main :deep(.port-item-card) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 18px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.volume-item:hover),
 .edit-main :deep(.port-item-card:hover) {
   border-color: #bfdbfe !important;
-  box-shadow: 0 16px 34px rgba(37, 99, 235, 0.1) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .edit-main :deep(.volume-row),
 .edit-main :deep(.port-card-header) {
   border-bottom: 1px solid var(--workload-editor-border) !important;
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main :deep(.volume-row:hover) {
@@ -9553,10 +9543,10 @@ onMounted(() => {
 .edit-main :deep(.empty-ports),
 .edit-sidebar :deep(.empty-tip),
 .placeholder {
-  border: 1px dashed #cbd5e1 !important;
-  border-radius: 16px !important;
-  background: #f8fafc !important;
-  color: #667085 !important;
+  border: 1px dashed #E4E4E7 !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
+  color: #71717A !important;
 }
 
 .placeholder :deep(.el-icon) {
@@ -9582,70 +9572,66 @@ onMounted(() => {
 
 /* 编辑工作负载 UI v3：加强对比度，避免纯白发虚 */
 .workload-edit-dialog {
-  --workload-editor-primary: #1d4ed8;
-  --workload-editor-primary-dark: #1e40af;
-  --workload-editor-primary-soft: #dbeafe;
-  --workload-editor-primary-softer: #eff6ff;
-  --workload-editor-ink: #0f172a;
-  --workload-editor-muted: #475569;
-  --workload-editor-border: #cbd5e1;
-  --workload-editor-panel: #f8fafc;
+  --workload-editor-primary: #18181B;
+  --workload-editor-primary-dark: #18181B;
+  --workload-editor-primary-soft: #F4F4F5;
+  --workload-editor-primary-softer: #F4F4F5;
+  --workload-editor-ink: #18181B;
+  --workload-editor-muted: #3F3F46;
+  --workload-editor-border: #E4E4E7;
+  --workload-editor-panel: #FAFAFA;
   --workload-editor-page: #e9eff7;
   --workload-editor-danger: #be123c;
   --workload-editor-danger-soft: #fff1f2;
 }
 
 .workload-edit-dialog :deep(.el-dialog) {
-  background:
-    radial-gradient(circle at 92% -10%, rgba(37, 99, 235, 0.16), transparent 30%),
-    linear-gradient(180deg, #f8fafc 0%, #e9eff7 100%) !important;
+  background: #FAFAFA !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__header) {
-  background: linear-gradient(135deg, #ffffff 0%, #edf4ff 100%) !important;
+  background: #FAFAFA !important;
   border-bottom-color: #c7d2e4 !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__footer) {
-  background: #f8fafc !important;
+  background: #FAFAFA !important;
   border-top-color: #c7d2e4 !important;
 }
 
 .workload-edit-content {
   padding: 18px !important;
-  background:
-    linear-gradient(135deg, rgba(238, 244, 255, 0.96), rgba(226, 234, 246, 0.96)),
-    var(--workload-editor-page) !important;
+  background: #FAFAFA !important;
 }
 
 .edit-main {
   border-color: #c7d2e4 !important;
   background: #eef4fb !important;
-  box-shadow: 0 20px 42px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.el-tabs__header) {
   padding: 12px 16px 0 !important;
-  background: linear-gradient(180deg, #eef4fb 0%, #e4ecf7 100%) !important;
+  background: #FAFAFA !important;
   border-bottom-color: #c7d2e4 !important;
 }
 
 .edit-main :deep(.el-tabs__item) {
-  color: #334155 !important;
+  color: #3F3F46 !important;
   border: 1px solid transparent !important;
 }
 
 .edit-main :deep(.el-tabs__item:hover) {
   border-color: #bfdbfe !important;
-  background: #dbeafe !important;
-  color: #1e40af !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.el-tabs__item.is-active) {
-  border-color: #1d4ed8 !important;
-  background: #1d4ed8 !important;
+  border-color: #E4E4E7 !important;
+  background: #18181B !important;
   color: #ffffff !important;
-  box-shadow: 0 10px 20px rgba(29, 78, 216, 0.22);
+  box-shadow: var(--shadow-xs);
 }
 
 .edit-main :deep(.el-tabs__content) {
@@ -9660,15 +9646,15 @@ onMounted(() => {
 .edit-main :deep(.volume-item),
 .edit-main :deep(.port-item-card) {
   border-color: #c7d2e4 !important;
-  background: #f8fafc !important;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.1) !important;
+  background: #FAFAFA !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.panel-header),
 .edit-main :deep(.panel-header),
 .edit-main .panel-header,
 .edit-main :deep(.section-header) {
-  background: linear-gradient(135deg, #eaf2ff 0%, #dbeafe 100%) !important;
+  background: #FAFAFA !important;
   border-bottom-color: #bfdbfe !important;
 }
 
@@ -9681,7 +9667,7 @@ onMounted(() => {
 }
 
 .edit-sidebar :deep(.form-section) {
-  border-color: #cbd5e1 !important;
+  border-color: #E4E4E7 !important;
   background: #eaf2ff !important;
 }
 
@@ -9690,10 +9676,10 @@ onMounted(() => {
 .edit-main :deep(.add-btn),
 .edit-main :deep(.add-port-section .el-button),
 .edit-main :deep(.panel-header .el-button:not(.el-button--danger)) {
-  border: 1px solid #1d4ed8 !important;
-  background: #1d4ed8 !important;
-  color: #ffffff !important;
-  box-shadow: 0 10px 22px rgba(29, 78, 216, 0.22) !important;
+  border: 1px solid #18181B !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.section-add-btn:hover),
@@ -9701,10 +9687,10 @@ onMounted(() => {
 .edit-main :deep(.add-btn:hover),
 .edit-main :deep(.add-port-section .el-button:hover),
 .edit-main :deep(.panel-header .el-button:not(.el-button--danger):hover) {
-  border-color: #1e40af !important;
-  background: #1e40af !important;
-  color: #ffffff !important;
-  box-shadow: 0 14px 28px rgba(29, 78, 216, 0.28) !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .edit-sidebar :deep(.key-value-row),
@@ -9713,7 +9699,7 @@ onMounted(() => {
 .edit-main :deep(.el-collapse-item) {
   border-color: #c7d2e4 !important;
   background: #ffffff !important;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.el-collapse-item__header) {
@@ -9722,7 +9708,7 @@ onMounted(() => {
 }
 
 .edit-main :deep(.el-collapse-item__header:hover) {
-  background: #eff6ff !important;
+  background: #F4F4F5 !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__header) {
@@ -9731,13 +9717,13 @@ onMounted(() => {
 }
 
 .edit-main :deep(.container-detail .el-tabs__item) {
-  color: #334155 !important;
+  color: #3F3F46 !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__item.is-active) {
   background: #ffffff !important;
-  color: #1d4ed8 !important;
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  color: #18181B !important;
+  box-shadow: var(--shadow-xs);
 }
 
 .edit-main :deep(.container-title .el-tag),
@@ -9745,22 +9731,22 @@ onMounted(() => {
 .edit-main :deep(.env-resource) {
   border-color: #93c5fd !important;
   background: #eaf2ff !important;
-  color: #1e40af !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.container-icon-badge),
 .edit-sidebar :deep(.panel-icon),
 .edit-main :deep(.panel-icon),
 .edit-main .panel-icon {
-  border-color: #93c5fd !important;
-  background: #dbeafe !important;
-  color: #1d4ed8 !important;
+  border-color: #E4E4E7 !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.container-icon-badge.init) {
-  border-color: #a78bfa !important;
-  background: #ede9fe !important;
-  color: #6d28d9 !important;
+  border-color: #E4E4E7 !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.el-input__wrapper),
@@ -9769,14 +9755,14 @@ onMounted(() => {
 .edit-sidebar :deep(.el-textarea__inner),
 .edit-main :deep(.el-select .el-input__wrapper),
 .edit-sidebar :deep(.el-select .el-input__wrapper) {
-  border-color: #cbd5e1 !important;
+  border-color: #E4E4E7 !important;
   background: #ffffff !important;
   box-shadow: inset 0 1px 0 rgba(15, 23, 42, 0.04) !important;
 }
 
 .edit-main :deep(.el-input.is-disabled .el-input__wrapper),
 .edit-sidebar :deep(.el-input.is-disabled .el-input__wrapper) {
-  border-color: #cbd5e1 !important;
+  border-color: #E4E4E7 !important;
   background: #e8eef6 !important;
 }
 
@@ -9802,22 +9788,22 @@ onMounted(() => {
 .edit-main :deep(.empty-ports),
 .edit-sidebar :deep(.empty-tip),
 .placeholder {
-  border-color: #94a3b8 !important;
+  border-color: #71717A !important;
   background: #eaf2ff !important;
 }
 
 /* 编辑工作负载 UI v4：中性工作台，去掉发灰淡蓝和旧金色残留 */
 .workload-edit-dialog {
-  --workload-editor-primary: #2563eb;
-  --workload-editor-primary-dark: #1d4ed8;
-  --workload-editor-accent: #0f172a;
+  --workload-editor-primary: #18181B;
+  --workload-editor-primary-dark: #18181B;
+  --workload-editor-accent: #18181B;
   --workload-editor-page: #f3f6fa;
   --workload-editor-panel: #ffffff;
-  --workload-editor-panel-soft: #f8fafc;
+  --workload-editor-panel-soft: #FAFAFA;
   --workload-editor-border: #d9e2ee;
   --workload-editor-border-strong: #b9c7d8;
-  --workload-editor-ink: #111827;
-  --workload-editor-muted: #64748b;
+  --workload-editor-ink: #18181B;
+  --workload-editor-muted: #71717A;
   --workload-editor-danger: #dc2626;
   --workload-editor-danger-soft: #fff1f2;
 }
@@ -9825,15 +9811,15 @@ onMounted(() => {
 .workload-edit-dialog :deep(.el-dialog) {
   background: #ffffff !important;
   border: 1px solid #d5deea !important;
-  border-radius: 18px !important;
-  box-shadow: 0 30px 90px rgba(15, 23, 42, 0.28) !important;
+  border-radius: 6px !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__header) {
   min-height: 58px !important;
   padding: 16px 22px !important;
   background: #ffffff !important;
-  border-bottom: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #E4E4E7 !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__title) {
@@ -9856,7 +9842,7 @@ onMounted(() => {
 
 .workload-edit-dialog :deep(.el-dialog__footer) {
   background: #ffffff !important;
-  border-top: 1px solid #e2e8f0 !important;
+  border-top: 1px solid #E4E4E7 !important;
 }
 
 .workload-edit-content {
@@ -9872,14 +9858,14 @@ onMounted(() => {
 
 .edit-sidebar :deep(.info-panel) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 18px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.1) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.panel-header) {
   padding: 18px 20px !important;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  background: #FAFAFA !important;
   border-bottom: none !important;
 }
 
@@ -9890,9 +9876,9 @@ onMounted(() => {
 }
 
 .edit-sidebar :deep(.panel-icon) {
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  background: rgba(37, 99, 235, 0.22) !important;
-  color: #bfdbfe !important;
+  border: 1px solid #E4E4E7 !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-sidebar :deep(.panel-content) {
@@ -9901,28 +9887,28 @@ onMounted(() => {
 }
 
 .edit-sidebar :deep(.form-section) {
-  border: 1px solid #e2e8f0 !important;
-  background: #f8fafc !important;
+  border: 1px solid #E4E4E7 !important;
+  background: #FAFAFA !important;
   box-shadow: none !important;
 }
 
 .edit-sidebar :deep(.key-value-row) {
   border-color: #d9e2ee !important;
   background: #ffffff !important;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 18px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.11) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.el-tabs__header) {
   padding: 12px 16px !important;
   background: #ffffff !important;
-  border-bottom: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #E4E4E7 !important;
 }
 
 .edit-main :deep(.el-tabs__nav-wrap::after) {
@@ -9937,21 +9923,21 @@ onMounted(() => {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
   background: transparent !important;
-  color: #475569 !important;
+  color: #3F3F46 !important;
   font-weight: 800 !important;
 }
 
 .edit-main :deep(.el-tabs__item:hover) {
   border-color: #c7d2fe !important;
   background: #eef2ff !important;
-  color: #1d4ed8 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.el-tabs__item.is-active) {
   border-color: var(--workload-editor-accent) !important;
   background: var(--workload-editor-accent) !important;
   color: #ffffff !important;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.el-tabs__active-bar) {
@@ -9974,9 +9960,9 @@ onMounted(() => {
 .edit-main :deep(.port-item-card),
 .edit-main :deep(.config-form-section) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 16px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.panel-header),
@@ -9985,7 +9971,7 @@ onMounted(() => {
   min-height: 56px !important;
   padding: 14px 18px !important;
   background: #ffffff !important;
-  border-bottom: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #E4E4E7 !important;
 }
 
 .edit-main :deep(.panel-title),
@@ -9999,9 +9985,9 @@ onMounted(() => {
 .edit-main :deep(.panel-icon),
 .edit-main .panel-icon,
 .edit-main :deep(.container-icon-badge) {
-  border: 1px solid #c7d2fe !important;
-  background: #eef2ff !important;
-  color: var(--workload-editor-primary) !important;
+  border: 1px solid #E4E4E7 !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.panel-content),
@@ -10016,16 +10002,16 @@ onMounted(() => {
 }
 
 .edit-main :deep(.form-item-row) {
-  border-bottom-color: #e2e8f0 !important;
+  border-bottom-color: #E4E4E7 !important;
 }
 
 .edit-main :deep(.form-label) {
-  color: #334155 !important;
+  color: #3F3F46 !important;
   font-weight: 800 !important;
 }
 
 .edit-main :deep(.form-hint) {
-  color: #94a3b8 !important;
+  color: #71717A !important;
 }
 
 .edit-main :deep(.el-collapse-item),
@@ -10033,10 +10019,10 @@ onMounted(() => {
 .edit-main :deep(.command-item),
 .edit-main :deep(.dns-input-item),
 .edit-main :deep(.dns-option-item) {
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 14px !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.dns-input-item),
@@ -10059,27 +10045,27 @@ onMounted(() => {
   padding: 0 14px !important;
   border: 1px solid var(--workload-editor-primary) !important;
   border-radius: 999px !important;
-  background: var(--workload-editor-primary) !important;
-  color: #ffffff !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   font-weight: 800 !important;
-  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog :deep(.el-button--primary:not(.black-button):hover),
 .workload-edit-dialog :deep(.el-button--primary.is-link:not(.black-button):hover),
 .edit-main :deep(.dns-inputs-wrapper .el-button--primary:hover),
 .edit-main :deep(.dns-options-wrapper .el-button--primary:hover) {
-  border-color: var(--workload-editor-primary-dark) !important;
-  background: var(--workload-editor-primary-dark) !important;
-  color: #ffffff !important;
-  box-shadow: 0 14px 26px rgba(37, 99, 235, 0.26) !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.black-button) {
-  border: none !important;
-  background: var(--workload-editor-accent) !important;
-  color: #ffffff !important;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.24) !important;
+  border: #18181B !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog :deep(.el-button--danger),
@@ -10121,7 +10107,7 @@ onMounted(() => {
 .edit-sidebar :deep(.el-textarea__inner:hover),
 .edit-main :deep(.el-select .el-input__wrapper:hover),
 .edit-sidebar :deep(.el-select .el-input__wrapper:hover) {
-  border-color: #94a3b8 !important;
+  border-color: #71717A !important;
 }
 
 .edit-main :deep(.el-input__wrapper.is-focus),
@@ -10131,26 +10117,26 @@ onMounted(() => {
 .edit-main :deep(.el-select .el-input__wrapper.is-focus),
 .edit-sidebar :deep(.el-select .el-input__wrapper.is-focus) {
   border-color: var(--workload-editor-primary) !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.12) !important;
 }
 
 /* 编辑工作负载 UI v5：回归 QuantumOps 常规卡片/页签/按钮风格 */
 .workload-edit-dialog {
-  --workload-editor-primary: #111827;
-  --workload-editor-primary-dark: #000000;
+  --workload-editor-primary: #18181B;
+  --workload-editor-primary-dark: #18181B;
   --workload-editor-page: #f5f7fb;
   --workload-editor-card: #ffffff;
   --workload-editor-border: #e5e7eb;
-  --workload-editor-border-strong: #d1d5db;
-  --workload-editor-text: #1f2937;
-  --workload-editor-muted: #6b7280;
+  --workload-editor-border-strong: #E4E4E7;
+  --workload-editor-text: #18181B;
+  --workload-editor-muted: #71717A;
 }
 
 .workload-edit-dialog :deep(.el-dialog) {
-  border-radius: 14px !important;
+  border-radius: 6px !important;
   border: 1px solid #e5e7eb !important;
   background: #ffffff !important;
-  box-shadow: 0 24px 72px rgba(15, 23, 42, 0.24) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .workload-edit-dialog :deep(.el-dialog__header) {
@@ -10161,7 +10147,7 @@ onMounted(() => {
 }
 
 .workload-edit-dialog :deep(.el-dialog__title) {
-  color: #1f2937 !important;
+  color: #18181B !important;
   font-size: 18px !important;
   font-weight: 700 !important;
 }
@@ -10190,9 +10176,9 @@ onMounted(() => {
 .edit-sidebar :deep(.info-panel),
 .edit-main {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 12px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-sidebar :deep(.panel-header) {
@@ -10211,10 +10197,10 @@ onMounted(() => {
 .edit-sidebar :deep(.panel-icon) {
   width: 36px !important;
   height: 36px !important;
-  border: 1px solid #dbeafe !important;
-  border-radius: 8px !important;
-  background: #eff6ff !important;
-  color: #2563eb !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
@@ -10225,8 +10211,8 @@ onMounted(() => {
 
 .edit-sidebar :deep(.form-section) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 12px !important;
-  background: #f9fafb !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
   box-shadow: none !important;
 }
 
@@ -10261,7 +10247,7 @@ onMounted(() => {
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: #4b5563 !important;
+  color: #3F3F46 !important;
   font-size: 14px !important;
   font-weight: 700 !important;
 }
@@ -10269,14 +10255,14 @@ onMounted(() => {
 .edit-main :deep(.el-tabs__item:hover) {
   background: transparent !important;
   border: none !important;
-  color: #111827 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
 .edit-main :deep(.el-tabs__item.is-active) {
   background: transparent !important;
   border: none !important;
-  color: #111827 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
@@ -10288,7 +10274,7 @@ onMounted(() => {
   bottom: 0 !important;
   height: 3px !important;
   border-radius: 999px 999px 0 0 !important;
-  background: #111827 !important;
+  background: #18181B !important;
 }
 
 .edit-main :deep(.el-tabs__active-bar) {
@@ -10311,9 +10297,9 @@ onMounted(() => {
 .edit-main :deep(.port-item-card),
 .edit-main :deep(.config-form-section) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 12px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05) !important;
+  box-shadow: var(--shadow-xs) !important;
 }
 
 .edit-main :deep(.panel-header),
@@ -10341,10 +10327,10 @@ onMounted(() => {
 .edit-main :deep(.panel-icon),
 .edit-main .panel-icon,
 .edit-main :deep(.container-icon-badge) {
-  border: 1px solid #dbeafe !important;
-  border-radius: 8px !important;
-  background: #eff6ff !important;
-  color: #2563eb !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
@@ -10362,7 +10348,7 @@ onMounted(() => {
 .edit-main :deep(.dns-option-item),
 .edit-sidebar :deep(.key-value-row) {
   border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 10px !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
   box-shadow: none !important;
 }
@@ -10374,7 +10360,7 @@ onMounted(() => {
   gap: 4px !important;
   height: 32px !important;
   padding: 0 14px !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   font-weight: 600 !important;
   line-height: 1 !important;
 }
@@ -10396,10 +10382,10 @@ onMounted(() => {
   min-width: auto !important;
   height: 32px !important;
   padding: 0 14px !important;
-  border: 1px solid #111827 !important;
-  border-radius: 8px !important;
-  background: #111827 !important;
-  color: #ffffff !important;
+  border: 1px solid #18181B !important;
+  border-radius: 6px !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   box-shadow: none !important;
 }
 
@@ -10407,7 +10393,7 @@ onMounted(() => {
 .workload-edit-dialog :deep(.el-button--primary.is-link:not(.black-button) span),
 .edit-main :deep(.dns-inputs-wrapper .el-button--primary span),
 .edit-main :deep(.dns-options-wrapper .el-button--primary span) {
-  color: #ffffff !important;
+  color: #FFFFFF !important;
 }
 
 .workload-edit-dialog :deep(.el-button--primary:not(.black-button):hover),
@@ -10419,9 +10405,9 @@ onMounted(() => {
 .edit-main :deep(.panel-header .el-button:not(.el-button--danger):hover),
 .edit-main :deep(.dns-inputs-wrapper .el-button--primary:hover),
 .edit-main :deep(.dns-options-wrapper .el-button--primary:hover) {
-  border-color: #374151 !important;
-  background: #374151 !important;
-  color: #ffffff !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
   box-shadow: none !important;
 }
 
@@ -10445,20 +10431,20 @@ onMounted(() => {
 .workload-edit-dialog .dialog-footer :deep(.black-button) {
   height: 36px !important;
   padding: 0 20px !important;
-  border: 1px solid #111827 !important;
-  border-radius: 8px !important;
-  background: #111827 !important;
-  color: #ffffff !important;
+  border: 1px solid #18181B !important;
+  border-radius: 6px !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   box-shadow: none !important;
 }
 
 .workload-edit-dialog .dialog-footer :deep(.el-button--default) {
   height: 36px !important;
   padding: 0 20px !important;
-  border: 1px solid #d1d5db !important;
-  border-radius: 8px !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
-  color: #374151 !important;
+  color: #3F3F46 !important;
   box-shadow: none !important;
 }
 
@@ -10468,8 +10454,8 @@ onMounted(() => {
 .edit-sidebar :deep(.el-textarea__inner),
 .edit-main :deep(.el-select .el-input__wrapper),
 .edit-sidebar :deep(.el-select .el-input__wrapper) {
-  border-color: #d1d5db !important;
-  border-radius: 8px !important;
+  border-color: #E4E4E7 !important;
+  border-radius: 6px !important;
   background: #ffffff !important;
   box-shadow: none !important;
 }
@@ -10480,7 +10466,7 @@ onMounted(() => {
 .edit-sidebar :deep(.el-textarea__inner:hover),
 .edit-main :deep(.el-select .el-input__wrapper:hover),
 .edit-sidebar :deep(.el-select .el-input__wrapper:hover) {
-  border-color: #9ca3af !important;
+  border-color: #71717A !important;
 }
 
 .edit-main :deep(.el-input__wrapper.is-focus),
@@ -10489,20 +10475,20 @@ onMounted(() => {
 .edit-sidebar :deep(.el-textarea__inner:focus),
 .edit-main :deep(.el-select .el-input__wrapper.is-focus),
 .edit-sidebar :deep(.el-select .el-input__wrapper.is-focus) {
-  border-color: #111827 !important;
+  border-color: #18181B !important;
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.08) !important;
 }
 
 /* 工作负载弹窗最终收口：覆盖早期黑金/蓝色实验样式，保持和 QuantumOps 其他模块一致 */
 .workload-edit-dialog {
-  --workload-editor-primary: #111827;
-  --workload-editor-primary-dark: #374151;
+  --workload-editor-primary: #18181B;
+  --workload-editor-primary-dark: #3F3F46;
   --workload-editor-page: #f5f7fb;
   --workload-editor-card: #ffffff;
   --workload-editor-border: #e5e7eb;
-  --workload-editor-border-strong: #d1d5db;
-  --workload-editor-text: #111827;
-  --workload-editor-muted: #6b7280;
+  --workload-editor-border-strong: #E4E4E7;
+  --workload-editor-text: #18181B;
+  --workload-editor-muted: #71717A;
   --workload-editor-danger: #dc2626;
   --workload-editor-danger-soft: #fff1f2;
 }
@@ -10538,10 +10524,10 @@ onMounted(() => {
 .edit-main :deep(.container-icon-badge.init),
 .edit-main :deep(.env-header-title .el-icon),
 .edit-main :deep(.mount-header-title .el-icon) {
-  border: 1px solid var(--workload-editor-border) !important;
-  border-radius: 8px !important;
-  background: #f3f4f6 !important;
-  color: #111827 !important;
+  border: 1px solid #E4E4E7 !important;
+  border-radius: 6px !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
@@ -10565,7 +10551,7 @@ onMounted(() => {
 .edit-main :deep(.container-name) {
   min-width: 0 !important;
   overflow: hidden !important;
-  color: #374151 !important;
+  color: #3F3F46 !important;
   font-weight: 800 !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
@@ -10579,8 +10565,8 @@ onMounted(() => {
   min-width: 0 !important;
   overflow: hidden !important;
   border-color: #bfdbfe !important;
-  background: #eff6ff !important;
-  color: #2563eb !important;
+  background: #F4F4F5 !important;
+  color: #18181B !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
   box-shadow: none !important;
@@ -10624,7 +10610,7 @@ onMounted(() => {
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: #4b5563 !important;
+  color: #3F3F46 !important;
   font-size: 14px !important;
   font-weight: 700 !important;
   box-shadow: none !important;
@@ -10633,7 +10619,7 @@ onMounted(() => {
 .edit-main :deep(.container-detail .el-tabs__item:hover),
 .edit-main :deep(.container-detail .el-tabs__item.is-active) {
   background: transparent !important;
-  color: #111827 !important;
+  color: #18181B !important;
   box-shadow: none !important;
 }
 
@@ -10645,7 +10631,7 @@ onMounted(() => {
   bottom: 0 !important;
   height: 3px !important;
   border-radius: 999px 999px 0 0 !important;
-  background: #111827 !important;
+  background: #18181B !important;
 }
 
 .edit-main :deep(.container-detail .el-tabs__active-bar) {
@@ -10662,8 +10648,8 @@ onMounted(() => {
   margin: 0 0 14px !important;
   padding: 6px !important;
   border: 1px solid #e5e7eb !important;
-  border-radius: 12px !important;
-  background: #f9fafb !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
   box-shadow: none !important;
 }
 
@@ -10680,9 +10666,9 @@ onMounted(() => {
   margin: 0 !important;
   padding: 0 14px !important;
   border: 1px solid transparent !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   background: transparent !important;
-  color: #6b7280 !important;
+  color: #71717A !important;
   font-size: 13px !important;
   font-weight: 700 !important;
   box-shadow: none !important;
@@ -10690,13 +10676,13 @@ onMounted(() => {
 
 .edit-main :deep(.env-type-tabs > .el-tabs__header .el-tabs__item:hover) {
   background: #ffffff !important;
-  color: #111827 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.env-type-tabs > .el-tabs__header .el-tabs__item.is-active) {
-  border-color: #d1d5db !important;
+  border-color: #E4E4E7 !important;
   background: #ffffff !important;
-  color: #111827 !important;
+  color: #18181B !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
 }
 
@@ -10722,10 +10708,10 @@ onMounted(() => {
   min-width: auto !important;
   height: 32px !important;
   padding: 0 14px !important;
-  border: 1px solid #111827 !important;
-  border-radius: 8px !important;
-  background: #111827 !important;
-  color: #ffffff !important;
+  border: 1px solid #18181B !important;
+  border-radius: 6px !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   box-shadow: none !important;
 }
@@ -10737,7 +10723,7 @@ onMounted(() => {
 .edit-main :deep(.env-header .el-button span),
 .edit-main :deep(.mount-header .el-button span),
 .edit-main :deep(.affinity-action-buttons .el-button span) {
-  color: #ffffff !important;
+  color: #FFFFFF !important;
 }
 
 .workload-edit-dialog :deep(.el-button--primary:not(.black-button):hover),
@@ -10753,9 +10739,9 @@ onMounted(() => {
 .edit-main :deep(.panel-header .el-button--primary:hover),
 .edit-main :deep(.dns-inputs-wrapper .el-button--primary:hover),
 .edit-main :deep(.dns-options-wrapper .el-button--primary:hover) {
-  border-color: #374151 !important;
-  background: #374151 !important;
-  color: #ffffff !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
   box-shadow: none !important;
 }
 
@@ -10768,7 +10754,7 @@ onMounted(() => {
   height: 32px !important;
   padding: 0 !important;
   border: 1px solid #fecdd3 !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   background: #fff1f2 !important;
   color: #dc2626 !important;
   box-shadow: none !important;
@@ -10803,7 +10789,7 @@ onMounted(() => {
   min-width: 56px !important;
   height: 32px !important;
   padding: 0 10px !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   box-shadow: none !important;
 }
 
@@ -10811,9 +10797,9 @@ onMounted(() => {
 .edit-main :deep(.env-table .action-buttons .el-button--primary.is-link),
 .edit-main :deep(.env-table .action-buttons .el-button--info),
 .edit-main :deep(.env-table .action-buttons .el-button--info.is-link) {
-  border-color: #d1d5db !important;
-  background: #f9fafb !important;
-  color: #111827 !important;
+  border-color: #18181B !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
 }
 
 .edit-main :deep(.env-table .action-buttons .el-button--success),
@@ -10840,9 +10826,9 @@ onMounted(() => {
 .edit-main :deep(.env-table .action-buttons .el-button--primary.is-link:hover),
 .edit-main :deep(.env-table .action-buttons .el-button--info:hover),
 .edit-main :deep(.env-table .action-buttons .el-button--info.is-link:hover) {
-  border-color: #9ca3af !important;
-  background: #f3f4f6 !important;
-  color: #111827 !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
 }
 
 .edit-main :deep(.env-table .action-buttons .el-button--danger:hover),
@@ -10864,8 +10850,8 @@ onMounted(() => {
 .edit-main :deep(.env-table th),
 .edit-main :deep(.mount-table th),
 .edit-main :deep(.el-table th) {
-  background: #f9fafb !important;
-  color: #374151 !important;
+  background: #FAFAFA !important;
+  color: #3F3F46 !important;
   font-weight: 700 !important;
 }
 
@@ -10874,8 +10860,8 @@ onMounted(() => {
 .edit-main :deep(.rule-label-item) {
   border: 1px solid #e5e7eb !important;
   border-radius: 999px !important;
-  background: #f3f4f6 !important;
-  color: #374151 !important;
+  background: #F4F4F5 !important;
+  color: #3F3F46 !important;
   box-shadow: none !important;
 }
 
@@ -10886,7 +10872,7 @@ onMounted(() => {
 .edit-main :deep(.exp-operator),
 .edit-main :deep(.el-input__prefix),
 .edit-main :deep(.el-input__prefix-inner) {
-  color: #111827 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.volume-item:hover),
@@ -10904,23 +10890,23 @@ onMounted(() => {
 .edit-main :deep(.el-checkbox__input.is-checked .el-checkbox__inner),
 .edit-main :deep(.el-switch.is-checked .el-switch__core),
 .edit-main :deep(.el-radio__input.is-checked .el-radio__inner) {
-  border-color: #111827 !important;
-  background: #111827 !important;
+  border-color: #18181B !important;
+  background: #18181B !important;
 }
 
 .edit-main :deep(.el-radio__input.is-checked + .el-radio__label),
 .edit-main :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
-  color: #111827 !important;
+  color: #18181B !important;
 }
 
 .edit-main :deep(.el-input-number__decrease),
 .edit-main :deep(.el-input-number__increase) {
-  color: #6b7280 !important;
+  color: #71717A !important;
 }
 
 .edit-main :deep(.el-input-number__decrease:hover),
 .edit-main :deep(.el-input-number__increase:hover) {
-  color: #111827 !important;
+  color: #18181B !important;
 }
 
 /* 工作负载弹窗最终精准覆盖：只处理本轮反馈中仍可能被旧样式污染的控件 */
@@ -10930,10 +10916,10 @@ onMounted(() => {
 .workload-edit-dialog .edit-main :deep(.ports-config-wrapper .empty-ports .el-button--primary) {
   height: 32px !important;
   padding: 0 14px !important;
-  border: 1px solid #111827 !important;
-  border-radius: 8px !important;
-  background: #111827 !important;
-  color: #ffffff !important;
+  border: 1px solid #18181B !important;
+  border-radius: 6px !important;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   box-shadow: none !important;
 }
@@ -10942,9 +10928,9 @@ onMounted(() => {
 .workload-edit-dialog .edit-main :deep(.tolerations-actions .el-button--primary:hover),
 .workload-edit-dialog .edit-main :deep(.ports-config-wrapper .add-port-section .el-button:hover),
 .workload-edit-dialog .edit-main :deep(.ports-config-wrapper .empty-ports .el-button--primary:hover) {
-  border-color: #374151 !important;
-  background: #374151 !important;
-  color: #ffffff !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
   box-shadow: none !important;
   transform: none !important;
 }
@@ -10953,14 +10939,14 @@ onMounted(() => {
 .workload-edit-dialog .edit-main :deep(.tolerations-actions .el-button--primary span),
 .workload-edit-dialog .edit-main :deep(.ports-config-wrapper .add-port-section .el-button span),
 .workload-edit-dialog .edit-main :deep(.ports-config-wrapper .empty-ports .el-button--primary span) {
-  color: #ffffff !important;
+  color: #FFFFFF !important;
 }
 
 .workload-edit-dialog .edit-main :deep(.env-type-tabs > .el-tabs__header) {
   padding: 6px !important;
   border: 1px solid #e5e7eb !important;
-  border-radius: 12px !important;
-  background: #f9fafb !important;
+  border-radius: 6px !important;
+  background: #FAFAFA !important;
 }
 
 .workload-edit-dialog .edit-main :deep(.env-type-tabs > .el-tabs__header .el-tabs__item) {
@@ -10968,16 +10954,16 @@ onMounted(() => {
   line-height: 32px !important;
   padding: 0 14px !important;
   border: 1px solid transparent !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   background: transparent !important;
-  color: #6b7280 !important;
+  color: #71717A !important;
   box-shadow: none !important;
 }
 
 .workload-edit-dialog .edit-main :deep(.env-type-tabs > .el-tabs__header .el-tabs__item.is-active) {
-  border-color: #d1d5db !important;
+  border-color: #E4E4E7 !important;
   background: #ffffff !important;
-  color: #111827 !important;
+  color: #18181B !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
 }
 
@@ -11003,7 +10989,7 @@ onMounted(() => {
   height: 32px !important;
   padding: 0 !important;
   border: 1px solid #fecdd3 !important;
-  border-radius: 8px !important;
+  border-radius: 6px !important;
   background: #fff1f2 !important;
   color: #dc2626 !important;
   box-shadow: none !important;

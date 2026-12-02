@@ -491,7 +491,7 @@ watch(() => props.attached, (newVal) => {
 /* 工具栏 */
 .toolbar {
   background: #f8f9fa;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
   border: 1px solid #e9ecef;
 }
@@ -521,7 +521,7 @@ watch(() => props.attached, (newVal) => {
 
 .input-label {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   white-space: nowrap;
   font-weight: 500;
 }
@@ -535,34 +535,34 @@ watch(() => props.attached, (newVal) => {
 
 /* 帮助折叠面板 */
 .help-collapse {
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
 }
 
 .help-collapse :deep(.el-collapse-item__header) {
   padding: 0 16px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .help-content {
   padding: 0 8px;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
   line-height: 1.8;
 }
 
 .help-section {
   margin: 12px 0;
   padding: 12px;
-  background: #f5f7fa;
+  background: #FAFAFA;
   border-radius: 4px;
 }
 
 .help-section h4 {
   margin: 0 0 8px 0;
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
 }
 
 .help-content ul {
@@ -594,21 +594,21 @@ watch(() => props.attached, (newVal) => {
   gap: 8px;
   padding: 12px 16px;
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
 }
 
 .template-label {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   font-weight: 500;
 }
 
 /* 输出区域 */
 .output-section {
   background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
   flex: 1;
   display: flex;
@@ -620,11 +620,11 @@ watch(() => props.attached, (newVal) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .output-info {
@@ -658,7 +658,7 @@ watch(() => props.attached, (newVal) => {
   align-items: center;
   justify-content: center;
   min-height: 200px;
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 /* 加载动画 */

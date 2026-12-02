@@ -315,7 +315,7 @@ watch(searchText, () => {
 
 .counter-count {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   margin-left: auto;
 }
 
@@ -323,24 +323,24 @@ watch(searchText, () => {
 .table-section {
   background: #fff;
   border-radius: 6px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   overflow: hidden;
 }
 
 .counter-name {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
 }
 
 .counter-value {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .counter-value.is-number {
-  color: #409eff;
+  color: #18181B;
   font-weight: 600;
 }
 
@@ -352,7 +352,7 @@ watch(searchText, () => {
 .load-more {
   text-align: center;
   padding: 16px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid #E4E4E7;
 }
 
 /* 原始输出 */

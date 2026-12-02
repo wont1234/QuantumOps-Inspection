@@ -352,7 +352,7 @@ onMounted(loadScript)
   background: #1e1e2e;
   color: #cdd6f4;
   border: none;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 6px 6px;
   padding: 16px;
 }
 

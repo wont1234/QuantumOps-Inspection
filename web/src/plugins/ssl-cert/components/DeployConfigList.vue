@@ -830,8 +830,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -843,28 +843,28 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: #f8fafc;
-  border-radius: 8px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #111827;
+  color: #18181B;
   font-size: 22px;
   flex-shrink: 0;
-  border: 1px solid #edf1f7;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .header-actions {
@@ -876,8 +876,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 12px 16px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-inputs {
@@ -891,8 +891,8 @@ onMounted(() => {
 
 .table-wrapper {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -926,7 +926,7 @@ onMounted(() => {
 
 .action-edit:hover {
   background-color: #e8f4ff;
-  color: #409eff;
+  color: #18181B;
 }
 
 .action-delete:hover {
@@ -955,11 +955,11 @@ onMounted(() => {
 }
 
 .host-name {
-  color: #303133;
+  color: #18181B;
 }
 
 .host-ip {
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -971,11 +971,11 @@ onMounted(() => {
 }
 
 .cluster-name {
-  color: #303133;
+  color: #18181B;
 }
 
 .cluster-alias {
-  color: #909399;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -987,11 +987,11 @@ onMounted(() => {
 }
 
 .secret-name {
-  color: #303133;
+  color: #18181B;
 }
 
 .secret-type {
-  color: #909399;
+  color: #71717A;
   font-size: 11px;
   max-width: 150px;
   overflow: hidden;
@@ -1006,7 +1006,7 @@ onMounted(() => {
 }
 
 .deploy-name {
-  color: #303133;
+  color: #18181B;
 }
 
 .deploy-ready {
@@ -1016,7 +1016,7 @@ onMounted(() => {
 
 /* 弹窗美化 */
 :deep(.beauty-dialog) {
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -1030,7 +1030,7 @@ onMounted(() => {
 :deep(.beauty-dialog .el-dialog__title) {
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
 }
 
 :deep(.beauty-dialog .el-dialog__headerbtn) {
@@ -1038,7 +1038,7 @@ onMounted(() => {
   right: 20px;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.2s ease;
 }
 
@@ -1067,12 +1067,12 @@ onMounted(() => {
 /* 表单美化 */
 :deep(.beauty-form .el-form-item__label) {
   font-weight: 500;
-  color: #606266;
+  color: #3F3F46;
 }
 
 :deep(.beauty-form .el-input__wrapper),
 :deep(.beauty-form .el-textarea__inner) {
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.2s ease;
 }
 
@@ -1083,17 +1083,17 @@ onMounted(() => {
 
 :deep(.beauty-form .el-input__wrapper.is-focus),
 :deep(.beauty-form .el-textarea__inner:focus) {
-  box-shadow: 0 0 0 1px #000 inset;
+  box-shadow: 0 0 0 1px #18181B inset;
 }
 
 :deep(.beauty-form .el-select .el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #000 inset !important;
+  box-shadow: 0 0 0 1px #E4E4E7 inset !important;
 }
 
 :deep(.beauty-form .el-divider__text) {
   font-size: 13px;
   font-weight: 600;
-  color: #909399;
+  color: #71717A;
   background: #fff;
 }
 </style>

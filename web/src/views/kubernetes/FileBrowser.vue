@@ -399,36 +399,36 @@ watch(() => props.visible, (newVal) => {
 :deep(.el-dialog) {
   background: #fff;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 :deep(.el-dialog__header) {
   background: #fff;
   border-bottom: 1px solid #e0e0e0;
   padding: 16px 20px;
-  border-radius: 8px 8px 0 0;
+  border-radius: 6px 6px 0 0;
 }
 
 :deep(.el-dialog__title) {
-  color: #000;
+  color: #18181B;
   font-size: 16px;
   font-weight: 600;
 }
 
 :deep(.el-dialog__headerbtn .el-dialog__close) {
-  color: #909399;
+  color: #71717A;
   font-size: 18px;
 }
 
 :deep(.el-dialog__headerbtn .el-dialog__close:hover) {
-  color: #000;
+  color: #18181B;
 }
 
 :deep(.el-dialog__body) {
   background: #fff;
   padding: 20px;
-  color: #000;
+  color: #18181B;
 }
 
 /* 加载容器 */
@@ -440,14 +440,14 @@ watch(() => props.visible, (newVal) => {
   padding: 60px 0;
   gap: 16px;
   font-size: 14px;
-  color: #606266;
+  color: #3F3F46;
   background: #f5f5f5;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .loading-container .el-icon {
   font-size: 32px;
-  color: #409eff;
+  color: #18181B;
 }
 
 /* 文件浏览器容器 */
@@ -470,12 +470,12 @@ watch(() => props.visible, (newVal) => {
 
 .breadcrumb-container :deep(.el-breadcrumb__item) {
   cursor: pointer;
-  color: #606266;
+  color: #3F3F46;
   transition: color 0.2s;
 }
 
 .breadcrumb-container :deep(.el-breadcrumb__item:hover) {
-  color: #000;
+  color: #18181B;
 }
 
 .breadcrumb-container :deep(.el-breadcrumb__item__inner) {
@@ -484,17 +484,17 @@ watch(() => props.visible, (newVal) => {
 }
 
 .breadcrumb-container :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
-  color: #000;
+  color: #18181B;
   font-weight: 600;
 }
 
 .current-path {
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
   font-size: 12px;
-  color: #000;
+  color: #18181B;
   padding: 6px 12px;
   background: #fff;
-  border: 1px solid #dcdfe6;
+  border: 1px solid #E4E4E7;
   border-radius: 4px;
   display: inline-block;
 }
@@ -509,14 +509,14 @@ watch(() => props.visible, (newVal) => {
 
 .toolbar :deep(.el-button) {
   background: #fff;
-  border: 1px solid #dcdfe6;
-  color: #606266;
+  border: 1px solid #E4E4E7;
+  color: #3F3F46;
   transition: all 0.2s;
 }
 
 .toolbar :deep(.el-button:hover) {
-  border-color: #000;
-  color: #000;
+  border-color: #E4E4E7;
+  color: #18181B;
 }
 
 .toolbar :deep(.el-button:disabled) {
@@ -526,14 +526,14 @@ watch(() => props.visible, (newVal) => {
 }
 
 .toolbar :deep(.el-button--primary) {
-  background: #000;
-  border-color: #000;
-  color: #fff;
+  background: #18181B;
+  border-color: #18181B;
+  color: #FFFFFF;
 }
 
 .toolbar :deep(.el-button--primary:hover) {
-  background: #333;
-  border-color: #333;
+  background: #27272A;
+  border-color: #27272A;
 }
 
 /* 上传组件 */
@@ -544,7 +544,7 @@ watch(() => props.visible, (newVal) => {
 /* 文件列表容器 */
 .file-list-container {
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
   background: #fff;
 }
@@ -559,7 +559,7 @@ watch(() => props.visible, (newVal) => {
 
 .file-table :deep(.el-table__header th) {
   background: transparent;
-  color: #000;
+  color: #18181B;
   font-weight: 600;
   border-bottom: 1px solid #e0e0e0;
   padding: 12px 12px;
@@ -577,12 +577,12 @@ watch(() => props.visible, (newVal) => {
 .file-table :deep(.el-table__body td) {
   border-bottom: 1px solid #f0f0f0;
   padding: 12px 12px;
-  color: #000;
+  color: #18181B;
 }
 
 .file-table :deep(.el-table__empty-block) {
   background: transparent;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 文件图标 */
@@ -591,11 +591,11 @@ watch(() => props.visible, (newVal) => {
 }
 
 .icon-directory {
-  color: #000;
+  color: #18181B;
 }
 
 .icon-file {
-  color: #909399;
+  color: #71717A;
 }
 
 /* 文件名样式 */
@@ -606,12 +606,12 @@ watch(() => props.visible, (newVal) => {
 }
 
 .file-name.directory {
-  color: #000;
+  color: #18181B;
   font-weight: 600;
 }
 
 .file-name.directory:hover {
-  color: #409eff;
+  color: #18181B;
   text-decoration: underline;
 }
 
@@ -623,16 +623,16 @@ watch(() => props.visible, (newVal) => {
   background: #f5f5f5;
   border: 1px solid #e0e0e0;
   border-radius: 3px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 下载按钮 */
 .file-table :deep(.el-button--primary.is-link) {
-  color: #000;
+  color: #FFFFFF;
 }
 
 .file-table :deep(.el-button--primary.is-link:hover) {
-  color: #409eff;
+  color: #FFFFFF;
 }
 
 /* 空状态 */
@@ -646,7 +646,7 @@ watch(() => props.visible, (newVal) => {
 }
 
 .file-list-container :deep(.el-empty__description p) {
-  color: #909399;
+  color: #71717A;
 }
 
 /* Dialog 关闭按钮 */

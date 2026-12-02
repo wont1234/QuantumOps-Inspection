@@ -250,8 +250,8 @@ onMounted(() => {
   margin-bottom: 12px;
   padding: 16px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -263,27 +263,27 @@ onMounted(() => {
 .page-title-icon {
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 10px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 22px;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .page-subtitle {
   margin: 4px 0 0 0;
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .main-content {
@@ -294,7 +294,7 @@ onMounted(() => {
 }
 
 .info-alert {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .credentials-grid {
@@ -305,16 +305,16 @@ onMounted(() => {
 
 .credential-card {
   background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   padding: 20px;
   transition: all 0.3s;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .credential-card:hover {
-  border-color: #d4af37;
-  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: var(--shadow-sm);
 }
 
 .credential-card.add-card {
@@ -323,14 +323,14 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #909399;
+  color: #71717A;
   min-height: 180px;
   border-style: dashed;
 }
 
 .credential-card.add-card:hover {
-  color: #d4af37;
-  border-color: #d4af37;
+  color: #18181B;
+  border-color: #E4E4E7;
 }
 
 .credential-card.add-card span {
@@ -343,15 +343,15 @@ onMounted(() => {
   gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .app-icon {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 8px;
-  border: 1px solid #d4af37;
+  background: #FAFAFA;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -365,19 +365,19 @@ onMounted(() => {
 }
 
 .app-icon .el-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .app-info h4 {
   margin: 0 0 4px 0;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .app-info .username {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .credential-body {
@@ -392,12 +392,12 @@ onMounted(() => {
 
 .info-item .label {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
 }
 
 .info-item .value {
   font-size: 13px;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .credential-footer {
@@ -406,13 +406,13 @@ onMounted(() => {
 }
 
 .black-button {
-  background-color: #000 !important;
-  border-color: #000 !important;
-  color: #fff !important;
+  background-color: #18181B !important;
+  border-color: #18181B !important;
+  color: #FFFFFF !important;
 }
 
 .black-button:hover {
-  background-color: #333 !important;
-  border-color: #333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 </style>

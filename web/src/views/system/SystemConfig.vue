@@ -596,8 +596,8 @@ onMounted(() => {
   margin-bottom: 16px;
   padding: 20px 24px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .page-title-group {
@@ -609,29 +609,29 @@ onMounted(() => {
 .page-title-icon {
   width: 52px;
   height: 52px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 12px;
+  background: #F4F4F5;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 24px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   line-height: 1.3;
 }
 
 .page-subtitle {
   margin: 6px 0 0 0;
   font-size: 14px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
@@ -653,8 +653,8 @@ onMounted(() => {
   width: 200px;
   min-width: 200px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -662,9 +662,9 @@ onMounted(() => {
   padding: 16px 20px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
-  background: linear-gradient(135deg, #fafafa 0%, #f5f5f5 100%);
-  border-bottom: 1px solid #ebeef5;
+  color: #18181B;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
 }
 
 .nav-list {
@@ -677,44 +677,44 @@ onMounted(() => {
   gap: 10px;
   padding: 14px 16px;
   margin-bottom: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s ease;
-  color: #606266;
+  color: #3F3F46;
   font-size: 14px;
 }
 
 .nav-item:hover {
-  background: #f5f7fa;
-  color: #303133;
+  background: #FAFAFA;
+  color: #18181B;
 }
 
 .nav-item.active {
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  color: #d4af37;
+  background: #FAFAFA;
+  color: #18181B;
   font-weight: 500;
 }
 
 .nav-item.active .nav-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .nav-icon {
   font-size: 18px;
-  color: #909399;
+  color: #71717A;
   transition: color 0.2s ease;
 }
 
 .nav-item:hover .nav-icon {
-  color: #606266;
+  color: #3F3F46;
 }
 
 /* 右侧配置表单 */
 .config-form-wrapper {
   flex: 1;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -731,12 +731,12 @@ onMounted(() => {
   border-bottom: 2px solid #f0f0f0;
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
 }
 
 .section-icon {
   font-size: 22px;
-  color: #d4af37;
+  color: #18181B;
 }
 
 .config-form {
@@ -748,40 +748,40 @@ onMounted(() => {
 }
 
 .config-form :deep(.el-form-item__label) {
-  color: #606266;
+  color: #3F3F46;
   font-weight: 500;
 }
 
 .config-form :deep(.el-input__wrapper) {
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px #dcdfe6 inset;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #E4E4E7 inset;
   transition: all 0.2s ease;
 }
 
 .config-form :deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #d4af37 inset;
+  box-shadow: 0 0 0 1px #18181B inset;
 }
 
 .config-form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #d4af37 inset, 0 0 8px rgba(212, 175, 55, 0.2);
+  box-shadow: 0 0 0 1px #E4E4E7 inset, 0 0 8px rgba(24, 24, 27, 0.12);
 }
 
 .config-form :deep(.el-textarea__inner) {
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.2s ease;
 }
 
 .config-form :deep(.el-textarea__inner:hover) {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
 }
 
 .config-form :deep(.el-textarea__inner:focus) {
-  border-color: #d4af37;
-  box-shadow: 0 0 8px rgba(212, 175, 55, 0.2);
+  border-color: #E4E4E7;
+  box-shadow: 0 0 8px rgba(24, 24, 27, 0.12);
 }
 
 .config-form :deep(.el-input__prefix) {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .config-form :deep(.el-input-number) {
@@ -789,14 +789,14 @@ onMounted(() => {
 }
 
 .config-form :deep(.el-switch.is-checked .el-switch__core) {
-  background-color: #000;
-  border-color: #000;
+  background-color: #F4F4F5;
+  border-color: #E4E4E7;
 }
 
 .form-tip {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* Logo上传样式 */
@@ -810,10 +810,10 @@ onMounted(() => {
   position: relative;
   width: 120px;
   height: 120px;
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
   overflow: hidden;
-  background: #f5f7fa;
+  background: #FAFAFA;
 }
 
 .logo-preview img {
@@ -852,54 +852,54 @@ onMounted(() => {
 .upload-trigger {
   width: 120px;
   height: 120px;
-  border: 2px dashed #dcdfe6;
-  border-radius: 8px;
+  border: 2px dashed #E4E4E7;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
-  background: #fafafa;
+  background: #FAFAFA;
 }
 
 .upload-trigger:hover {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
   background: #fff;
 }
 
 .upload-icon {
   font-size: 32px;
-  color: #909399;
+  color: #71717A;
   margin-bottom: 8px;
 }
 
 .upload-text {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 .upload-tip {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
 }
 
 /* 黑色按钮样式 */
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   padding: 12px 24px;
   font-weight: 500;
   transition: all 0.2s ease;
 }
 
 .black-button:hover {
-  background-color: #1a1a1a !important;
-  border-color: #1a1a1a !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-sm);
 }
 
 .black-button:active {
@@ -948,25 +948,25 @@ onMounted(() => {
 .ldap-test-button {
   min-width: 112px;
   height: 38px;
-  border-radius: 8px;
-  border-color: #111827 !important;
-  background: #111827 !important;
-  color: #ffffff !important;
+  border-radius: 6px;
+  border-color: #18181B !important;
+  background: #18181B !important;
+  color: #18181B !important;
   font-weight: 600;
-  box-shadow: 0 8px 16px rgba(17, 24, 39, 0.12);
+  box-shadow: var(--shadow-xs);
 }
 
 .ldap-test-button:hover,
 .ldap-test-button:focus {
-  border-color: #1f2937 !important;
-  background: #1f2937 !important;
+  border-color: #18181B !important;
+  background: #18181B !important;
   color: #ffffff !important;
 }
 
 .ldap-test-button.is-loading,
 .ldap-test-button.is-disabled {
-  border-color: #374151 !important;
-  background: #374151 !important;
+  border-color: #3F3F46 !important;
+  background: #3F3F46 !important;
   color: rgba(255, 255, 255, 0.82) !important;
 }
 
@@ -998,14 +998,14 @@ onMounted(() => {
 :deep(.el-divider__text) {
   font-size: 13px;
   font-weight: 600;
-  color: #606266;
+  color: #3F3F46;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .divider-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
 }
 </style>

@@ -237,7 +237,7 @@ watch(() => props.attached, (newVal) => {
 
 .item-count {
   font-size: 13px;
-  color: #909399;
+  color: #71717A;
   margin-left: auto;
 }
 
@@ -245,21 +245,21 @@ watch(() => props.attached, (newVal) => {
 .table-section {
   background: #fff;
   border-radius: 6px;
-  border: 1px solid #ebeef5;
+  border: 1px solid #E4E4E7;
   overflow: hidden;
 }
 
 .key-name {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 13px;
-  color: #409eff;
+  color: #18181B;
   font-weight: 500;
 }
 
 .key-value {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 13px;
-  color: #303133;
+  color: #18181B;
   word-break: break-all;
 }
 
@@ -267,6 +267,6 @@ watch(() => props.attached, (newVal) => {
 .load-more {
   text-align: center;
   padding: 16px;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid #E4E4E7;
 }
 </style>

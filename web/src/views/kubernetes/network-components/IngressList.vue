@@ -517,16 +517,16 @@ defineExpose({
 
 /* 黑色按钮样式 */
 .black-button {
-  background-color: #000000 !important;
-  color: #ffffff !important;
-  border-color: #000000 !important;
-  border-radius: 8px;
+  background-color: #18181B !important;
+  color: #FFFFFF !important;
+  border-color: #18181B !important;
+  border-radius: 6px;
   font-weight: 500;
 }
 
 .black-button:hover {
-  background-color: #333333 !important;
-  border-color: #333333 !important;
+  background-color: #27272A !important;
+  border-color: #27272A !important;
 }
 
 .search-bar {
@@ -536,8 +536,8 @@ defineExpose({
   margin-bottom: 12px;
   padding: 12px 20px;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar-left {
@@ -560,13 +560,13 @@ defineExpose({
 }
 
 .search-icon {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .table-wrapper {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .name-cell {
@@ -578,20 +578,20 @@ defineExpose({
 .name-icon {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-  border-radius: 8px;
+  background: #FAFAFA;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d4af37;
+  color: #18181B;
   font-size: 18px;
   flex-shrink: 0;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
 }
 
 .name-text {
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
 }
 
 /* 表头图标 */
@@ -606,7 +606,7 @@ defineExpose({
 }
 
 .header-icon-blue {
-  color: #d4af37;
+  color: #18181B;
 }
 
 .host-item {
@@ -621,7 +621,7 @@ defineExpose({
 }
 
 .host-icon {
-  color: #d4af37;
+  color: #18181B;
   font-size: 16px;
   flex-shrink: 0;
 }
@@ -629,7 +629,7 @@ defineExpose({
 .host-text {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #18181B;
   word-break: break-all;
 }
 
@@ -667,7 +667,7 @@ defineExpose({
 }
 
 .path-item:not(:last-child) {
-  border-bottom: 1px dashed #edf1f7;
+  border-bottom: 1px dashed #F4F4F5;
 }
 
 .path-main {
@@ -679,7 +679,7 @@ defineExpose({
 .path-path {
   display: block;
   width: 100%;
-  color: #111827;
+  color: #18181B;
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
   font-size: 13px;
   font-weight: 700;
@@ -701,13 +701,13 @@ defineExpose({
   background: transparent;
   border: 0;
   border-radius: 0;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.35;
 }
 
 .service-icon {
-  color: #98a2b3;
+  color: #71717A;
   font-size: 13px;
   flex-shrink: 0;
 }
@@ -720,14 +720,14 @@ defineExpose({
 }
 
 .path-port {
-  color: #98a2b3;
+  color: #71717A;
   flex-shrink: 0;
   font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
   font-size: 12px;
 }
 
 .empty-text {
-  color: #909399;
+  color: #71717A;
   font-size: 14px;
 }
 
@@ -746,7 +746,7 @@ defineExpose({
 }
 
 .action-btn {
-  color: #d4af37;
+  color: #18181B;
   transition: all 0.3s;
 }
 
@@ -765,10 +765,10 @@ defineExpose({
 /* YAML 编辑弹窗 */
 .yaml-editor-wrapper {
   display: flex;
-  border: 1px solid #d4af37;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   overflow: hidden;
-  background-color: #000000;
+  background-color: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -792,8 +792,8 @@ defineExpose({
 
 .yaml-textarea {
   flex: 1;
-  background-color: #000000;
-  color: #d4af37;
+  background-color: #F4F4F5;
+  color: #18181B;
   border: none;
   outline: none;
   padding: 16px;
@@ -814,7 +814,7 @@ defineExpose({
 
 .yaml-dialog :deep(.el-dialog__body) {
   padding: 0;
-  background-color: #1a1a1a;
+  background-color: #F4F4F5;
 }
 
 .dialog-footer {
@@ -825,57 +825,57 @@ defineExpose({
 
 /* 网络管理列表美化 */
 .ingress-list {
-  --net-primary: #2563eb;
+  --net-primary: #18181B;
   --net-border: #e6ebf2;
-  --net-muted: #667085;
-  --net-ink: #111827;
+  --net-muted: #71717A;
+  --net-ink: #18181B;
 }
 
 .black-button {
   min-height: 38px;
   border: 1px solid #d7e2f2 !important;
-  border-radius: 12px;
-  background: #ffffff !important;
-  color: #1f2937 !important;
+  border-radius: 6px;
+  background: #18181B !important;
+  color: #FFFFFF !important;
   font-weight: 700;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-xs);
 }
 
 .black-button:hover {
-  border-color: var(--net-primary) !important;
-  background: #eff6ff !important;
-  color: var(--net-primary) !important;
+  border-color: #27272A !important;
+  background: #27272A !important;
+  color: #FFFFFF !important;
 }
 
 .search-bar {
   padding: 16px 18px;
   border: 1px solid var(--net-border);
-  border-radius: 18px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .search-icon,
 .header-icon-blue {
-  color: var(--net-primary);
+  color: #18181B;
 }
 
 .table-wrapper {
   overflow: hidden;
   border: 1px solid var(--net-border);
-  border-radius: 20px;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.06);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
 }
 
 .modern-table :deep(.el-table__header th) {
   background: #f8fbff !important;
-  color: #475467;
+  color: #3F3F46;
   font-weight: 800;
   border-bottom: 1px solid var(--net-border);
 }
 
 .modern-table :deep(.el-table__row td) {
   padding: 14px 0;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid #E4E4E7;
   vertical-align: top;
 }
 
@@ -885,9 +885,9 @@ defineExpose({
 
 .name-icon {
   border: 0;
-  background: #eff6ff;
+  background: #F4F4F5;
   color: var(--net-primary);
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.12);
 }
 
 .name-text {
@@ -909,7 +909,7 @@ defineExpose({
   max-width: 100%;
   margin-bottom: 0;
   padding: 7px 10px;
-  border: 1px solid #dbeafe;
+  border: 1px solid #F4F4F5;
   border-radius: 999px;
   background: #f8fbff;
 }
@@ -919,7 +919,7 @@ defineExpose({
 }
 
 .host-text {
-  color: #1f2937;
+  color: #18181B;
   font-size: 13px;
   font-weight: 800;
   line-height: 1.35;
@@ -936,7 +936,7 @@ defineExpose({
   gap: 8px;
   padding: 11px 12px;
   border: 1px solid #e6ebf2;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fbfdff;
 }
 
@@ -958,7 +958,7 @@ defineExpose({
   padding: 3px 8px;
   border-radius: 999px;
   background: #eef2ff;
-  color: #4f46e5;
+  color: #18181B;
   font-size: 11px;
   font-weight: 800;
 }
@@ -986,12 +986,12 @@ defineExpose({
 }
 
 .path-port {
-  color: #2563eb;
+  color: #18181B;
   font-weight: 800;
 }
 
 .action-btn {
-  color: #64748b;
+  color: #71717A;
 }
 
 .action-btn:hover {
@@ -1015,9 +1015,9 @@ defineExpose({
 }
 
 .yaml-editor-wrapper {
-  border: 1px solid #d4af37;
-  border-radius: 16px;
-  background: #000000;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #F4F4F5;
 }
 
 .yaml-line-numbers {
@@ -1027,7 +1027,7 @@ defineExpose({
 }
 
 .yaml-textarea {
-  background: #000000;
-  color: #d4af37;
+  background: #F4F4F5;
+  color: #18181B;
 }
 </style>

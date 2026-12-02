@@ -26,5 +26,5 @@ const rollback=async(row:LogPolicyRevision)=>{await ElMessageBox.confirm(`确认
 const formatTime=(value?:string)=>value?new Date(value).toLocaleString():'-';onMounted(load)
 </script>
 <style scoped>
-.revision-page{display:flex;flex-direction:column;gap:12px}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:0;padding:18px 20px}.section-head h3{margin:0;color:#111827;font-size:15px;font-weight:650}.section-head p{margin:6px 0 0;color:#667085;font-size:13px}.revision-table{overflow:hidden}code{color:#475467;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}@media(max-width:760px){.section-head{align-items:flex-start;flex-direction:column}}
+.revision-page{display: flex;flex-direction: column;gap: 12px;}.section-head{display: flex;align-items: flex-start;justify-content: space-between;gap: 20px;margin: 0;padding: 18px 20px;}.section-head h3{margin: 0;color: #18181B;font-size: 15px;font-weight: 650;}.section-head p{margin: 6px 0 0;color: #71717A;font-size: 13px;}.revision-table{overflow: hidden;}code{color: #3F3F46;font: 12px ui-monospace,SFMono-Regular,Menlo,monospace;}@media(max-width:760px){.section-head{align-items: flex-start;flex-direction: column;}}
 </style>

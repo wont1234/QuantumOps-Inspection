@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
   margin-top: 12px;
   padding: 12px;
   border: 1px solid #e8edf5;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #ffffff;
 }
 
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
 
 .callback-chart-head span {
   display: block;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.4;
 }
@@ -416,10 +416,10 @@ onBeforeUnmount(() => {
   gap: 4px;
   min-height: 26px;
   padding: 0 9px;
-  border: 1px solid #edf1f7;
+  border: 1px solid #F4F4F5;
   border-radius: 999px;
   background: #fafbfc;
-  color: #667085;
+  color: #71717A;
   font-size: 12px;
 }
 
@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 12px;
   padding-top: 6px;
-  color: #98a2b3;
+  color: #71717A;
   font-size: 12px;
   line-height: 1.4;
   min-height: 20px;

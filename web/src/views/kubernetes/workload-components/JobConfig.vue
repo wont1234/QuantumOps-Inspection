@@ -123,9 +123,9 @@ const applyExample = (type: string) => {
 <style scoped>
 .info-panel {
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
@@ -138,8 +138,8 @@ const applyExample = (type: string) => {
   align-items: center;
   gap: 10px;
   padding: 16px 20px;
-  border-bottom: 2px solid #d4af37;
-  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+  border-bottom: 2px solid #E4E4E7;
+  background: #FAFAFA;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -152,16 +152,16 @@ const applyExample = (type: string) => {
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: #d4af37;
-  border-radius: 8px;
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.3);
+  background: #F4F4F5;
+  border-radius: 6px;
+  color: #18181B;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 
 .panel-title {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #18181B;
   flex: 1;
   letter-spacing: 0.3px;
 }
@@ -189,21 +189,21 @@ const applyExample = (type: string) => {
 }
 
 .form-row .el-input-number :deep(.el-input__wrapper) {
-  background: #fafafa;
+  background: #FAFAFA;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
 }
 
 .form-row .el-input-number :deep(.el-input__wrapper:hover) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(212, 175, 55, 0.1);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.1);
 }
 
 .form-row .el-input-number :deep(.el-input__wrapper.is-focus) {
-  border-color: #d4af37;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(212, 175, 55, 0.15);
+  border-color: #E4E4E7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 4px rgba(24, 24, 27, 0.12);
 }
 
 .form-tip {
@@ -216,8 +216,8 @@ const applyExample = (type: string) => {
 .form-section {
   margin-bottom: 24px;
   padding: 16px;
-  background: linear-gradient(135deg, #fafafa 0%, #f5f5f5 100%);
-  border-radius: 10px;
+  background: #FAFAFA;
+  border-radius: 6px;
   border: 1px solid #e8e8e8;
 }
 
@@ -245,7 +245,7 @@ const applyExample = (type: string) => {
   padding: 14px;
   background: #ffffff;
   border: 1px solid #e8e8e8;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.3s ease;
   display: flex;
@@ -254,9 +254,9 @@ const applyExample = (type: string) => {
 }
 
 .example-item:hover {
-  border-color: #d4af37;
+  border-color: #E4E4E7;
   background: #fffef5;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
   transform: translateY(-2px);
 }
 
@@ -273,7 +273,7 @@ const applyExample = (type: string) => {
 
 .example-config {
   font-size: 11px;
-  color: #d4af37;
+  color: #18181B;
   font-family: 'Courier New', monospace;
   margin-top: 4px;
 }

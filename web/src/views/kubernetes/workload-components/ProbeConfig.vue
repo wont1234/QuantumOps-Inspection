@@ -197,18 +197,18 @@ watch(() => props.modelValue, (newVal) => {
 .config-label {
   font-size: 13px;
   font-weight: 500;
-  color: #606266;
+  color: #3F3F46;
 }
 
 .config-tip {
   font-size: 12px;
-  color: #909399;
+  color: #71717A;
   line-height: 1.4;
 }
 
 .advanced-settings {
   background: #fff;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #E4E4E7;
   border-radius: 6px;
   padding: 16px;
 }
@@ -220,7 +220,7 @@ watch(() => props.modelValue, (newVal) => {
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: #18181B;
   margin-bottom: 16px;
   padding: 8px;
   border-radius: 4px;
@@ -228,7 +228,7 @@ watch(() => props.modelValue, (newVal) => {
 }
 
 .advanced-title:hover {
-  background-color: #f5f7fa;
+  background-color: #FAFAFA;
 }
 
 .arrow-icon {

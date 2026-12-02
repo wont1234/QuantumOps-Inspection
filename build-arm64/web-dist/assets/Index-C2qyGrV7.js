@@ -1,1 +1,0 @@
-import{_ as o,m as r,q as t,y as n}from"./index-D1wrqkG1.js";import"./vendor-xterm-FlpVGzzu.js";const c={};function s(_,a){const e=r("router-view");return t(),n(e)}const f=o(c,[["render",s]]);export{f as default};

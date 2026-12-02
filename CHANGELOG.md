@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.1] - 2026-12-02
+
+### 补齐集群巡检页面样式统一，完成全站 100% 浅色工程工具风收口
+- **Kubernetes 集群巡检主页面（`ClusterInspection.vue`）**：将页面头部徽章、空状态圆标、加载旋转环、标签页指示条与导出/统计卡片全面统一为 `#FAFAFA` / `#F4F4F5` / `#E4E4E7` / `#18181B` 与 `6px` 圆角；重构 `.score-card` 健康评分圆环卡（深碳墨数值 `#18181B`、低噪环底 `#E4E4E7`、清晰公式文本 `#3F3F46`），保留健康度绿/琥珀/红语义色与主按钮 `#18181B` 白字，杜绝任何浅底白字对比度风险。
+- **巡检结果明细表（`InspectionCheckTable.vue`）**：将原纯黑表头统一为浅灰底 `#FAFAFA` + 深炭灰字 `#3F3F46` + 1px `#E4E4E7` 分隔线，操作链接与 `focus-visible` 键盘焦点框统一为 `#18181B`，细节卡片同步为 `1px solid #E4E4E7` 实底卡片，所有计数与统计指标启用 `tabular-nums`。
+
 ## ✨ [v2.3.0] - 2026-12-02
 
 ### 全平台四批次业务模块 Light Engineering Tooling 视觉统一改版

@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="w-[256px] shrink-0 h-full bg-[#FAFAFA] border-r border-zinc-200 flex flex-col select-none"
+    class="w-[228px] xl:w-[252px] shrink-0 h-full bg-[#FAFAFA] border-r border-zinc-200 flex flex-col select-none"
     aria-label="资源导航树"
   >
     <!-- Header -->

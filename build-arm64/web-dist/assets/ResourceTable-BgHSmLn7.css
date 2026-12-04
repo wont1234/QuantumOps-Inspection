@@ -1,1 +1,0 @@
-@keyframes progressSlide-64a883c7{0%{transform:translate(-100%)}to{transform:translate(350%)}}.progress-indeterminate[data-v-64a883c7]{animation:progressSlide-64a883c7 1.2s var(--ease-standard, ease) infinite}@media (prefers-reduced-motion: reduce){.progress-indeterminate[data-v-64a883c7]{animation:none;width:100%;opacity:.6}}

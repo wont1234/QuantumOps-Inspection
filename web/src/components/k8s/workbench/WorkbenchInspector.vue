@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="w-[300px] shrink-0 h-full bg-[#FAFAFA] border-l border-zinc-200 flex flex-col"
+    class="w-[268px] xl:w-[288px] shrink-0 h-full bg-[#FAFAFA] border-l border-zinc-200 flex flex-col overflow-hidden"
     aria-label="上下文属性检查器"
   >
     <!-- Header -->
@@ -34,32 +34,34 @@
           <K8sStatusBadge :status="statusText" />
         </div>
 
-        <div class="text-sm font-semibold text-zinc-900 break-all">
+        <div class="text-sm font-semibold text-zinc-900 min-w-0">
           <CopyableText :text="resourceName" :mono="false" />
         </div>
 
         <!-- Quick Actions -->
-        <div v-if="resource.kind === 'pod'" class="pt-1 flex flex-wrap gap-1.5">
-          <UiButton variant="outline" size="sm" @click="$emit('open-pod-tab', resource.data, 'pod-overview')">
+        <div v-if="resource.kind === 'pod'" class="pt-1 grid grid-cols-2 gap-1.5">
+          <UiButton variant="outline" size="sm" class="w-full" @click="$emit('open-pod-tab', resource.data, 'pod-overview')">
             概览
           </UiButton>
-          <UiButton variant="outline" size="sm" @click="$emit('open-pod-tab', resource.data, 'pod-logs')">
+          <UiButton variant="outline" size="sm" class="w-full" @click="$emit('open-pod-tab', resource.data, 'pod-logs')">
             日志
           </UiButton>
           <UiButton
             variant="outline"
             size="sm"
+            class="w-full"
             :readonly="readonly"
             @click="$emit('open-pod-tab', resource.data, 'pod-terminal')"
           >
             终端
           </UiButton>
-          <UiButton variant="outline" size="sm" @click="$emit('open-pod-tab', resource.data, 'pod-yaml')">
+          <UiButton variant="outline" size="sm" class="w-full" @click="$emit('open-pod-tab', resource.data, 'pod-yaml')">
             YAML
           </UiButton>
           <UiButton
             variant="destructive"
             size="sm"
+            class="w-full col-span-2"
             :readonly="readonly"
             @click="$emit('delete-pod', resource.data)"
           >
@@ -83,10 +85,10 @@
         <div
           v-for="prop in propertyRows"
           :key="prop.label"
-          class="flex items-center justify-between gap-2 py-1"
+          class="flex items-center justify-between gap-2 py-1 min-w-0"
         >
           <span class="text-zinc-500 shrink-0">{{ prop.label }}</span>
-          <span class="font-mono text-zinc-900 tabular-nums truncate text-right" :title="prop.value">
+          <span class="font-mono text-zinc-900 tabular-nums min-w-0 flex-1 truncate text-right" :title="prop.value">
             {{ prop.value }}
           </span>
         </div>
@@ -101,14 +103,12 @@
           label="CPU 使用率"
           unit="%"
           :usage="Math.round(resource.data.cpuPercent ?? 0)"
-          :request="55"
           :limit="100"
         />
         <ResourceMetricBar
           label="内存使用率"
           unit="%"
           :usage="Math.round(resource.data.memoryPercent ?? 0)"
-          :request="60"
           :limit="100"
         />
       </div>

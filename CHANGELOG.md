@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.2] - 2026-12-04
+
+### 全站防遮挡 Tooltip 修复、K8s 工作台溢出整治与监控总览云原生重构
+- **全站 `UiTooltip` 防裁切重构（`UiTooltip.vue`、`WorkbenchActivityBar.vue`）**：改用 `<Teleport to="body">` + `position: fixed` 彻底脱离容器 `overflow: hidden` 裁切，增加视口边距（8px）夹紧与方向自动翻转（`top`/`bottom`/`left`/`right`/`auto`），滚动与缩放自动收起；K8s 左侧 Activity Bar 图标全量统一向右弹出（`placement="right"`），彻底解决边缘提示左截断问题。
+- **Kubernetes 工作台长文本撞字与窄屏溢出修复**：
+  - `CopyableText.vue` 增加 `max-w-full` 约束并收口悬浮图标色；
+  - `WorkbenchPodOverviewPane.vue` 4 栏元数据格加入 `min-w-0 overflow-hidden` 与长节点名截断悬浮提示，彻底避免超长节点名覆盖下一列数值；
+  - `WorkbenchInspector.vue` 收紧为响应式宽度、将 Pod 快捷操作改造成 `2×2` 网格防止按钮文字截断、为属性行加入 `min-w-0` 防溢出，并移除 `WorkbenchOverviewPane.vue` / `WorkbenchInspector.vue` 静态 `request` 假参考线；`K8sWorkbenchShell.vue` 在 `< 1440px` 分辨率下默认收起 Inspector 以保障主工作区空间。
+- **监控总览 Grafana / Datadog 风格重设计（`MonitorDashboard.vue`）**：
+  - 顶部收敛为单行工程控制条（WebSocket Live 状态胶囊、更新时间戳、`3天/7天/14天` 时间窗口切换、组合刷新控制、离线历史报表与数据源管理快捷入口）；
+  - 首屏第一行重排为可下钻 4 列无缝 KPI 指标带（未恢复告警、节点健康率、告警规则、数据源连通）；
+  - 新增「全部集群 / 仅看异常」分段切换、集群与节点 IP 搜索过滤、异常集群与离线节点自动置顶，大集群启用 Datadog 风格紧凑状态方阵；
+  - 7:5 主观测区 ECharts 趋势图内置 P0/P1/P2 等级过滤胶囊并接入 `ResizeObserver` 自适应，右侧活跃告警流支持悬停一键跳转处理，底部精简为全宽数据源连通状态条。
+
 ## ✨ [v2.3.1] - 2026-12-02
 
 ### 补齐集群巡检页面样式统一，完成全站 100% 浅色工程工具风收口

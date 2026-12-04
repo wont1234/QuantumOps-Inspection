@@ -434,7 +434,7 @@ const isReadonly = computed(() => isReadonlyUser())
 // Layout Pane State
 const activeSection = ref<ActivitySection>(props.initialMode === 'pod' ? 'resources' : 'overview')
 const showTree = ref(true)
-const showInspector = ref(true)
+const showInspector = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1440)
 const bottomOpen = ref(true)
 const bottomTab = ref<BottomTabKey>(props.initialMode === 'pod' ? 'events' : 'problems')
 const splitEnabled = ref(false)

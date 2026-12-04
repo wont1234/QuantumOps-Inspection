@@ -27,7 +27,10 @@
               就绪 {{ podModel.readyText }} · 重启 {{ podModel.restarts }}
             </span>
           </div>
-          <div class="mt-1 text-xs font-mono text-zinc-500">
+          <div
+            class="mt-1 text-xs font-mono text-zinc-500 truncate"
+            :title="`ns/${podModel.namespace} · Node ${podModel.nodeName} · IP ${podModel.podIP}`"
+          >
             ns/{{ podModel.namespace }} · Node {{ podModel.nodeName }} · IP {{ podModel.podIP }}
           </div>
         </div>
@@ -64,23 +67,26 @@
 
       <!-- Key Metadata Cells -->
       <div class="grid grid-cols-2 md:grid-cols-4 border border-zinc-200 rounded-[6px] bg-white divide-y md:divide-y-0 md:divide-x divide-zinc-200 text-xs">
-        <div class="p-3">
+        <div class="p-3 min-w-0 overflow-hidden">
           <span class="text-zinc-500 block">Pod IP</span>
-          <div class="mt-1"><CopyableText :text="podModel.podIP" /></div>
+          <div class="mt-1 min-w-0"><CopyableText :text="podModel.podIP" /></div>
         </div>
-        <div class="p-3">
+        <div class="p-3 min-w-0 overflow-hidden">
           <span class="text-zinc-500 block">所在节点</span>
-          <div class="mt-1"><CopyableText :text="podModel.nodeName" /></div>
+          <div class="mt-1 min-w-0"><CopyableText :text="podModel.nodeName" /></div>
         </div>
-        <div class="p-3">
+        <div class="p-3 min-w-0 overflow-hidden">
           <span class="text-zinc-500 block">QoS / 重启策略</span>
-          <div class="mt-1 font-mono font-semibold text-zinc-900">
+          <div
+            class="mt-1 font-mono font-semibold text-zinc-900 truncate"
+            :title="`${podModel.qosClass} · ${podModel.restartPolicy}`"
+          >
             {{ podModel.qosClass }} · {{ podModel.restartPolicy }}
           </div>
         </div>
-        <div class="p-3">
+        <div class="p-3 min-w-0 overflow-hidden">
           <span class="text-zinc-500 block">创建时间</span>
-          <div class="mt-1"><AgeText :timestamp="podModel.creationTimestamp" /></div>
+          <div class="mt-1 min-w-0"><AgeText :timestamp="podModel.creationTimestamp" /></div>
         </div>
       </div>
 
@@ -92,13 +98,13 @@
         </div>
         <div class="divide-y divide-zinc-100">
           <div v-for="c in podModel.containers" :key="c.name" class="p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-xs font-semibold text-zinc-900">{{ c.name }}</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono text-xs font-semibold text-zinc-900 truncate">{{ c.name }}</span>
                 <K8sStatusBadge :status="c.state" />
-                <span class="font-mono text-[11px] text-zinc-500 tabular-nums">重启 {{ c.restartCount }}</span>
+                <span class="font-mono text-[11px] text-zinc-500 tabular-nums shrink-0">重启 {{ c.restartCount }}</span>
               </div>
-              <CopyableText :text="c.image" />
+              <div class="min-w-0 max-w-full"><CopyableText :text="c.image" /></div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

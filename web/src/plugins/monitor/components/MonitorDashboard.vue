@@ -1,285 +1,426 @@
 <template>
   <div class="monitor-dashboard-page">
-    <section class="dashboard-hero">
-      <div class="dashboard-title-group">
-        <div class="dashboard-title-icon">
+    <!-- 1. 顶部 48px 单行工程控制条（参考 Grafana / CloudMonitor） -->
+    <header class="toolbar-strip">
+      <div class="toolbar-left">
+        <div class="toolbar-icon">
           <el-icon><DataAnalysis /></el-icon>
         </div>
-        <div>
-          <h2>监控面板</h2>
-          <p>实时监控系统状态，聚合规则、故障中心、数据源和告警事件</p>
-        </div>
-      </div>
-      <div style="display: flex; align-items: center; gap: 16px;">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 13px; opacity: 0.85;">自动刷新:</span>
-          <el-select v-model="autoRefreshInterval" size="small" style="width: 100px;" @change="setupAutoRefresh">
-            <el-option label="关闭" :value="0" />
-            <el-option label="15秒" :value="15" />
-            <el-option label="30秒 (推荐)" :value="30" />
-            <el-option label="60秒" :value="60" />
-            <el-option label="5分钟" :value="300" />
-          </el-select>
-        </div>
-        <el-tag
-          :type="wsConnected ? 'success' : 'info'"
-          size="small"
-          effect="dark"
-          style="cursor: pointer;"
-          :title="wsConnected ? 'WebSocket 实时推送已连接' : '点击重新连接 WebSocket'"
+        <h2 class="toolbar-title">监控总览</h2>
+        <button
+          type="button"
+          class="live-pill"
+          :class="wsConnected ? 'is-live' : 'is-offline'"
+          :title="wsConnected ? 'WebSocket 实时推送已连接' : 'WebSocket 未连接，点击重连'"
           @click="initWebSocket"
         >
-          {{ wsConnected ? 'WebSocket 推送已连接' : 'WebSocket 未连接 (点击重连)' }}
-        </el-tag>
-        <div class="hero-clock">
-          <span>{{ todayText }}</span>
-          <strong>{{ clockText }}</strong>
-        </div>
-      </div>
-    </section>
-
-    <!-- 集群节点存活实时看板 (按集群归纳) -->
-    <section class="dashboard-panel node-status-panel" style="margin-bottom: 20px; padding: 20px; background: #fff; border-radius: 8px; border: 1px solid #eaedf1;">
-      <div class="panel-head" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <div>
-          <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: #1f2937;">集群节点存活看板 (按集群归纳)</h3>
-          <p style="margin: 4px 0 0 0; font-size: 12px; color: #6b7280;">按 K8s 集群聚合展示 Prometheus 节点指标与存活状态 (绿色=正常，红色=离线/异常)</p>
-        </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <el-tag type="info" size="small">已接入 {{ clusterGroupList.length }} 个集群</el-tag>
-          <el-button size="small" type="danger" plain @click="openHistoryDrawer">
-            <el-icon><Clock /></el-icon>
-            离线历史与报表
-          </el-button>
-          <el-button size="small" @click="fetchNodeStatuses" :loading="nodeLoading">
-            <el-icon><Refresh /></el-icon>
-            刷新节点状态
-          </el-button>
-        </div>
+          <span class="live-dot" />
+          <span>{{ wsConnected ? 'Live' : '点击重连' }}</span>
+        </button>
+        <span class="toolbar-meta">更新于 {{ lastUpdatedText }}</span>
       </div>
 
-      <div v-loading="nodeLoading">
-        <div v-if="!clusterGroupList.length" class="empty-active" style="text-align: center; color: #9ca3af; padding: 24px;">
-          未检测到节点数据（请在数据源管理中配置并启用各集群的 Prometheus 数据源）
+      <div class="toolbar-right">
+        <div class="range-segmented" role="group" aria-label="告警趋势时间范围">
+          <button
+            v-for="item in rangeOptions"
+            :key="item.days"
+            type="button"
+            class="range-btn"
+            :class="{ active: trendDays === item.days }"
+            @click="changeTrendDays(item.days)"
+          >
+            {{ item.label }}
+          </button>
         </div>
 
-        <div v-else style="display: flex; flex-direction: column; gap: 12px;">
-          <div v-for="group in clusterGroupList" :key="group.cluster" style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff;">
-            <!-- 集群头部栏 -->
-            <div
-              style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid #e5e7eb; cursor: pointer;"
-              @click="toggleClusterExpand(group.cluster)"
-            >
-              <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                <el-icon style="color: #3b82f6; font-size: 16px; flex-shrink: 0;"><Connection /></el-icon>
-                <strong style="font-size: 14px; color: #1f2937; white-space: nowrap;">{{ group.cluster }}</strong>
-                <el-tag size="small" :type="group.nodes.length === 0 ? 'info' : (group.offlineCount === 0 ? 'success' : 'danger')" effect="dark" style="flex-shrink: 0;">
-                  {{ group.nodes.length === 0 ? '未检测到节点' : (group.offlineCount === 0 ? '全节点正常' : `${group.offlineCount} 节点离线`) }}
-                </el-tag>
-              </div>
-              <div style="display: flex; align-items: center; gap: 16px;">
-                <!-- 进度条摘要 -->
-                <div v-if="group.nodes.length > 0" style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b7280;">
-                  <span>节点总数: <b style="color: #1f2937;">{{ group.nodes.length }}</b></span>
-                  <span style="color: #16a34a; font-weight: 600;">{{ group.onlineCount }} 正常</span>
-                  <span v-if="group.offlineCount > 0" style="color: #dc2626; font-weight: 600;">{{ group.offlineCount }} 离线</span>
-                  <!-- 健康度进度条 -->
-                  <div style="width: 80px; height: 6px; background: #fee2e2; border-radius: 99px; overflow: hidden;">
-                    <div :style="{ width: `${group.nodes.length ? Math.round(group.onlineCount / group.nodes.length * 100) : 100}%`, height: '100%', background: group.offlineCount === 0 ? '#22c55e' : '#ef4444', borderRadius: '99px', transition: 'width 0.3s' }"></div>
-                  </div>
-                  <span style="font-size: 11px; color: #9ca3af;">{{ group.nodes.length ? Math.round(group.onlineCount / group.nodes.length * 100) : 100 }}%</span>
-                </div>
-                <el-icon style="color: #9ca3af; font-size: 12px; transition: transform 0.2s;" :style="{ transform: isClusterExpanded(group.cluster) ? 'rotate(180deg)' : 'rotate(0deg)' }"><ArrowDown /></el-icon>
-              </div>
-            </div>
-
-            <!-- 空节点提示 -->
-            <div v-if="!group.nodes.length && isClusterExpanded(group.cluster)" style="color: #6b7280; font-size: 12px; padding: 14px 16px; background: #ffffff; line-height: 1.6;">
-              <div style="font-weight: 600; color: #374151; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
-                <el-icon style="color: #eab308; font-size: 15px;"><Warning /></el-icon>
-                <span>数据源连接成功，但 Prometheus 未查询到关联节点指标 (节点总数: 0)</span>
-              </div>
-              <div>联机检测已检索了 <code>kube_node_info</code> / <code>node_uname_info</code> / <code>up</code>。若持续显示 0 节点，请排查：</div>
-              <ul style="margin: 4px 0 0 18px; padding: 0;">
-                <li>确认集群中的 NodeExporter 或 kube-state-metrics 服务已正常运行并被 Prometheus 抓取；</li>
-                <li>前往 <router-link to="/monitor/datasources" style="color: #2563eb; text-decoration: underline; font-weight: 500;">数据源管理</router-link>，找到 <b>{{ group.cluster }}</b> 点击【查询测试】(输入 <code>kube_node_info</code> 验证)。</li>
-              </ul>
-            </div>
-
-            <!-- 节点详情（展开状态） -->
-            <div v-else-if="group.nodes.length > 0 && isClusterExpanded(group.cluster)" style="padding: 12px 16px;">
-              <!-- 大集群：紧凑 IP 点阵 -->
-              <div v-if="group.nodes.length > 16" style="display: flex; flex-wrap: wrap; gap: 6px;">
-                <el-tooltip
-                  v-for="node in group.nodes"
-                  :key="node.key"
-                  :content="`${node.nodeIP}  |  ${node.instance}  |  ${node.job}  |  ${node.status === 1 ? '正常' : '离线 (点击查看离线历史)'}`"
-                  placement="top"
-                >
-                  <div
-                    @click="openHistoryForNode(group.cluster, node.nodeIP)"
-                    :style="{
-                      width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer',
-                      background: node.status === 1 ? '#22c55e' : '#ef4444',
-                      border: node.status === 1 ? '2px solid #16a34a' : '2px solid #dc2626',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '9px', color: '#fff', fontWeight: '700',
-                      boxShadow: node.status === 1 ? '0 1px 3px rgba(34,197,94,.4)' : '0 1px 3px rgba(239,68,68,.4)'
-                    }"
-                  >
-                    {{ node.status === 1 ? '●' : '✕' }}
-                  </div>
-                </el-tooltip>
-                <div style="width: 100%; margin-top: 8px; font-size: 11px; color: #9ca3af; display: flex; align-items: center; gap: 6px;">
-                  <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;"></span> 正常</span>
-                  <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;"></span> 离线</span>
-                  <span style="margin-left:4px;">悬浮可查看详情，点击节点可直接调出其离线溯源流水</span>
-                </div>
-              </div>
-              <!-- 小集群：卡片列表 -->
-              <div v-else style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px;">
-                <div
-                  v-for="node in group.nodes"
-                  :key="node.key"
-                  @click="openHistoryForNode(group.cluster, node.nodeIP)"
-                  :style="{
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: node.status === 1 ? '1px solid #bbf7d0' : '1px solid #fecaca',
-                    background: node.status === 1 ? '#f0fdf4' : '#fef2f2',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    cursor: 'pointer'
-                  }"
-                  :title="'点击查看该节点历史记录'"
-                >
-                  <div style="min-width: 0;">
-                    <div style="font-weight: 600; font-size: 13px; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ node.nodeIP || node.instance }}</div>
-                    <div style="font-size: 11px; color: #6b7280; margin-top: 1px;">{{ node.job }}</div>
-                  </div>
-                  <el-tag :type="node.status === 1 ? 'success' : 'danger'" effect="dark" size="small" style="flex-shrink:0; margin-left:6px;">
-                    {{ node.status === 1 ? '正常' : '离线' }}
-                  </el-tag>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="dashboard-stat-grid">
-      <article class="dashboard-stat-card">
-        <div class="stat-icon stat-blue"><el-icon><Warning /></el-icon></div>
-        <div>
-          <span>告警规则</span>
-          <strong>{{ stats.totalRules || rules.length }}</strong>
-          <em>{{ stats.enabledRules || enabledRuleCount }} 条启用</em>
-        </div>
-      </article>
-      <article class="dashboard-stat-card">
-        <div class="stat-icon stat-amber"><el-icon><FirstAidKit /></el-icon></div>
-        <div>
-          <span>故障中心</span>
-          <strong>{{ faultCenters.length }}</strong>
-          <em>{{ activeFaultCenterCount }} 个存在活跃事件</em>
-        </div>
-      </article>
-      <article class="dashboard-stat-card">
-        <div class="stat-icon stat-green"><el-icon><Connection /></el-icon></div>
-        <div>
-          <span>数据源</span>
-          <strong>{{ dataSources.length }}</strong>
-          <em>{{ normalSourceCount }} 个连接正常</em>
-        </div>
-      </article>
-      <article class="dashboard-stat-card distribution-card">
-        <div class="stat-icon stat-red"><el-icon><Bell /></el-icon></div>
-        <div>
-          <span>告警分布</span>
-          <div class="stat-distribution">
-            <em v-for="item in severityDistribution" :key="item.name">
-              <i :class="`dot-${item.name.toLowerCase()}`"></i>
-              {{ item.name }}
-              <b>{{ item.value }}</b>
-            </em>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <section class="dashboard-main-grid">
-      <article class="dashboard-panel trend-panel">
-        <div class="panel-head">
-          <div>
-            <h3>告警通知趋势</h3>
-            <p>按最近 7 天和等级聚合事件数量</p>
-          </div>
-          <el-button @click="loadAll">
+        <div class="refresh-combo">
+          <el-button size="small" :loading="refreshing" @click="refreshDashboard">
             <el-icon><Refresh /></el-icon>
             刷新
           </el-button>
+          <el-select
+            v-model="autoRefreshInterval"
+            size="small"
+            class="interval-select"
+            aria-label="自动刷新周期"
+            @change="setupAutoRefresh"
+          >
+            <el-option label="手动" :value="0" />
+            <el-option label="15s" :value="15" />
+            <el-option label="30s" :value="30" />
+            <el-option label="60s" :value="60" />
+            <el-option label="5m" :value="300" />
+          </el-select>
         </div>
-        <div ref="trendChartRef" class="trend-chart"></div>
+
+        <el-button size="small" @click="openHistoryDrawer">
+          <el-icon><Clock /></el-icon>
+          离线历史报表
+        </el-button>
+
+        <el-button size="small" type="primary" @click="router.push('/monitor/datasources')">
+          <el-icon><Connection /></el-icon>
+          数据源管理
+        </el-button>
+      </div>
+    </header>
+
+    <!-- 2. 首屏 KPI 指标带（4列无缝分隔，点击可下钻） -->
+    <section class="kpi-strip" aria-label="核心观测指标">
+      <button
+        type="button"
+        class="kpi-cell"
+        :class="{ 'is-alert': unresolvedCount > 0 }"
+        @click="router.push('/monitor/fault-centers')"
+      >
+        <div class="kpi-head">
+          <span class="kpi-label">未恢复活跃告警</span>
+          <el-icon class="kpi-icon" :class="unresolvedCount > 0 ? 'tone-danger' : 'tone-muted'">
+            <Bell />
+          </el-icon>
+        </div>
+        <div class="kpi-value-row">
+          <strong class="kpi-value" :class="{ 'tone-danger': unresolvedCount > 0 }">{{ unresolvedCount }}</strong>
+          <span class="kpi-sub">今日累计 {{ stats.todayEvents || 0 }}</span>
+        </div>
+        <div class="kpi-foot">
+          <span class="sev-chip is-p0">P0 {{ severityCounts.P0 }}</span>
+          <span class="sev-chip is-p1">P1 {{ severityCounts.P1 }}</span>
+          <span class="kpi-link">查看故障中心 →</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-cell"
+        :class="{ 'is-alert': totalOfflineNodes > 0 }"
+        @click="focusAbnormalNodes"
+      >
+        <div class="kpi-head">
+          <span class="kpi-label">集群节点健康率</span>
+          <el-icon class="kpi-icon" :class="totalOfflineNodes > 0 ? 'tone-danger' : 'tone-success'">
+            <Monitor />
+          </el-icon>
+        </div>
+        <div class="kpi-value-row">
+          <strong class="kpi-value">{{ nodeHealthRate }}%</strong>
+          <span class="kpi-sub">{{ totalOnlineNodes }} / {{ totalNodes }} 在线</span>
+        </div>
+        <div class="kpi-foot">
+          <span v-if="totalOfflineNodes > 0" class="tone-danger-text">{{ totalOfflineNodes }} 节点离线</span>
+          <span v-else class="tone-success-text">{{ clusterGroupList.length }} 集群全部在线</span>
+          <span class="kpi-link">{{ totalOfflineNodes > 0 ? '筛选异常 →' : '查看点阵 →' }}</span>
+        </div>
+      </button>
+
+      <button type="button" class="kpi-cell" @click="router.push('/monitor/rules')">
+        <div class="kpi-head">
+          <span class="kpi-label">告警规则</span>
+          <el-icon class="kpi-icon tone-muted"><Warning /></el-icon>
+        </div>
+        <div class="kpi-value-row">
+          <strong class="kpi-value">{{ stats.enabledRules || enabledRuleCount }}</strong>
+          <span class="kpi-sub">/ {{ stats.totalRules || rules.length }} 总规则</span>
+        </div>
+        <div class="kpi-foot">
+          <span>触发中 {{ stats.firingRules || 0 }} 条</span>
+          <span class="kpi-link">规则配置 →</span>
+        </div>
+      </button>
+
+      <button type="button" class="kpi-cell" @click="router.push('/monitor/datasources')">
+        <div class="kpi-head">
+          <span class="kpi-label">数据源连通</span>
+          <el-icon class="kpi-icon" :class="abnormalSourceCount > 0 ? 'tone-warning' : 'tone-success'">
+            <Connection />
+          </el-icon>
+        </div>
+        <div class="kpi-value-row">
+          <strong class="kpi-value">{{ normalSourceCount }}</strong>
+          <span class="kpi-sub">/ {{ dataSources.length }} 已接入</span>
+        </div>
+        <div class="kpi-foot">
+          <span v-if="abnormalSourceCount > 0" class="tone-danger-text">{{ abnormalSourceCount }} 个异常</span>
+          <span v-else>全部探测正常</span>
+          <span class="kpi-link">管理数据源 →</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 3. 7:5 主观测区：告警趋势图（含 P0/P1/P2 过滤胶囊）+ 实时活跃告警流 -->
+    <section class="main-observability-grid">
+      <article class="panel-card trend-card">
+        <div class="panel-header">
+          <div>
+            <h3>告警通知趋势</h3>
+            <p>最近 {{ trendDays }} 天按严重等级聚合（点击右侧胶囊可隔离/切换等级）</p>
+          </div>
+          <div class="severity-filter-pills" role="group" aria-label="按告警等级筛选趋势">
+            <button
+              v-for="item in severityDistribution"
+              :key="item.name"
+              type="button"
+              class="sev-filter-pill"
+              :class="[
+                `is-${item.name.toLowerCase()}`,
+                { 'is-muted': selectedSeverities.length > 0 && !selectedSeverities.includes(item.name) }
+              ]"
+              @click="toggleSeveritySeries(item.name)"
+            >
+              <i :class="`dot-${item.name.toLowerCase()}`" />
+              <span>{{ item.name }}</span>
+              <b>{{ item.value }}</b>
+            </button>
+          </div>
+        </div>
+        <div ref="trendChartRef" class="trend-chart" />
       </article>
 
-      <article class="dashboard-panel active-panel">
-        <div class="panel-head stacked">
+      <article class="panel-card active-alerts-card">
+        <div class="panel-header compact">
           <div>
-            <h3>最近活跃告警</h3>
-            <p>实时事件监控 · {{ stats.unresolvedEvents || activeEvents.length }} 条未恢复</p>
+            <h3>实时活跃告警</h3>
+            <p>{{ unresolvedCount }} 条未恢复事件</p>
           </div>
-          <el-select v-model="selectedFaultCenterId" clearable placeholder="全部故障中心" @change="loadActiveEvents">
+          <el-select
+            v-model="selectedFaultCenterId"
+            clearable
+            size="small"
+            placeholder="全部故障中心"
+            style="width: 150px;"
+            @change="loadActiveEvents"
+          >
             <el-option v-for="center in faultCenters" :key="center.id" :label="center.name" :value="center.id" />
           </el-select>
         </div>
+
         <div v-loading="activeLoading" class="active-list">
-          <div v-if="!activeEvents.length" class="empty-active">暂无活跃告警</div>
-          <article v-for="event in activeEvents" :key="event.id" class="active-event">
-            <el-tag :type="getSeverityTag(event.severity)" effect="dark">{{ getSeverityName(event.severity) }}</el-tag>
-            <div>
-              <strong>{{ event.ruleName || '-' }}</strong>
+          <div v-if="!activeEvents.length" class="empty-box">
+            <el-icon><CircleCheck /></el-icon>
+            <span>当前无未恢复活跃告警</span>
+          </div>
+          <article
+            v-for="event in activeEvents"
+            :key="event.id"
+            class="active-event-row"
+            @click="router.push('/monitor/fault-centers')"
+          >
+            <span class="sev-badge" :class="`is-${normalizeSeverity(event.severity).toLowerCase()}`">
+              {{ getSeverityName(event.severity) }}
+            </span>
+            <div class="active-event-body">
+              <strong :title="event.ruleName">{{ event.ruleName || '-' }}</strong>
               <p>{{ getFaultCenterName(event.faultCenterId) }} · {{ formatDateTime(event.startedAt) }}</p>
             </div>
+            <span class="event-action-link">处理 →</span>
           </article>
         </div>
       </article>
     </section>
 
-    <section class="dashboard-bottom-grid">
-      <article class="dashboard-panel">
-        <div class="panel-head">
-          <div>
-            <h3>数据源状态</h3>
-            <p>接入端连接健康度</p>
-          </div>
+    <!-- 4. 集群节点存活看板（Datadog 风格状态矩阵 + 异常筛选 + 关键字过滤） -->
+    <section ref="nodeSectionRef" class="panel-card">
+      <div class="panel-header wrap-header">
+        <div>
+          <h3>
+            集群节点存活看板
+            <span class="header-count-chip">{{ clusterGroupList.length }} 集群 / {{ totalNodes }} 节点</span>
+          </h3>
+          <p>异常集群与离线节点自动置顶；方阵悬浮查看 IP 与 Job，点击任意节点调出离线历史溯源</p>
         </div>
-        <div class="source-status-list">
-          <div v-for="source in dataSources.slice(0, 6)" :key="source.id" class="source-status-item">
-            <span>{{ source.name }}</span>
-            <em>{{ getTypeName(source.type) }}</em>
-            <el-tag :type="source.status === 'normal' ? 'success' : source.status === 'abnormal' ? 'danger' : 'info'" effect="light">
-              {{ source.status === 'normal' ? '正常' : source.status === 'abnormal' ? '异常' : '未测试' }}
-            </el-tag>
-          </div>
-          <div v-if="!dataSources.length" class="empty-active">暂无数据源</div>
-        </div>
-      </article>
 
-      <article class="dashboard-panel">
-        <div class="panel-head">
-          <div>
-            <h3>等级分布</h3>
-            <p>近期事件按 P0/P1/P2 统计</p>
+        <div class="node-toolbar">
+          <div class="range-segmented" role="group" aria-label="节点筛选模式">
+            <button
+              type="button"
+              class="range-btn"
+              :class="{ active: nodeFilterMode === 'all' }"
+              @click="nodeFilterMode = 'all'"
+            >
+              全部 ({{ clusterGroupList.length }})
+            </button>
+            <button
+              type="button"
+              class="range-btn"
+              :class="{ active: nodeFilterMode === 'abnormal' }"
+              @click="nodeFilterMode = 'abnormal'"
+            >
+              仅看异常 ({{ abnormalClusterCount }})
+            </button>
+          </div>
+
+          <el-input
+            v-model="nodeSearchKeyword"
+            size="small"
+            clearable
+            placeholder="搜索集群 / 节点 IP..."
+            class="node-search-input"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+
+          <el-button size="small" @click="toggleExpandAllClusters">
+            {{ allClustersExpanded ? '全部折叠' : '全部展开' }}
+          </el-button>
+
+          <el-button size="small" :loading="nodeLoading" @click="fetchNodeStatuses">
+            <el-icon><Refresh /></el-icon>
+            刷新节点
+          </el-button>
+        </div>
+      </div>
+
+      <div v-loading="nodeLoading">
+        <div v-if="!filteredClusterGroups.length" class="empty-box">
+          <span v-if="!clusterGroupList.length">
+            未检测到节点数据（请在数据源管理中配置并启用各集群的 Prometheus 数据源）
+          </span>
+          <span v-else-if="nodeFilterMode === 'abnormal' && !nodeSearchKeyword.trim()">
+            所有集群节点均运行正常，当前无离线节点
+          </span>
+          <span v-else>
+            未匹配到符合「{{ nodeSearchKeyword }}」的集群或节点
+          </span>
+        </div>
+
+        <div v-else class="cluster-list">
+          <div v-for="group in filteredClusterGroups" :key="group.cluster" class="cluster-item">
+            <div class="cluster-head" @click="toggleClusterExpand(group.cluster)">
+              <div class="cluster-head-left">
+                <span
+                  class="cluster-status-dot"
+                  :class="group.nodes.length === 0 ? 'is-empty' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
+                />
+                <strong class="cluster-name">{{ group.cluster }}</strong>
+                <span
+                  class="cluster-badge"
+                  :class="group.nodes.length === 0 ? 'is-muted' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
+                >
+                  {{ group.nodes.length === 0 ? '无节点指标' : (group.offlineCount === 0 ? '全节点正常' : `${group.offlineCount} 节点离线`) }}
+                </span>
+              </div>
+
+              <div class="cluster-head-right">
+                <div v-if="group.nodes.length > 0" class="cluster-metrics">
+                  <span>总数 <b>{{ group.nodes.length }}</b></span>
+                  <span class="tone-success-text">{{ group.onlineCount }} 在线</span>
+                  <span v-if="group.offlineCount > 0" class="tone-danger-text">{{ group.offlineCount }} 离线</span>
+                  <div class="health-track" :title="`健康率 ${healthPercent(group)}%`">
+                    <div
+                      class="health-fill"
+                      :class="group.offlineCount > 0 ? 'is-err' : 'is-ok'"
+                      :style="{ width: `${healthPercent(group)}%` }"
+                    />
+                  </div>
+                  <span class="health-pct">{{ healthPercent(group) }}%</span>
+                </div>
+                <el-icon class="expand-chevron" :class="{ expanded: isClusterExpanded(group.cluster) }">
+                  <ArrowDown />
+                </el-icon>
+              </div>
+            </div>
+
+            <!-- 空节点排查说明 -->
+            <div v-if="!group.nodes.length && isClusterExpanded(group.cluster)" class="cluster-empty-detail">
+              <div class="empty-detail-title">
+                <el-icon class="tone-warning"><Warning /></el-icon>
+                <span>数据源连接成功，但 Prometheus 未查询到关联节点指标 (节点总数: 0)</span>
+              </div>
+              <p>已检索 <code>kube_node_info</code> / <code>node_uname_info</code> / <code>up</code>。请排查 NodeExporter 或前往数据源执行查询测试。</p>
+            </div>
+
+            <!-- 节点矩阵 / 卡片 -->
+            <div v-else-if="group.nodes.length > 0 && isClusterExpanded(group.cluster)" class="cluster-body">
+              <!-- 大集群：Datadog 紧凑状态方阵（离线节点自动前置） -->
+              <template v-if="group.nodes.length > 16">
+                <div class="node-matrix">
+                  <el-tooltip
+                    v-for="node in group.nodes"
+                    :key="node.key"
+                    :content="`${node.nodeIP} | ${node.instance} | ${node.job} | ${node.status === 1 ? '在线' : '离线（点击查历史）'}`"
+                    placement="top"
+                  >
+                    <button
+                      type="button"
+                      class="node-tile"
+                      :class="node.status === 1 ? 'is-ok' : 'is-offline'"
+                      :aria-label="`${node.nodeIP} ${node.status === 1 ? '在线' : '离线'}`"
+                      @click="openHistoryForNode(group.cluster, node.nodeIP)"
+                    />
+                  </el-tooltip>
+                </div>
+                <div class="matrix-legend">
+                  <span><i class="legend-tile is-ok" /> 在线</span>
+                  <span><i class="legend-tile is-offline" /> 离线（已自动置顶）</span>
+                  <span class="legend-tip">悬浮查看节点明细，点击方块追溯离线记录</span>
+                </div>
+              </template>
+
+              <!-- 小集群：紧凑工程卡片 -->
+              <div v-else class="node-card-grid">
+                <button
+                  v-for="node in group.nodes"
+                  :key="node.key"
+                  type="button"
+                  class="node-card-item"
+                  :class="node.status === 1 ? 'is-ok' : 'is-offline'"
+                  title="点击查看该节点离线历史"
+                  @click="openHistoryForNode(group.cluster, node.nodeIP)"
+                >
+                  <div class="node-card-info">
+                    <strong>{{ node.nodeIP || node.instance }}</strong>
+                    <span>{{ node.job }}</span>
+                  </div>
+                  <span class="node-pill" :class="node.status === 1 ? 'is-ok' : 'is-offline'">
+                    {{ node.status === 1 ? '正常' : '离线' }}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="severity-distribution">
-          <div v-for="item in severityDistribution" :key="item.name" class="severity-row">
-            <span><i :class="`dot-${item.name.toLowerCase()}`"></i>{{ item.name }}</span>
-            <strong>{{ item.value }}</strong>
-            <em><b :style="{ width: `${item.percent}%` }"></b></em>
-          </div>
+      </div>
+    </section>
+
+    <!-- 5. 底部全宽紧凑数据源连通状态条 -->
+    <section class="panel-card">
+      <div class="panel-header compact">
+        <div>
+          <h3>数据源连通状态</h3>
+          <p>共接入 {{ dataSources.length }} 个数据源，{{ normalSourceCount }} 个正常</p>
         </div>
-      </article>
+        <button type="button" class="text-link-btn" @click="router.push('/monitor/datasources')">
+          管理全部 →
+        </button>
+      </div>
+
+      <div v-if="!dataSources.length" class="empty-box compact">暂无已配置数据源</div>
+      <div v-else class="datasource-grid">
+        <div
+          v-for="source in dataSources.slice(0, 8)"
+          :key="source.id"
+          class="datasource-chip"
+          @click="router.push('/monitor/datasources')"
+        >
+          <span
+            class="source-dot"
+            :class="source.status === 'normal' ? 'is-ok' : source.status === 'abnormal' ? 'is-err' : 'is-idle'"
+          />
+          <div class="source-meta">
+            <strong :title="source.name">{{ source.name }}</strong>
+            <span>{{ getTypeName(source.type) }}</span>
+          </div>
+          <span
+            class="source-state"
+            :class="source.status === 'normal' ? 'is-ok' : source.status === 'abnormal' ? 'is-err' : 'is-idle'"
+          >
+            {{ source.status === 'normal' ? '正常' : source.status === 'abnormal' ? '异常' : '未测试' }}
+          </span>
+        </div>
+      </div>
     </section>
 
     <!-- 节点离线历史追溯与导出抽屉 -->
@@ -289,9 +430,8 @@
       size="920px"
       :destroy-on-close="false"
     >
-      <div style="display: flex; flex-direction: column; height: 100%;">
-        <!-- 筛选条件栏 -->
-        <div style="background: #f8fafc; padding: 14px 16px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px;">
+      <div class="drawer-body">
+        <div class="drawer-filter-box">
           <el-form :inline="true" :model="historyQuery" size="small" style="margin-bottom: -10px;">
             <el-form-item label="所属集群">
               <el-select v-model="historyQuery.cluster" clearable placeholder="全部集群" style="width: 140px;" @change="fetchHistoryList(1)">
@@ -321,7 +461,7 @@
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="fetchHistoryList(1)" :loading="historyLoading">
+              <el-button type="primary" :loading="historyLoading" @click="fetchHistoryList(1)">
                 <el-icon><Search /></el-icon>
                 查询
               </el-button>
@@ -329,7 +469,7 @@
                 <el-icon><Refresh /></el-icon>
                 重置
               </el-button>
-              <el-button type="success" plain @click="handleExportCSV" :loading="exportLoading">
+              <el-button type="success" plain :loading="exportLoading" @click="handleExportCSV">
                 <el-icon><Download /></el-icon>
                 导出 CSV 报表
               </el-button>
@@ -337,11 +477,10 @@
           </el-form>
         </div>
 
-        <!-- 历史事件列表 -->
-        <div style="flex: 1; min-height: 0;">
+        <div class="drawer-table-wrap">
           <el-table
-            :data="historyList"
             v-loading="historyLoading"
+            :data="historyList"
             border
             stripe
             size="small"
@@ -351,7 +490,7 @@
             <el-table-column prop="id" label="ID" width="70" align="center" />
             <el-table-column prop="startedAt" label="发生时间" width="160">
               <template #default="{ row }">
-                <span style="font-family: monospace; font-size: 12px;">{{ formatDateTime(row.startedAt) }}</span>
+                <span class="mono-text">{{ formatDateTime(row.startedAt) }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="cluster" label="所属集群" min-width="120" show-overflow-tooltip>
@@ -361,53 +500,52 @@
             </el-table-column>
             <el-table-column prop="nodeIP" label="节点 IP" width="130">
               <template #default="{ row }">
-                <strong style="color: #1f2937;">{{ row.nodeIP }}</strong>
+                <strong class="mono-text">{{ row.nodeIP }}</strong>
               </template>
             </el-table-column>
             <el-table-column prop="eventType" label="事件类型" width="90" align="center">
               <template #default="{ row }">
-                <el-tag v-if="row.eventType === 'offline'" type="danger" effect="dark" size="small">
-                  🔴 离线
+                <el-tag v-if="row.eventType === 'offline'" type="danger" effect="light" size="small">
+                  离线
                 </el-tag>
-                <el-tag v-else type="success" effect="dark" size="small">
-                  🟢 已恢复
+                <el-tag v-else type="success" effect="light" size="small">
+                  已恢复
                 </el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="reason" label="离线原因 / 状态" min-width="150" show-overflow-tooltip>
               <template #default="{ row }">
-                <span :style="{ color: row.eventType === 'offline' ? '#dc2626' : '#16a34a', fontWeight: '500' }">
+                <span :class="row.eventType === 'offline' ? 'tone-danger-text' : 'tone-success-text'">
                   {{ row.reason || 'KubeletLost' }}
                 </span>
-                <div v-if="row.reasonDetail && row.reasonDetail !== row.reason" style="font-size: 11px; color: #9ca3af;">
+                <div v-if="row.reasonDetail && row.reasonDetail !== row.reason" class="reason-detail">
                   {{ row.reasonDetail }}
                 </div>
               </template>
             </el-table-column>
             <el-table-column label="持续时长" width="110">
               <template #default="{ row }">
-                <span v-if="row.eventType === 'offline' && !row.endedAt" style="color: #ef4444; font-weight: 600;">
+                <span v-if="row.eventType === 'offline' && !row.endedAt" class="tone-danger-text">
                   持续离线中
                 </span>
-                <span v-else style="color: #4b5563;">
+                <span v-else class="duration-text">
                   {{ formatDuration(row.durationSeconds) }}
                 </span>
               </template>
             </el-table-column>
             <el-table-column prop="endedAt" label="恢复时间" width="160">
               <template #default="{ row }">
-                <span v-if="row.endedAt" style="font-family: monospace; font-size: 12px; color: #16a34a;">
+                <span v-if="row.endedAt" class="mono-text tone-success-text">
                   {{ formatDateTime(row.endedAt) }}
                 </span>
-                <span v-else style="color: #9ca3af;">-</span>
+                <span v-else class="muted-dash">-</span>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
-        <!-- 分页栏 -->
-        <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-size: 12px; color: #6b7280;">共检索到 <b>{{ historyTotal }}</b> 条状态变更记录</span>
+        <div class="drawer-pager">
+          <span class="pager-summary">共检索到 <b>{{ historyTotal }}</b> 条状态变更记录</span>
           <el-pagination
             v-model:current-page="historyQuery.page"
             v-model:page-size="historyQuery.pageSize"
@@ -426,21 +564,24 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import {
   ArrowDown,
   Bell,
+  CircleCheck,
   Clock,
   Connection,
   DataAnalysis,
   Download,
-  FirstAidKit,
+  Monitor,
   Refresh,
   Search,
   Warning
 } from '@element-plus/icons-vue'
 import { ElMessage, ElNotification } from 'element-plus'
 import { getWebSocketUrl } from '@/utils/websocket'
+import { SAAS_AXIS_LABEL, SAAS_AXIS_LINE, SAAS_SPLIT_LINE, SAAS_TOOLTIP } from '@/utils/echarts-theme'
 import {
   getMonitorAlertEventTrend,
   getMonitorAlertEventStats,
@@ -448,7 +589,6 @@ import {
   getMonitorAlertRules,
   getMonitorDataSources,
   getMonitorFaultCenters,
-  queryMonitorDataSource,
   getClusterNodesStatus,
   getNodeOfflineEvents,
   exportNodeOfflineEventsUrl,
@@ -462,17 +602,47 @@ import {
   type NodeOfflineEventQueryParams
 } from '@/api/monitor-datasource'
 
+type SeverityLevel = 'P0' | 'P1' | 'P2'
+
+interface NodeStatusItem {
+  key: string
+  cluster: string
+  nodeIP: string
+  instance: string
+  job: string
+  status: number
+}
+
+interface ClusterGroup {
+  cluster: string
+  onlineCount: number
+  offlineCount: number
+  nodes: NodeStatusItem[]
+}
+
+const router = useRouter()
+
 const rules = ref<MonitorAlertRule[]>([])
 const dataSources = ref<MonitorDataSource[]>([])
 const faultCenters = ref<MonitorFaultCenter[]>([])
 const activeEvents = ref<MonitorAlertEvent[]>([])
 const trendData = ref<MonitorAlertEventTrendPoint[]>([])
 const activeLoading = ref(false)
+const refreshing = ref(false)
 const selectedFaultCenterId = ref<number>()
 const trendChartRef = ref<HTMLElement>()
-const now = ref(new Date())
+const nodeSectionRef = ref<HTMLElement>()
+const lastUpdatedAt = ref<Date>(new Date())
 let trendChart: echarts.ECharts | null = null
-let clockTimer: ReturnType<typeof setInterval> | undefined
+let trendObserver: ResizeObserver | null = null
+
+const trendDays = ref<3 | 7 | 14>(7)
+const rangeOptions: { label: string; days: 3 | 7 | 14 }[] = [
+  { label: '3 天', days: 3 },
+  { label: '7 天', days: 7 },
+  { label: '14 天', days: 14 }
+]
+const selectedSeverities = ref<SeverityLevel[]>([])
 
 const stats = ref<MonitorAlertEventStats>({
   totalRules: 0,
@@ -485,51 +655,49 @@ const stats = ref<MonitorAlertEventStats>({
 
 const enabledRuleCount = computed(() => rules.value.filter(item => item.enabled).length)
 const normalSourceCount = computed(() => dataSources.value.filter(item => item.status === 'normal').length)
-const activeFaultCenterCount = computed(() => new Set(activeEvents.value.map(item => item.faultCenterId).filter(Boolean)).size)
+const abnormalSourceCount = computed(() => dataSources.value.filter(item => item.status === 'abnormal').length)
+const unresolvedCount = computed(() => stats.value.unresolvedEvents || activeEvents.value.length)
 
-const todayText = computed(() => {
-  const date = now.value
-  const week = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][date.getDay()]
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日${week}`
-})
-
-const clockText = computed(() => {
-  const date = now.value
+const lastUpdatedText = computed(() => {
+  const d = lastUpdatedAt.value
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 })
 
-const severityDistribution = computed(() => {
-  const counts = { P0: 0, P1: 0, P2: 0 }
-  trendData.value.forEach(item => {
-    const key = normalizeSeverity(item.severity)
-    counts[key] += Number(item.count || 0)
-  })
-  const max = Math.max(1, ...Object.values(counts))
-  return Object.entries(counts).map(([name, value]) => ({ name, value, percent: Math.round(value / max * 100) }))
-})
-
-const normalizeSeverity = (severity?: string): 'P0' | 'P1' | 'P2' => {
+const normalizeSeverity = (severity?: string): SeverityLevel => {
   const value = String(severity || '').toLowerCase()
   if (value === 'p0' || value === 'critical') return 'P0'
   if (value === 'p2' || value === 'info') return 'P2'
   return 'P1'
 }
 
+const severityCounts = computed<Record<SeverityLevel, number>>(() => {
+  const counts: Record<SeverityLevel, number> = { P0: 0, P1: 0, P2: 0 }
+  trendData.value.forEach(item => {
+    const key = normalizeSeverity(item.severity)
+    counts[key] += Number(item.count || 0)
+  })
+  return counts
+})
+
+const severityDistribution = computed(() => {
+  const counts = severityCounts.value
+  return (['P0', 'P1', 'P2'] as SeverityLevel[]).map(name => ({
+    name,
+    value: counts[name]
+  }))
+})
+
 const getSeverityName = (severity?: string) => normalizeSeverity(severity)
-const getSeverityTag = (severity?: string) => {
-  const value = normalizeSeverity(severity)
-  if (value === 'P0') return 'danger'
-  if (value === 'P1') return 'warning'
-  return 'success'
-}
 
 const getTypeName = (type?: string) => {
   const map: Record<string, string> = {
     prometheus: 'Prometheus',
     victoriametrics: 'VictoriaMetrics',
     loki: 'Loki',
-    elasticsearch: 'Elasticsearch'
+    elasticsearch: 'Elasticsearch',
+    opensearch: 'OpenSearch',
+    opshub_logs: 'OpsHub Logs'
   }
   return type ? map[type] || type : '-'
 }
@@ -564,20 +732,31 @@ const formatDateTime = (value?: string) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-const recentDays = () => {
-  return Array.from({ length: 7 }).map((_, index) => {
+const recentDays = (daysCount: number) => {
+  return Array.from({ length: daysCount }).map((_, index) => {
     const date = new Date()
-    date.setDate(date.getDate() - (6 - index))
+    date.setDate(date.getDate() - (daysCount - 1 - index))
     return formatDate(date)
   })
+}
+
+const toggleSeveritySeries = (level: SeverityLevel) => {
+  const exists = selectedSeverities.value.includes(level)
+  if (exists) {
+    selectedSeverities.value = selectedSeverities.value.filter(item => item !== level)
+  } else {
+    selectedSeverities.value = [...selectedSeverities.value, level]
+  }
+  renderTrendChart()
 }
 
 const renderTrendChart = async () => {
   await nextTick()
   if (!trendChartRef.value) return
   if (!trendChart) trendChart = echarts.init(trendChartRef.value)
-  const days = recentDays()
-  const seriesData = {
+
+  const days = recentDays(trendDays.value)
+  const seriesData: Record<SeverityLevel, number[]> = {
     P0: days.map(() => 0),
     P1: days.map(() => 0),
     P2: days.map(() => 0)
@@ -588,42 +767,50 @@ const renderTrendChart = async () => {
     if (index < 0) return
     seriesData[normalizeSeverity(item.severity)][index] += Number(item.count || 0)
   })
-  trendChart.setOption({
-    color: ['#ef4444', '#f59e0b', '#22c55e'],
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#fff',
-      borderColor: '#e5e9f2',
-      borderWidth: 1,
-      textStyle: { color: '#111827' },
-      extraCssText: 'box-shadow: 0 12px 28px rgba(15, 23, 42, .12); border-radius: 8px;'
+
+  const activeLevels: SeverityLevel[] =
+    selectedSeverities.value.length > 0 ? selectedSeverities.value : ['P0', 'P1', 'P2']
+
+  const seriesColorMap: Record<SeverityLevel, string> = {
+    P0: '#EF4444',
+    P1: '#F59E0B',
+    P2: '#10B981'
+  }
+
+  trendChart.setOption(
+    {
+      tooltip: {
+        trigger: 'axis',
+        ...SAAS_TOOLTIP
+      },
+      grid: { left: 40, right: 16, top: 20, bottom: 28 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: days.map(day => day.slice(5)),
+        axisLine: SAAS_AXIS_LINE,
+        axisTick: { show: false },
+        axisLabel: SAAS_AXIS_LABEL
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: SAAS_AXIS_LABEL,
+        splitLine: SAAS_SPLIT_LINE
+      },
+      series: activeLevels.map(level => ({
+        name: level,
+        type: 'line',
+        smooth: true,
+        symbolSize: 6,
+        itemStyle: { color: seriesColorMap[level] },
+        lineStyle: { width: 2, color: seriesColorMap[level] },
+        areaStyle: { opacity: level === 'P2' ? 0.08 : 0.14, color: seriesColorMap[level] },
+        data: seriesData[level]
+      }))
     },
-    grid: { left: 42, right: 24, top: 28, bottom: 46 },
-    legend: {
-      bottom: 0,
-      icon: 'circle',
-      textStyle: { color: '#667085' }
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: days.map(day => day.slice(5)),
-      axisLine: { lineStyle: { color: '#d8dee9' } },
-      axisTick: { show: false },
-      axisLabel: { color: '#667085' }
-    },
-    yAxis: {
-      type: 'value',
-      minInterval: 1,
-      axisLabel: { color: '#667085' },
-      splitLine: { lineStyle: { color: '#edf1f7' } }
-    },
-    series: [
-      { name: 'P0', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 2 }, areaStyle: { opacity: 0.18 }, data: seriesData.P0 },
-      { name: 'P1', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 2 }, areaStyle: { opacity: 0.2 }, data: seriesData.P1 },
-      { name: 'P2', type: 'line', smooth: true, symbolSize: 7, lineStyle: { width: 2 }, areaStyle: { opacity: 0.08 }, data: seriesData.P2 }
-    ]
-  })
+    true
+  )
   trendChart.resize()
 }
 
@@ -643,19 +830,20 @@ const loadActiveEvents = async () => {
   }
 }
 
-const unwrapArray = (result: any) => {
-  if (Array.isArray(result)) return result
-  if (Array.isArray(result?.data)) return result.data
-  if (Array.isArray(result?.list)) return result.list
-  if (Array.isArray(result?.data?.datasources)) return result.data.datasources
-  if (Array.isArray(result?.data?.rules)) return result.data.rules
-  if (Array.isArray(result?.data?.faultCenters)) return result.data.faultCenters
-  if (Array.isArray(result?.data?.list)) return result.data.list
-  if (Array.isArray(result?.data?.items)) return result.data.items
+const unwrapArray = <T = any>(result: unknown): T[] => {
+  if (Array.isArray(result)) return result as T[]
+  const obj = result as Record<string, unknown> | null | undefined
+  if (!obj) return []
+  if (Array.isArray(obj.data)) return obj.data as T[]
+  if (Array.isArray(obj.list)) return obj.list as T[]
+  const nested = obj.data as Record<string, unknown> | undefined
+  if (nested) {
+    for (const key of ['datasources', 'rules', 'faultCenters', 'list', 'items']) {
+      if (Array.isArray(nested[key])) return nested[key] as T[]
+    }
+  }
   return []
 }
-
-import { ElNotification } from 'element-plus'
 
 const autoRefreshInterval = ref(30)
 let autoRefreshTimer: ReturnType<typeof setInterval> | undefined
@@ -663,90 +851,107 @@ const wsConnected = ref(false)
 let wsClient: WebSocket | null = null
 
 const nodeLoading = ref(false)
-
-// 集群展开/折叠状态：undefined = 自动（小集群展开，大集群折叠）
+const nodeFilterMode = ref<'all' | 'abnormal'>('all')
+const nodeSearchKeyword = ref('')
 const clusterExpandMap = ref<Record<string, boolean>>({})
+const clusterGroupList = ref<ClusterGroup[]>([])
+
+const totalNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.nodes.length, 0))
+const totalOnlineNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.onlineCount, 0))
+const totalOfflineNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.offlineCount, 0))
+const abnormalClusterCount = computed(() => clusterGroupList.value.filter(g => g.offlineCount > 0).length)
+const nodeHealthRate = computed(() =>
+  totalNodes.value > 0 ? Math.round((totalOnlineNodes.value / totalNodes.value) * 100) : 100
+)
+
+const sortedClusterGroups = computed<ClusterGroup[]>(() => {
+  return [...clusterGroupList.value]
+    .map(group => ({
+      ...group,
+      nodes: [...group.nodes].sort((a, b) => a.status - b.status)
+    }))
+    .sort((a, b) => {
+      if (a.offlineCount !== b.offlineCount) return b.offlineCount - a.offlineCount
+      return b.nodes.length - a.nodes.length
+    })
+})
+
+const filteredClusterGroups = computed<ClusterGroup[]>(() => {
+  const kw = nodeSearchKeyword.value.trim().toLowerCase()
+  return sortedClusterGroups.value
+    .filter(group => (nodeFilterMode.value === 'abnormal' ? group.offlineCount > 0 : true))
+    .map(group => {
+      if (!kw) return group
+      const clusterMatch = group.cluster.toLowerCase().includes(kw)
+      if (clusterMatch) return group
+      const matchedNodes = group.nodes.filter(
+        n =>
+          n.nodeIP.toLowerCase().includes(kw) ||
+          n.instance.toLowerCase().includes(kw) ||
+          n.job.toLowerCase().includes(kw)
+      )
+      return {
+        ...group,
+        onlineCount: matchedNodes.filter(n => n.status === 1).length,
+        offlineCount: matchedNodes.filter(n => n.status !== 1).length,
+        nodes: matchedNodes
+      }
+    })
+    .filter(group => (!kw ? true : group.cluster.toLowerCase().includes(kw) || group.nodes.length > 0))
+})
 
 const isClusterExpanded = (cluster: string): boolean => {
   if (cluster in clusterExpandMap.value) return clusterExpandMap.value[cluster]
-  // 默认：节点数 > 16 则折叠，否则展开
   const group = clusterGroupList.value.find(g => g.cluster === cluster)
-  return !group || group.nodes.length <= 16
+  if (!group) return false
+  if (group.offlineCount > 0) return true
+  return group.nodes.length <= 16
 }
 
 const toggleClusterExpand = (cluster: string) => {
   clusterExpandMap.value = { ...clusterExpandMap.value, [cluster]: !isClusterExpanded(cluster) }
 }
 
-interface NodeStatusItem {
-  key: string
-  cluster: string
-  /** 去除端口后的纯 IP 或节点名 */
-  nodeIP: string
-  /** 原始 instance 标签值（含端口） */
-  instance: string
-  job: string
-  status: number
+const allClustersExpanded = computed(
+  () =>
+    filteredClusterGroups.value.length > 0 &&
+    filteredClusterGroups.value.every(g => isClusterExpanded(g.cluster))
+)
+
+const toggleExpandAllClusters = () => {
+  const target = !allClustersExpanded.value
+  const next: Record<string, boolean> = { ...clusterExpandMap.value }
+  filteredClusterGroups.value.forEach(g => {
+    next[g.cluster] = target
+  })
+  clusterExpandMap.value = next
 }
 
-interface ClusterGroup {
-  cluster: string
-  onlineCount: number
-  offlineCount: number
-  nodes: NodeStatusItem[]
+const healthPercent = (group: ClusterGroup) => {
+  if (!group.nodes.length) return 100
+  return Math.round((group.onlineCount / group.nodes.length) * 100)
 }
 
-const nodeList = ref<NodeStatusItem[]>([])
-
-const isPromType = (type?: string) => {
-  const t = String(type || '').toLowerCase()
-  return t === 'prometheus' || t === 'victoriametrics' || t.includes('prom')
-}
-
-/** 从 instance 字段中提取纯 IP/主机名（去掉 :port 部分） */
-const extractNodeIP = (instance: string): string => {
-  if (!instance) return instance
-  // 处理 IPv6 [::1]:port 格式
-  const ipv6Match = instance.match(/^(\[.+?\])(?::\d+)?$/)
-  if (ipv6Match) return ipv6Match[1]
-  // 处理普通 host:port
-  const lastColon = instance.lastIndexOf(':')
-  if (lastColon > 0 && /^\d+$/.test(instance.slice(lastColon + 1))) {
-    return instance.slice(0, lastColon)
+const focusAbnormalNodes = () => {
+  if (totalOfflineNodes.value > 0) {
+    nodeFilterMode.value = 'abnormal'
+  } else {
+    nodeFilterMode.value = 'all'
   }
-  return instance
+  nodeSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-
-/** 判断是否为真正的节点级指标（排除 kube-state-metrics、apiserver 等非节点组件） */
-const isNodeExporterJob = (job: string): boolean => {
-  const j = (job || '').toLowerCase()
-  // 排除非节点组件
-  if (j.includes('kube-state') || j.includes('kube_state') ||
-    j.includes('apiserver') || j.includes('controller') ||
-    j.includes('scheduler') || j.includes('etcd') ||
-    j.includes('cadvisor') || j.includes('coredns') ||
-    j.includes('alertmanager') || j.includes('grafana') ||
-    j.includes('prometheus') || j.includes('blackbox') ||
-    j === 'kubelet') {
-    return false
-  }
-  // 保留 node-exporter 和含 node 的 job
-  return true
-}
-
-const clusterGroupList = ref<ClusterGroup[]>([])
 
 const fetchNodeStatuses = async () => {
   nodeLoading.value = true
   try {
-    const res: any = await getClusterNodesStatus()
-    const groups = res?.data || res
-    if (Array.isArray(groups)) {
-      clusterGroupList.value = groups.map((g: any) => ({
-        cluster: g.cluster || '默认集群',
-        onlineCount: g.onlineCount || 0,
-        offlineCount: g.offlineCount || 0,
-        nodes: Array.isArray(g.nodes) ? g.nodes : []
+    const res = await getClusterNodesStatus()
+    const raw = (res as { data?: unknown })?.data ?? res
+    if (Array.isArray(raw)) {
+      clusterGroupList.value = raw.map((g: Record<string, unknown>) => ({
+        cluster: String(g.cluster || '默认集群'),
+        onlineCount: Number(g.onlineCount || 0),
+        offlineCount: Number(g.offlineCount || 0),
+        nodes: Array.isArray(g.nodes) ? (g.nodes as NodeStatusItem[]) : []
       }))
     } else {
       clusterGroupList.value = []
@@ -758,9 +963,13 @@ const fetchNodeStatuses = async () => {
   }
 }
 
-watch(dataSources, () => {
-  fetchNodeStatuses()
-}, { deep: true })
+watch(
+  dataSources,
+  () => {
+    fetchNodeStatuses()
+  },
+  { deep: true }
+)
 
 const setupAutoRefresh = () => {
   if (autoRefreshTimer) {
@@ -770,9 +979,24 @@ const setupAutoRefresh = () => {
   if (autoRefreshInterval.value > 0) {
     autoRefreshTimer = setInterval(() => {
       loadAll()
-      fetchNodeStatuses()
     }, autoRefreshInterval.value * 1000)
   }
+}
+
+const changeTrendDays = (days: 3 | 7 | 14) => {
+  if (trendDays.value === days) return
+  trendDays.value = days
+  loadTrendOnly()
+}
+
+const loadTrendOnly = async () => {
+  const start = new Date()
+  start.setDate(start.getDate() - (trendDays.value - 1))
+  const startDate = formatDate(start)
+  const endDate = formatDate(new Date())
+  const trendResult = await getMonitorAlertEventTrend({ startDate, endDate })
+  trendData.value = unwrapArray(trendResult)
+  renderTrendChart()
 }
 
 // ========== 节点离线历史追溯与导出状态与方法 ==========
@@ -808,7 +1032,7 @@ const openHistoryForNode = (cluster?: string, nodeIP?: string) => {
   fetchHistoryList(1)
 }
 
-const handleHistoryDateChange = (val: any) => {
+const handleHistoryDateChange = (val: [string, string] | null) => {
   if (val && val.length === 2) {
     historyQuery.value.startDate = val[0]
     historyQuery.value.endDate = val[1]
@@ -839,11 +1063,12 @@ const fetchHistoryList = async (page?: number) => {
   }
   historyLoading.value = true
   try {
-    const res: any = await getNodeOfflineEvents(historyQuery.value)
-    const data = res?.data || res
-    if (data && Array.isArray(data)) {
+    const res = await getNodeOfflineEvents(historyQuery.value)
+    const raw = res as { data?: unknown; total?: number }
+    const data = (raw?.data ?? raw) as NodeOfflineEventItem[] | { list?: NodeOfflineEventItem[]; total?: number }
+    if (Array.isArray(data)) {
       historyList.value = data
-      historyTotal.value = res?.total || data.length
+      historyTotal.value = raw?.total || data.length
     } else if (data && Array.isArray(data.list)) {
       historyList.value = data.list
       historyTotal.value = data.total || 0
@@ -851,9 +1076,10 @@ const fetchHistoryList = async (page?: number) => {
       historyList.value = []
       historyTotal.value = 0
     }
-  } catch (e: any) {
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '获取离线历史记录失败'
     console.error('Fetch offline events history error:', e)
-    ElMessage.error(e?.message || '获取离线历史记录失败')
+    ElMessage.error(msg)
   } finally {
     historyLoading.value = false
   }
@@ -870,8 +1096,9 @@ const handleExportCSV = () => {
     link.click()
     document.body.removeChild(link)
     ElMessage.success('已触发离线记录报表导出下载')
-  } catch (e: any) {
-    ElMessage.error('导出失败：' + (e?.message || '未知错误'))
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '未知错误'
+    ElMessage.error('导出失败：' + msg)
   } finally {
     exportLoading.value = false
   }
@@ -887,7 +1114,7 @@ const formatDuration = (sec?: number) => {
 }
 
 let isComponentDestroyed = false
-let reconnectTimer: any = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
 const initWebSocket = () => {
   if (isComponentDestroyed) return
@@ -916,10 +1143,8 @@ const initWebSocket = () => {
         const msg = JSON.parse(event.data)
         if (!msg) return
 
-        // 1. 处理节点离线与恢复专属实时推送
         if (msg.type === 'node_status') {
           if (msg.status === 0) {
-            // 节点离线：红色报警，duration: 0 保持常驻，直到用户手动关闭
             ElNotification({
               title: `【节点离线报警】${msg.cluster || '集群'}`,
               message: `节点 IP: ${msg.nodeIP}\n发生离线！原因: ${msg.reason || 'Kubelet失联'}\n时间: ${msg.startedAt || '刚刚'}`,
@@ -928,7 +1153,6 @@ const initWebSocket = () => {
               position: 'top-right'
             })
           } else if (msg.status === 1) {
-            // 节点恢复：绿色通知，8秒自动关闭
             ElNotification({
               title: `【节点恢复通知】${msg.cluster || '集群'}`,
               message: `节点 IP: ${msg.nodeIP}\n已恢复正常运行！\n离线持续: ${msg.durationText || msg.duration || '已恢复'}`,
@@ -944,22 +1168,21 @@ const initWebSocket = () => {
           return
         }
 
-        // 2. 节点高载资源水位告警专属推送（前端防抖抑制：同一节点10分钟内不重复弹窗）
         if (msg.type === 'node_resource_alert') {
           const alertKey = `${msg.cluster || ''}_${msg.nodeIP || ''}_${msg.alertLevel || ''}`
-          const now = Date.now()
-          if (!(window as any).__nodeAlertToastMap) {
-            ;(window as any).__nodeAlertToastMap = new Map<string, number>()
+          const nowTs = Date.now()
+          const win = window as unknown as { __nodeAlertToastMap?: Map<string, number> }
+          if (!win.__nodeAlertToastMap) {
+            win.__nodeAlertToastMap = new Map<string, number>()
           }
-          const toastMap: Map<string, number> = (window as any).__nodeAlertToastMap
+          const toastMap = win.__nodeAlertToastMap
           const lastTime = toastMap.get(alertKey) || 0
 
-          // 仅在首次或距上次提醒超过10分钟时展示友好通知
-          if (now - lastTime >= 10 * 60 * 1000) {
-            toastMap.set(alertKey, now)
+          if (nowTs - lastTime >= 10 * 60 * 1000) {
+            toastMap.set(alertKey, nowTs)
             ElNotification({
               title: msg.alertLevel === 'critical' ? `【严重超载告警】${msg.cluster || '集群'}` : `【资源预警通知】${msg.cluster || '集群'}`,
-              message: `节点: ${msg.nodeIP}\nCPU: ${msg.cpuPercent ?? 0}%, 内存: ${msg.memoryPercent ?? 0}%\n等级: ${msg.alertLevel === 'critical' ? '🚨 严重 (≥85%)' : '⚠️ 警告 (≥75%)'}`,
+              message: `节点: ${msg.nodeIP}\nCPU: ${msg.cpuPercent ?? 0}%, 内存: ${msg.memoryPercent ?? 0}%\n等级: ${msg.alertLevel === 'critical' ? '严重 (≥85%)' : '警告 (≥75%)'}`,
               type: msg.alertLevel === 'critical' ? 'error' : 'warning',
               duration: 8000,
               position: 'top-right'
@@ -969,7 +1192,6 @@ const initWebSocket = () => {
           return
         }
 
-        // 3. 常规业务告警事件实时推送
         ElNotification({
           title: '【告警实时推送】',
           message: msg.ruleName || msg.summary || '收到最新监控告警状态变更',
@@ -977,7 +1199,6 @@ const initWebSocket = () => {
           duration: 6000
         })
         loadAll()
-        fetchNodeStatuses()
       } catch (e) {
         console.error('WS parse error', e)
       }
@@ -989,9 +1210,10 @@ const initWebSocket = () => {
 
 const loadAll = async () => {
   const start = new Date()
-  start.setDate(start.getDate() - 6)
+  start.setDate(start.getDate() - (trendDays.value - 1))
   const startDate = formatDate(start)
   const endDate = formatDate(new Date())
+
   const [sourceResult, ruleResult, centerResult, statsResult, trendResult] = await Promise.all([
     getMonitorDataSources(),
     getMonitorAlertRules(),
@@ -999,40 +1221,47 @@ const loadAll = async () => {
     getMonitorAlertEventStats().catch(() => null),
     getMonitorAlertEventTrend({ startDate, endDate })
   ])
-  dataSources.value = unwrapArray(sourceResult)
-  rules.value = unwrapArray(ruleResult)
-  faultCenters.value = unwrapArray(centerResult)
+  dataSources.value = unwrapArray<MonitorDataSource>(sourceResult)
+  rules.value = unwrapArray<MonitorAlertRule>(ruleResult)
+  faultCenters.value = unwrapArray<MonitorFaultCenter>(centerResult)
   if (statsResult) stats.value = statsResult
-  trendData.value = unwrapArray(trendResult)
-  await loadActiveEvents()
+  trendData.value = unwrapArray<MonitorAlertEventTrendPoint>(trendResult)
+  await Promise.all([loadActiveEvents(), fetchNodeStatuses()])
+  lastUpdatedAt.value = new Date()
   renderTrendChart()
-  fetchNodeStatuses()
 }
 
-const handleResize = () => {
-  trendChart?.resize()
+const refreshDashboard = async () => {
+  refreshing.value = true
+  try {
+    await loadAll()
+  } finally {
+    refreshing.value = false
+  }
 }
 
 onMounted(() => {
   loadAll()
   setupAutoRefresh()
   initWebSocket()
-  clockTimer = setInterval(() => {
-    now.value = new Date()
-  }, 1000)
-  window.addEventListener('resize', handleResize)
+  if (trendChartRef.value && typeof ResizeObserver !== 'undefined') {
+    trendObserver = new ResizeObserver(() => {
+      trendChart?.resize()
+    })
+    trendObserver.observe(trendChartRef.value)
+  }
 })
 
 onBeforeUnmount(() => {
   isComponentDestroyed = true
-  if (clockTimer) clearInterval(clockTimer)
   if (autoRefreshTimer) clearInterval(autoRefreshTimer)
   if (reconnectTimer) clearTimeout(reconnectTimer)
   if (wsClient) {
     wsClient.close()
     wsClient = null
   }
-  window.removeEventListener('resize', handleResize)
+  trendObserver?.disconnect()
+  trendObserver = null
   trendChart?.dispose()
 })
 </script>
@@ -1043,328 +1272,955 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   padding: 0;
-  background: transparent;
   color: #18181B;
 }
 
-.dashboard-hero {
+/* 1. 48px 单行工程控制条 */
+.toolbar-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 18px 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  background: #FFFFFF;
   border: 1px solid #E4E4E7;
   border-radius: 6px;
-  background: #fff;
-  box-shadow: none;
 }
 
-.dashboard-title-group {
+.toolbar-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 
-.dashboard-title-icon {
-  width: 42px;
-  height: 42px;
+.toolbar-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #18181B;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 15px;
   flex-shrink: 0;
-  border: 1px solid #F4F4F5;
-  border-radius: 6px;
-  background: #FAFAFA;
-  color: #18181B;
-  font-size: 22px;
 }
 
-.dashboard-hero h2 {
+.toolbar-title {
   margin: 0;
+  font-size: 15px;
+  font-weight: 650;
   color: #18181B;
-  font-size: 22px;
-  font-weight: 750;
-  line-height: 1.3;
-}
-
-.dashboard-hero p {
-  margin: 4px 0 0;
-  color: #71717A;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.hero-clock {
-  text-align: right;
-  color: #3F3F46;
   white-space: nowrap;
 }
 
-.hero-clock span {
-  display: block;
-  color: #71717A;
-  font-size: 13px;
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #E4E4E7;
+  background: #FAFAFA;
+  color: #3F3F46;
+  font-size: 11.5px;
   font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.hero-clock strong {
-  display: block;
-  margin-top: 6px;
+.live-pill:hover {
+  background: #F4F4F5;
+  border-color: #D4D4D8;
+}
+
+.live-pill.is-live {
+  border-color: #BBF7D0;
+  background: #ECFDF5;
+  color: #15803D;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #A1A1AA;
+}
+
+.live-pill.is-live .live-dot {
+  background: #10B981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.toolbar-meta {
+  font-size: 12px;
+  color: #71717A;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.range-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+}
+
+.range-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #71717A;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.range-btn:hover {
   color: #18181B;
-  font-size: 26px;
-  font-weight: 780;
-  line-height: 1;
 }
 
-.dashboard-stat-grid {
+.range-btn.active {
+  background: #FFFFFF;
+  color: #18181B;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.refresh-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.interval-select {
+  width: 74px;
+}
+
+/* 2. 首屏 4 列 KPI 指标带 */
+.kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.dashboard-stat-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 108px;
-  padding: 18px;
+  background: #FFFFFF;
   border: 1px solid #E4E4E7;
   border-radius: 6px;
-  background: #fff;
-  box-shadow: none;
+  overflow: hidden;
 }
 
-.stat-icon {
-  width: 46px;
-  height: 46px;
+.kpi-cell {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border-radius: 6px;
-  font-size: 23px;
-}
-
-.stat-blue { background: #F4F4F5; border: 1px solid #dbe8ff; color: #18181B; }
-.stat-amber { background: #fffbeb; border: 1px solid #fde68a; color: #d97706; }
-.stat-green { background: #ecfdf3; border: 1px solid #bbf7d0; color: #16a34a; }
-.stat-red { background: #fff1f2; border: 1px solid #fecdd3; color: #e11d48; }
-
-.dashboard-stat-card span,
-.dashboard-stat-card em {
-  display: block;
-  color: #71717A;
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 500;
-}
-
-.dashboard-stat-card strong {
-  display: block;
-  margin: 7px 0;
-  color: #18181B;
-  font-size: 32px;
-  font-weight: 780;
-  line-height: 1;
-}
-
-.stat-distribution {
-  display: grid;
-  gap: 8px;
-  margin-top: 7px;
-  min-width: 132px;
-}
-
-.stat-distribution em {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #3F3F46;
-  font-size: 13px;
-}
-
-.stat-distribution b {
-  margin-left: auto;
-  color: #18181B;
-  font-size: 14px;
-  font-weight: 760;
-}
-
-.dashboard-main-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
-  gap: 12px;
-}
-
-.dashboard-bottom-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.dashboard-panel {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid #E4E4E7;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: none;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.panel-head.stacked {
-  align-items: stretch;
   flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  border: 0;
+  border-right: 1px solid #E4E4E7;
+  background: #FFFFFF;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.panel-head h3 {
-  margin: 0;
-  color: #18181B;
-  font-size: 17px;
-  font-weight: 780;
+.kpi-cell:last-child {
+  border-right: 0;
 }
 
-.panel-head p {
-  margin: 4px 0 0;
-  color: #71717A;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.trend-chart {
-  height: 356px;
-}
-
-.active-list,
-.source-status-list,
-.severity-distribution {
-  display: grid;
-  gap: 10px;
-}
-
-.active-event,
-.source-status-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 12px;
-  border: 1px solid #F4F4F5;
-  border-radius: 6px;
+.kpi-cell:hover {
   background: #FAFAFA;
 }
 
-.active-event div {
+.kpi-cell.is-alert::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #EF4444;
+}
+
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #71717A;
+}
+
+.kpi-icon {
+  font-size: 15px;
+}
+
+.kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: #18181B;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: #71717A;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #71717A;
+}
+
+.kpi-link {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: #71717A;
+  font-weight: 500;
+}
+
+.kpi-cell:hover .kpi-link {
+  color: #18181B;
+}
+
+.sev-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sev-chip.is-p0 {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+.sev-chip.is-p1 {
+  background: #FFFBEB;
+  color: #D97706;
+}
+
+.tone-danger { color: #EF4444; }
+.tone-danger-text { color: #DC2626; font-weight: 600; }
+.tone-warning { color: #F59E0B; }
+.tone-success { color: #10B981; }
+.tone-success-text { color: #16A34A; font-weight: 600; }
+.tone-muted { color: #71717A; }
+
+/* 3. 主观测区（7:5 布局） */
+.main-observability-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr);
+  gap: 12px;
+}
+
+.panel-card {
+  min-width: 0;
+  padding: 16px 18px;
+  background: #FFFFFF;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panel-header.wrap-header {
+  flex-wrap: wrap;
+}
+
+.panel-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: #18181B;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #71717A;
+}
+
+.header-count-chip {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  color: #3F3F46;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.severity-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sev-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
+  background: #FAFAFA;
+  color: #18181B;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sev-filter-pill:hover {
+  background: #F4F4F5;
+  border-color: #D4D4D8;
+}
+
+.sev-filter-pill.is-muted {
+  opacity: 0.45;
+}
+
+.sev-filter-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.dot-p0 { background: #EF4444; }
+.dot-p1 { background: #F59E0B; }
+.dot-p2 { background: #10B981; }
+
+.sev-filter-pill b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.trend-chart {
+  width: 100%;
+  height: 290px;
+}
+
+.active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.active-event-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.active-event-row:hover {
+  background: #F4F4F5;
+  border-color: #D4D4D8;
+}
+
+.sev-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sev-badge.is-p0 {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+
+.sev-badge.is-p1 {
+  background: #FFFBEB;
+  color: #D97706;
+  border: 1px solid #FDE68A;
+}
+
+.sev-badge.is-p2 {
+  background: #ECFDF5;
+  color: #16A34A;
+  border: 1px solid #BBF7D0;
+}
+
+.active-event-body {
+  flex: 1;
   min-width: 0;
 }
 
-.active-event strong,
-.source-status-item span {
+.active-event-body strong {
   display: block;
-  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
   color: #18181B;
-  font-size: 14px;
-  font-weight: 700;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.active-event p,
-.source-status-item em {
-  margin: 4px 0 0;
+.active-event-body p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
   color: #71717A;
-  font-size: 12px;
-  font-style: normal;
+  font-variant-numeric: tabular-nums;
 }
 
-.source-status-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px auto;
+.event-action-link {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: #71717A;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
-.severity-row {
-  display: grid;
-  grid-template-columns: 80px 44px minmax(0, 1fr);
+.active-event-row:hover .event-action-link {
+  opacity: 1;
+  color: #18181B;
+}
+
+/* 4. 集群节点存活看板 */
+.node-toolbar {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  color: #3F3F46;
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.severity-row span {
+.node-search-input {
+  width: 200px;
+}
+
+.cluster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cluster-item {
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+.cluster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #FAFAFA;
+  border-bottom: 1px solid #E4E4E7;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cluster-head:hover {
+  background: #F4F4F5;
+}
+
+.cluster-head-left {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
+  min-width: 0;
 }
 
-.severity-row i {
+.cluster-status-dot {
   width: 8px;
   height: 8px;
-  display: inline-block;
   border-radius: 999px;
+  flex-shrink: 0;
 }
 
-.dot-p0 { background: #ef4444; }
-.dot-p1 { background: #f59e0b; }
-.dot-p2 { background: #22c55e; }
+.cluster-status-dot.is-ok { background: #10B981; }
+.cluster-status-dot.is-err { background: #EF4444; }
+.cluster-status-dot.is-empty { background: #A1A1AA; }
 
-.severity-row strong {
+.cluster-name {
+  font-size: 13.5px;
+  font-weight: 600;
   color: #18181B;
-  font-size: 15px;
-}
-
-.severity-row em {
-  height: 8px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cluster-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cluster-badge.is-ok {
+  background: #ECFDF5;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.cluster-badge.is-err {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+
+.cluster-badge.is-muted {
+  background: #F4F4F5;
+  color: #71717A;
+  border: 1px solid #E4E4E7;
+}
+
+.cluster-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cluster-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #71717A;
+  font-variant-numeric: tabular-nums;
+}
+
+.cluster-metrics b {
+  color: #18181B;
+}
+
+.health-track {
+  width: 72px;
+  height: 6px;
   border-radius: 999px;
-  background: #f2f4f7;
+  background: #F4F4F5;
+  overflow: hidden;
 }
 
-.severity-row b {
-  display: block;
+.health-fill {
   height: 100%;
-  border-radius: inherit;
-  background: #1677ff;
+  border-radius: 999px;
+  transition: width 0.25s ease;
 }
 
-.empty-active {
-  min-height: 120px;
+.health-fill.is-ok { background: #10B981; }
+.health-fill.is-err { background: #EF4444; }
+
+.health-pct {
+  font-size: 11.5px;
+  color: #71717A;
+  min-width: 32px;
+  text-align: right;
+}
+
+.expand-chevron {
+  color: #71717A;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.expand-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+.cluster-empty-detail {
+  padding: 12px 14px;
+  font-size: 12px;
+  color: #71717A;
+  background: #FFFFFF;
+}
+
+.empty-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #3F3F46;
+  margin-bottom: 4px;
+}
+
+.cluster-empty-detail p {
+  margin: 0;
+}
+
+.cluster-body {
+  padding: 12px 14px;
+  background: #FFFFFF;
+}
+
+/* Datadog 紧凑方阵 */
+.node-matrix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.node-tile {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.node-tile:hover {
+  transform: scale(1.18);
+}
+
+.node-tile.is-ok {
+  background: #10B981;
+  border-color: #059669;
+}
+
+.node-tile.is-offline {
+  background: #EF4444;
+  border-color: #DC2626;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+}
+
+.matrix-legend {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: #71717A;
+}
+
+.matrix-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-tile {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.legend-tile.is-ok { background: #10B981; }
+.legend-tile.is-offline { background: #EF4444; }
+
+.node-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.node-card-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
+  background: #FAFAFA;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.node-card-item:hover {
+  background: #F4F4F5;
+  border-color: #D4D4D8;
+}
+
+.node-card-item.is-offline {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.node-card-info {
+  min-width: 0;
+}
+
+.node-card-info strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #18181B;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-card-info span {
+  display: block;
+  font-size: 11px;
+  color: #71717A;
+  margin-top: 2px;
+}
+
+.node-pill {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.node-pill.is-ok {
+  background: #ECFDF5;
+  color: #15803D;
+}
+
+.node-pill.is-offline {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+/* 5. 数据源状态条 */
+.text-link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #71717A;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.text-link-btn:hover {
+  color: #18181B;
+}
+
+.datasource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.datasource-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.datasource-chip:hover {
+  background: #F4F4F5;
+  border-color: #D4D4D8;
+}
+
+.source-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.source-dot.is-ok { background: #10B981; }
+.source-dot.is-err { background: #EF4444; }
+.source-dot.is-idle { background: #A1A1AA; }
+
+.source-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.source-meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-meta span {
+  display: block;
+  font-size: 11px;
+  color: #71717A;
+}
+
+.source-state {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.source-state.is-ok { background: #ECFDF5; color: #15803D; }
+.source-state.is-err { background: #FEF2F2; color: #DC2626; }
+.source-state.is-idle { background: #F4F4F5; color: #71717A; }
+
+/* 空状态 */
+.empty-box {
+  min-height: 110px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   color: #71717A;
-  border: 1px dashed #d0d5dd;
+  font-size: 12.5px;
+  border: 1px dashed #E4E4E7;
   border-radius: 6px;
-  background: #fcfcfd;
+  background: #FAFAFA;
+  padding: 16px;
+  text-align: center;
 }
 
-@media (max-width: 1100px) {
-  .dashboard-stat-grid,
-  .dashboard-main-grid,
-  .dashboard-bottom-grid {
+.empty-box.compact {
+  min-height: 64px;
+}
+
+/* 抽屉内样式 */
+.drawer-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.drawer-filter-box {
+  background: #FAFAFA;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid #E4E4E7;
+  margin-bottom: 14px;
+}
+
+.drawer-table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+.drawer-pager {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pager-summary {
+  font-size: 12px;
+  color: #71717A;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reason-detail {
+  font-size: 11px;
+  color: #71717A;
+}
+
+.duration-text {
+  color: #3F3F46;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted-dash {
+  color: #A1A1AA;
+}
+
+@media (max-width: 1180px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-cell {
+    border-bottom: 1px solid #E4E4E7;
+  }
+
+  .main-observability-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .kpi-strip {
     grid-template-columns: 1fr;
   }
 
-  .monitor-dashboard-page {
-    padding: 0;
+  .kpi-cell {
+    border-right: 0;
   }
 
-  .dashboard-hero {
-    align-items: flex-start;
-    flex-direction: column;
+  .cluster-metrics {
+    display: none;
   }
 
-  .hero-clock {
-    text-align: left;
+  .node-search-input {
+    width: 100%;
   }
 }
 </style>

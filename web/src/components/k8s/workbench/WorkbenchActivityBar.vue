@@ -5,7 +5,7 @@
   >
     <div class="flex flex-col items-center gap-1.5 w-full">
       <!-- Return to Platform Home -->
-      <UiTooltip content="返回平台工作台 (/dashboard)" placement="bottom">
+      <UiTooltip content="返回平台工作台 (/dashboard)" placement="right">
         <button
           type="button"
           class="w-8 h-8 rounded-[6px] inline-flex items-center justify-center hover:bg-zinc-200/80 transition-colors cursor-pointer border-0 bg-transparent mb-1"
@@ -22,6 +22,7 @@
         v-for="item in topItems"
         :key="item.key"
         :content="item.label"
+        placement="right"
       >
         <button
           type="button"
@@ -52,7 +53,7 @@
 
     <!-- Bottom Controls -->
     <div class="flex flex-col items-center gap-1 w-full">
-      <UiTooltip content="全局命令面板 (Ctrl+K)">
+      <UiTooltip content="全局命令面板 (Ctrl+K)" placement="right">
         <button
           type="button"
           class="w-full h-9 flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/45 transition-colors cursor-pointer border-0 bg-transparent"
@@ -63,7 +64,7 @@
         </button>
       </UiTooltip>
 
-      <UiTooltip content="工作台布局与设置">
+      <UiTooltip content="工作台布局与设置" placement="right">
         <button
           type="button"
           class="relative w-full h-10 flex items-center justify-center transition-colors cursor-pointer border-0 bg-transparent"

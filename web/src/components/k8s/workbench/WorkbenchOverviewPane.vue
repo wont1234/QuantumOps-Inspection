@@ -54,7 +54,6 @@
             label="CPU"
             unit="%"
             :usage="clusterStats?.cpuUsage ?? avgCpu"
-            :request="55"
             :limit="100"
           />
         </div>
@@ -71,7 +70,6 @@
             label="内存"
             unit="%"
             :usage="clusterStats?.memoryUsage ?? avgMemory"
-            :request="60"
             :limit="100"
           />
         </div>

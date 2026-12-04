@@ -188,6 +188,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.3] (2026-12-04)**: 根治 2,000+ Pod 场景 Chrome 内存飙升 1GB+ 与切集群假死（`ResourceTable` 分页与去 `TransitionGroup`、关闭表格徽章 GPU 脉冲、`shallowRef`、`keep-alive max=3`、资源树渐进加载显示全量 Pod），同步修复并排终端 WebSocket/Bash 连接、HTTP `blob:` 导出告警及容器 CPU/内存真实配额指标。
 - **[v2.3.2] (2026-12-04)**: 升级 `UiTooltip` 为 `Teleport` + 视口防碰撞定位，解决侧边栏提示左截断与 K8s 工作台长节点名撞字/窄屏裁切问题；按 Grafana / Datadog 风格重构监控总览（48px 控制条、4 列可下钻 KPI、P0/P1/P2 趋势胶囊与紧凑节点状态矩阵）。
 - **[v2.3.1] (2026-12-02)**: 补齐 Kubernetes 集群巡检主页面（`ClusterInspection.vue`）与巡检明细表（`InspectionCheckTable.vue`）浅色工程工具风改版，完成评分圆环卡片、浅色表头与焦点环统一，达成全站 100% 样式收口。
 - **[v2.3.0] (2026-12-02)**: 完成全平台四批次（资产/系统/监控/日志/Kubernetes 全模块/任务脚本/身份插件/AIOps 等 160+ 业务文件）Light Engineering Tooling 浅色工程工具风统一改版，彻底清理遗留黑金/渐变成色与超限阴影圆角，零对比度隐患并通过生产构建与 ARM64 产物同步。

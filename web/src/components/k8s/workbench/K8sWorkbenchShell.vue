@@ -345,7 +345,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import * as yaml from 'js-yaml'
 import {
@@ -440,16 +440,20 @@ const bottomTab = ref<BottomTabKey>(props.initialMode === 'pod' ? 'events' : 'pr
 const splitEnabled = ref(false)
 const commandOpen = ref(false)
 
-// Cluster & Resource Data
-const clusters = ref<Cluster[]>([])
+// Cluster & Resource Data (shallowRef prevents deep reactive Proxy overhead on 2,000+ Pods)
+const clusters = shallowRef<Cluster[]>([])
 const selectedClusterId = ref<number | null>(props.initialClusterId > 0 ? props.initialClusterId : null)
 const selectedNamespace = ref('')
-const clusterStats = ref<ClusterStats | null>(null)
-const namespaces = ref<NamespaceInfo[]>([])
-const nodes = ref<NodeInfo[]>([])
-const workloads = ref<WorkloadInfo[]>([])
-const pods = ref<PodInfo[]>([])
-const clusterEvents = ref<EventInfo[]>([])
+const clusterStats = shallowRef<ClusterStats | null>(null)
+const namespaces = shallowRef<NamespaceInfo[]>([])
+const nodes = shallowRef<NodeInfo[]>([])
+const workloads = shallowRef<WorkloadInfo[]>([])
+const pods = shallowRef<PodInfo[]>([])
+const clusterEvents = shallowRef<EventInfo[]>([])
+
+let clusterLoadSeq = 0
+let podLoadSeq = 0
+let yamlCacheKey = ''
 
 const clusterLoading = ref(false)
 const clusterError = ref<DataStateError | null>(null)
@@ -470,10 +474,10 @@ const activeTabId = ref<string>('overview')
 const secondaryTabId = ref<string>('overview')
 
 // Inspected & Active Pod State
-const inspectedResource = ref<InspectedResource | null>(null)
-const activePodDetail = ref<PodDetailModel | null>(null)
+const inspectedResource = shallowRef<InspectedResource | null>(null)
+const activePodDetail = shallowRef<PodDetailModel | null>(null)
 const activePodYaml = ref('')
-const podEvents = ref<EventInfo[]>([])
+const podEvents = shallowRef<EventInfo[]>([])
 const podLoading = ref(false)
 const podEventsLoading = ref(false)
 const podError = ref<DataStateError | null>(null)
@@ -619,21 +623,40 @@ function asStringRecord(v: unknown): Record<string, string> {
 function parseCpuMilli(raw: unknown): number {
   const s = String(raw || '').trim()
   if (!s) return 0
+  if (s.endsWith('n')) return Math.round((Number(s.slice(0, -1)) || 0) / 1_000_000)
+  if (s.endsWith('u')) return Math.round((Number(s.slice(0, -1)) || 0) / 1_000)
   if (s.endsWith('m')) return Number(s.slice(0, -1)) || 0
   const n = Number(s)
-  return Number.isFinite(n) ? n * 1000 : 0
+  return Number.isFinite(n) ? Math.round(n * 1000) : 0
 }
 
 function parseMemMiB(raw: unknown): number {
   const s = String(raw || '').trim()
   if (!s) return 0
-  if (s.endsWith('Gi')) return (Number(s.slice(0, -2)) || 0) * 1024
-  if (s.endsWith('Mi')) return Number(s.slice(0, -2)) || 0
+  if (s.endsWith('Ti')) return Math.round((Number(s.slice(0, -2)) || 0) * 1024 * 1024)
+  if (s.endsWith('Gi')) return Math.round((Number(s.slice(0, -2)) || 0) * 1024)
+  if (s.endsWith('Mi')) return Math.round(Number(s.slice(0, -2)) || 0)
   if (s.endsWith('Ki')) return Math.round((Number(s.slice(0, -2)) || 0) / 1024)
-  return Number(s) || 0
+  if (s.endsWith('T')) return Math.round(((Number(s.slice(0, -1)) || 0) * 1e12) / (1024 * 1024))
+  if (s.endsWith('G')) return Math.round(((Number(s.slice(0, -1)) || 0) * 1e9) / (1024 * 1024))
+  if (s.endsWith('M')) return Math.round(((Number(s.slice(0, -1)) || 0) * 1e6) / (1024 * 1024))
+  if (s.endsWith('K')) return Math.round(((Number(s.slice(0, -1)) || 0) * 1e3) / (1024 * 1024))
+  const bytes = Number(s)
+  if (!Number.isFinite(bytes) || bytes <= 0) return 0
+  return Math.round(bytes / (1024 * 1024))
 }
 
-function normalizePodDetail(raw: unknown, fallbackNs: string, fallbackName: string): PodDetailModel {
+interface PodLiveMetrics {
+  cpuMilli: number
+  memoryMiB: number
+}
+
+function normalizePodDetail(
+  raw: unknown,
+  fallbackNs: string,
+  fallbackName: string,
+  liveMetrics?: PodLiveMetrics | null
+): PodDetailModel {
   const root = asRecord(raw)
   const metadata = asRecord(root.metadata)
   const spec = asRecord(root.spec)
@@ -715,6 +738,11 @@ function normalizePodDetail(raw: unknown, fallbackNs: string, fallbackName: stri
   const readyCount = containers.filter((c) => c.ready).length
   const totalRestarts = containers.reduce((sum, c) => sum + c.restartCount, 0)
 
+  if (liveMetrics && containers.length === 1) {
+    containers[0].cpuUsage = liveMetrics.cpuMilli
+    containers[0].memoryUsage = liveMetrics.memoryMiB
+  }
+
   return {
     name: String(metadata.name || fallbackName),
     namespace: String(metadata.namespace || fallbackNs),
@@ -753,42 +781,90 @@ function normalizePodDetail(raw: unknown, fallbackNs: string, fallbackName: stri
         })
       : [],
     containers,
+    metricsAvailable: Boolean(liveMetrics),
+    podCpuUsage: liveMetrics?.cpuMilli ?? 0,
+    podMemoryUsage: liveMetrics?.memoryMiB ?? 0,
     rawJson: root
   }
 }
 
 const resolvePodContainers = (ns?: string, name?: string): string[] => {
   if (activePodDetail.value && activePodDetail.value.name === name && activePodDetail.value.namespace === ns) {
-    return activePodDetail.value.containers.map((c) => c.name)
+    return activePodDetail.value.containers.map((c) => c.name).filter(Boolean)
   }
   const found = pods.value.find((p) => p.namespace === ns && p.name === name)
   if (found?.containers && found.containers.length > 0) {
-    return found.containers.map((c) => c.name)
+    return found.containers.map((c) => c.name).filter(Boolean)
   }
-  return ['main']
+  return []
+}
+
+const ensurePodYaml = () => {
+  const needsYaml =
+    primaryTab.value?.kind === 'pod-yaml' ||
+    (splitEnabled.value && secondaryTab.value?.kind === 'pod-yaml')
+  if (!needsYaml || !activePodDetail.value) return
+  const key = `${activePodDetail.value.namespace}/${activePodDetail.value.name}`
+  if (yamlCacheKey === key && activePodYaml.value) return
+  activePodYaml.value = yaml.dump(activePodDetail.value.rawJson, { noRefs: true })
+  yamlCacheKey = key
+}
+
+watch(
+  [primaryTab, secondaryTab, splitEnabled, activePodDetail],
+  () => {
+    ensurePodYaml()
+  }
+)
+
+const extractPodMetrics = (raw: unknown, podName: string): PodLiveMetrics | null => {
+  const root = asRecord(raw)
+  const metricsMap = asRecord(root.metrics || root)
+  const entry = metricsMap[podName]
+  if (!entry || typeof entry !== 'object') return null
+  const rec = asRecord(entry)
+  return {
+    cpuMilli: Number(rec.cpu || 0),
+    memoryMiB: Math.round((Number(rec.memory || 0)) / (1024 * 1024))
+  }
 }
 
 const loadPodDetailsAndEvents = async (cid: number, ns: string, name: string) => {
+  const seq = ++podLoadSeq
   podLoading.value = true
   podEventsLoading.value = true
   podError.value = null
+  activePodYaml.value = ''
+  yamlCacheKey = ''
   try {
-    const [detailRes, eventsRes] = await Promise.allSettled([
+    const [detailRes, eventsRes, metricsRes] = await Promise.allSettled([
       request<unknown>({
         url: `/api/v1/plugins/kubernetes/resources/pods/${encodeURIComponent(ns)}/${encodeURIComponent(name)}`,
         method: 'get',
-        params: { clusterId: cid }
+        params: { clusterId: cid },
+        headers: { 'X-Silent-Error': '1' }
       }),
       request<EventInfo[]>({
         url: `/api/v1/plugins/kubernetes/resources/pods/${encodeURIComponent(ns)}/${encodeURIComponent(name)}/events`,
         method: 'get',
-        params: { clusterId: cid }
+        params: { clusterId: cid },
+        headers: { 'X-Silent-Error': '1' }
+      }),
+      request<unknown>({
+        url: '/api/v1/plugins/kubernetes/resources/pods/metrics',
+        method: 'get',
+        params: { clusterId: cid, namespace: ns },
+        headers: { 'X-Silent-Error': '1' }
       })
     ])
 
+    if (seq !== podLoadSeq) return
+
+    const liveMetrics = metricsRes.status === 'fulfilled' ? extractPodMetrics(metricsRes.value, name) : null
+
     if (detailRes.status === 'fulfilled') {
-      activePodDetail.value = normalizePodDetail(detailRes.value, ns, name)
-      activePodYaml.value = yaml.dump(activePodDetail.value.rawJson, { noRefs: true })
+      activePodDetail.value = normalizePodDetail(detailRes.value, ns, name, liveMetrics)
+      ensurePodYaml()
     } else {
       podError.value = classifyApiError(detailRes.reason)
     }
@@ -799,8 +875,10 @@ const loadPodDetailsAndEvents = async (cid: number, ns: string, name: string) =>
       podEvents.value = []
     }
   } finally {
-    podLoading.value = false
-    podEventsLoading.value = false
+    if (seq === podLoadSeq) {
+      podLoading.value = false
+      podEventsLoading.value = false
+    }
   }
 }
 
@@ -1015,8 +1093,9 @@ const executeDeletePod = async () => {
   }
 }
 
-// Command Palette Items (Ctrl+K)
+// Command Palette Items (Ctrl+K) - lazy built when open, indexes all 2,000+ Pods
 const commandItems = computed<CommandItem[]>(() => {
+  if (!commandOpen.value) return []
   const list: CommandItem[] = [
     { id: 'wb-overview', title: '切换到集群总览', path: '#overview', group: '工作台动作', icon: LayoutGrid },
     { id: 'wb-toggle-tree', title: '切换左侧资源导航树 (Ctrl+B)', path: '#toggle-tree', group: '工作台动作', icon: Box },
@@ -1025,7 +1104,7 @@ const commandItems = computed<CommandItem[]>(() => {
     { id: 'wb-dashboard', title: '返回 Stratos 平台首页', path: '/dashboard', group: '平台导航', icon: LayoutGrid }
   ]
 
-  pods.value.slice(0, 35).forEach((p) => {
+  pods.value.forEach((p) => {
     list.push({
       id: `pod-${p.namespace}-${p.name}`,
       title: p.name,
@@ -1091,9 +1170,37 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 // Data Loading
+const resetClusterScopedState = (cid: number | null) => {
+  clusterStats.value = null
+  namespaces.value = []
+  nodes.value = []
+  workloads.value = []
+  pods.value = []
+  clusterEvents.value = []
+  inspectedResource.value = null
+  activePodDetail.value = null
+  activePodYaml.value = ''
+  yamlCacheKey = ''
+  podEvents.value = []
+  podError.value = null
+  splitEnabled.value = false
+  activeTabId.value = 'overview'
+  secondaryTabId.value = 'overview'
+  tabs.value = [
+    {
+      id: 'overview',
+      kind: 'overview',
+      title: '集群总览',
+      closable: false,
+      clusterId: cid || 0
+    }
+  ]
+}
+
 const handleClusterChange = (id: number | null) => {
   selectedClusterId.value = id
   selectedNamespace.value = ''
+  resetClusterScopedState(id)
   if (id !== null) {
     void refreshClusterData()
   }
@@ -1101,6 +1208,7 @@ const handleClusterChange = (id: number | null) => {
 
 const refreshClusterData = async () => {
   if (!selectedClusterId.value) return
+  const seq = ++clusterLoadSeq
   clusterLoading.value = true
   clusterError.value = null
   const cid = selectedClusterId.value
@@ -1114,6 +1222,8 @@ const refreshClusterData = async () => {
       getWorkloads(cid),
       getClusterEvents(cid)
     ])
+
+    if (seq !== clusterLoadSeq || selectedClusterId.value !== cid) return
 
     let anySuccess = false
     if (statsRes.status === 'fulfilled') {
@@ -1150,9 +1260,13 @@ const refreshClusterData = async () => {
     }
     lastUpdatedAt.value = Date.now()
   } catch (err: unknown) {
-    clusterError.value = classifyApiError(err)
+    if (seq === clusterLoadSeq) {
+      clusterError.value = classifyApiError(err)
+    }
   } finally {
-    clusterLoading.value = false
+    if (seq === clusterLoadSeq) {
+      clusterLoading.value = false
+    }
   }
 }
 

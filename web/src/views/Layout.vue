@@ -265,7 +265,7 @@
       >
         <NoPermission v-if="hasNoPermission" />
         <router-view v-else v-slot="{ Component, route: viewRoute }">
-          <keep-alive>
+          <keep-alive :max="3">
             <component
               :is="Component"
               v-if="viewRoute.path.startsWith('/aiops') || viewRoute.meta.keepAlive"

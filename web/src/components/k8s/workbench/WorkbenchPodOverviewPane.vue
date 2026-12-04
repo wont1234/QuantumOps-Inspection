@@ -108,20 +108,45 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ResourceMetricBar
-                label="CPU Request / Limit"
-                unit="m"
-                :usage="c.cpuUsage"
-                :request="c.cpuRequest"
-                :limit="c.cpuLimit"
-              />
-              <ResourceMetricBar
-                label="内存 Request / Limit"
-                unit="Mi"
-                :usage="c.memoryUsage"
-                :request="c.memoryRequest"
-                :limit="c.memoryLimit"
-              />
+              <div class="space-y-1">
+                <ResourceMetricBar
+                  :label="podModel.metricsAvailable && podModel.containers.length === 1 ? 'CPU 实时使用 / Limit' : 'CPU Request / Limit'"
+                  unit="m"
+                  :usage="podModel.metricsAvailable && podModel.containers.length === 1 ? c.cpuUsage : c.cpuRequest"
+                  :request="c.cpuRequest"
+                  :limit="c.cpuLimit"
+                />
+                <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
+                  <span>Request: {{ c.cpuRequest > 0 ? `${c.cpuRequest}m` : '未配置' }}</span>
+                  <span>
+                    {{
+                      podModel.metricsAvailable && podModel.containers.length > 1
+                        ? `Pod 合计: ${podModel.podCpuUsage || 0}m`
+                        : `Limit: ${c.cpuLimit > 0 ? `${c.cpuLimit}m` : '无上限'}`
+                    }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <ResourceMetricBar
+                  :label="podModel.metricsAvailable && podModel.containers.length === 1 ? '内存 实时使用 / Limit' : '内存 Request / Limit'"
+                  unit="Mi"
+                  :usage="podModel.metricsAvailable && podModel.containers.length === 1 ? c.memoryUsage : c.memoryRequest"
+                  :request="c.memoryRequest"
+                  :limit="c.memoryLimit"
+                />
+                <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
+                  <span>Request: {{ c.memoryRequest > 0 ? `${c.memoryRequest}Mi` : '未配置' }}</span>
+                  <span>
+                    {{
+                      podModel.metricsAvailable && podModel.containers.length > 1
+                        ? `Pod 合计: ${podModel.podMemoryUsage || 0}Mi`
+                        : `Limit: ${c.memoryLimit > 0 ? `${c.memoryLimit}Mi` : '无上限'}`
+                    }}
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div v-if="c.ports.length > 0 || c.probes.length > 0" class="flex flex-wrap items-center gap-2 text-[11px]">

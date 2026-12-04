@@ -194,18 +194,18 @@
           </tr>
         </thead>
 
-        <TransitionGroup tag="tbody" name="list-stagger" class="divide-y divide-slate-100 bg-white">
+        <tbody class="divide-y divide-zinc-100 bg-white">
           <tr
-            v-for="(row, rowIndex) in sortedRows"
-            :key="resolveRowKey(row, rowIndex)"
-            class="hover:bg-slate-50/85 transition-colors duration-100"
+            v-for="(row, rowIndex) in paginatedRows"
+            :key="resolveRowKey(row, rowStartIndex + rowIndex)"
+            class="hover:bg-zinc-50/85 transition-colors duration-100"
           >
-            <td v-if="selectable" class="px-4 py-3 align-middle">
+            <td v-if="selectable" class="px-4 py-2.5 align-middle">
               <input
                 type="checkbox"
-                :checked="selectedKeys.includes(resolveRowKey(row, rowIndex))"
-                class="rounded border-slate-300 text-blue-600 cursor-pointer"
-                @change="toggleRowSelection(resolveRowKey(row, rowIndex))"
+                :checked="selectedKeys.includes(resolveRowKey(row, rowStartIndex + rowIndex))"
+                class="rounded border-zinc-300 text-zinc-900 cursor-pointer"
+                @change="toggleRowSelection(resolveRowKey(row, rowStartIndex + rowIndex))"
               />
             </td>
 
@@ -213,7 +213,7 @@
               v-for="col in visibleColumns"
               :key="String(col.key)"
               :class="[
-                'px-4 py-3 align-middle text-slate-700',
+                'px-4 py-2.5 align-middle text-zinc-700',
                 col.numeric && 'tabular-nums',
                 col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
               ]"
@@ -227,12 +227,48 @@
               </slot>
             </td>
 
-            <td v-if="$slots.actions" class="px-4 py-3 align-middle text-right whitespace-nowrap">
+            <td v-if="$slots.actions" class="px-4 py-2.5 align-middle text-right whitespace-nowrap">
               <slot name="actions" :row="row" />
             </td>
           </tr>
-        </TransitionGroup>
+        </tbody>
       </table>
+    </div>
+
+    <!-- Built-in Frontend Pagination (keeps DOM <= pageSize rows) -->
+    <div
+      v-if="sortedRows.length > 0"
+      class="px-4 py-2.5 border-t border-zinc-200 bg-[#FAFAFA] flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600"
+    >
+      <div class="tabular-nums">
+        显示 <strong class="text-zinc-900">{{ rowStartIndex + 1 }}–{{ Math.min(rowStartIndex + pageSize, sortedRows.length) }}</strong> / 共
+        <strong class="text-zinc-900">{{ sortedRows.length }}</strong> 条
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <select
+          v-model.number="pageSize"
+          aria-label="每页条数"
+          class="h-7 px-2 rounded-[6px] border border-zinc-200 bg-white text-xs text-zinc-700 outline-none cursor-pointer"
+        >
+          <option :value="20">20 条/页</option>
+          <option :value="50">50 条/页</option>
+          <option :value="100">100 条/页</option>
+          <option :value="200">200 条/页</option>
+        </select>
+
+        <div class="inline-flex items-center gap-1">
+          <UiButton variant="outline" size="sm" :disabled="currentPage <= 1" @click="currentPage = Math.max(1, currentPage - 1)">
+            上一页
+          </UiButton>
+          <span class="px-2 font-mono text-xs text-zinc-700 tabular-nums">
+            {{ currentPage }} / {{ totalPages }}
+          </span>
+          <UiButton variant="outline" size="sm" :disabled="currentPage >= totalPages" @click="currentPage = Math.min(totalPages, currentPage + 1)">
+            下一页
+          </UiButton>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -263,6 +299,7 @@ const props = withDefaults(
     watchActive?: boolean
     selectable?: boolean
     batchActions?: K8sBatchAction<T>[]
+    defaultPageSize?: number
   }>(),
   {
     rowKey: undefined,
@@ -273,7 +310,8 @@ const props = withDefaults(
     lastUpdatedAt: null,
     watchActive: false,
     selectable: false,
-    batchActions: () => []
+    batchActions: () => [],
+    defaultPageSize: 50
   }
 )
 
@@ -346,23 +384,45 @@ const resolveRowKey = (row: T, idx: number): string => {
   return String(row.id ?? row.name ?? idx)
 }
 
-// Selection
+// Pagination
+const currentPage = ref(1)
+const pageSize = ref(props.defaultPageSize)
+
+const totalPages = computed(() => Math.max(1, Math.ceil(sortedRows.value.length / pageSize.value)))
+
+const rowStartIndex = computed(() => (currentPage.value - 1) * pageSize.value)
+
+const paginatedRows = computed(() => {
+  const start = rowStartIndex.value
+  return sortedRows.value.slice(start, start + pageSize.value)
+})
+
+watch([() => sortedRows.value.length, pageSize], () => {
+  if (currentPage.value > totalPages.value) {
+    currentPage.value = totalPages.value
+  }
+  if (currentPage.value < 1) {
+    currentPage.value = 1
+  }
+})
+
+// Selection (current page safe)
 const selectedKeys = ref<string[]>([])
 const selectedRows = computed(() =>
-  sortedRows.value.filter((row, idx) => selectedKeys.value.includes(resolveRowKey(row, idx)))
+  paginatedRows.value.filter((row, idx) => selectedKeys.value.includes(resolveRowKey(row, rowStartIndex.value + idx)))
 )
 
 const allSelected = computed(
   () =>
-    sortedRows.value.length > 0 &&
-    sortedRows.value.every((row, idx) => selectedKeys.value.includes(resolveRowKey(row, idx)))
+    paginatedRows.value.length > 0 &&
+    paginatedRows.value.every((row, idx) => selectedKeys.value.includes(resolveRowKey(row, rowStartIndex.value + idx)))
 )
 
 const toggleSelectAll = () => {
   if (allSelected.value) {
     selectedKeys.value = []
   } else {
-    selectedKeys.value = sortedRows.value.map((row, idx) => resolveRowKey(row, idx))
+    selectedKeys.value = paginatedRows.value.map((row, idx) => resolveRowKey(row, rowStartIndex.value + idx))
   }
 }
 

@@ -141,10 +141,15 @@ const listRef = ref<HTMLElement>()
 const filteredItems = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return props.items.slice(0, 40)
-  return props.items.filter((item) => {
+  const matched: CommandItem[] = []
+  for (const item of props.items) {
     const haystack = `${item.title} ${item.subtitle || ''} ${item.group} ${item.path} ${item.keywords || ''}`.toLowerCase()
-    return haystack.includes(q)
-  })
+    if (haystack.includes(q)) {
+      matched.push(item)
+      if (matched.length >= 60) break
+    }
+  }
+  return matched
 })
 
 const groupedItems = computed(() => {

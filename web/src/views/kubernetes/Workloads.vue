@@ -1397,7 +1397,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, nextTick, onUnmounted, watch } from 'vue'
+import { ref, shallowRef, onMounted, computed, nextTick, onUnmounted, watch } from 'vue'
 import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
 import axios from 'axios'
 import * as yaml from 'js-yaml'
@@ -1504,7 +1504,7 @@ const selectedCluster = computed(() => {
   return clusterList.value.find(c => c.id === selectedClusterId.value)
 })
 const selectedType = ref<string>('Deployment') // 默认选择 Deployment
-const workloadList = ref<Workload[]>([])
+const workloadList = shallowRef<Workload[]>([])
 
 // 工作负载类型配置
 const workloadTypes = ref([

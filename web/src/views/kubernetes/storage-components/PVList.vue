@@ -21,7 +21,7 @@
     </div>
 
     <div class="table-wrapper">
-      <el-table :data="filteredPVs" v-loading="loading" class="modern-table">
+      <el-table :data="paginatedPVs" v-loading="loading" class="modern-table">
         <el-table-column label="名称" prop="name" min-width="280" fixed>
           <template #header>
             <span class="header-with-icon">
@@ -82,6 +82,17 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-if="filteredPVs.length > 0" style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          :total="filteredPVs.length"
+          layout="total, sizes, prev, pager, next"
+          size="small"
+        />
+      </div>
     </div>
 
     <el-dialog v-model="yamlDialogVisible" :title="`PV YAML - ${selectedPV?.name}`" width="900px" :lock-scroll="false" class="yaml-dialog">
@@ -132,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Document, Delete, Refresh, Folder } from '@element-plus/icons-vue'
 import { load, dump } from 'js-yaml'
@@ -153,7 +164,9 @@ const emit = defineEmits(['refresh', 'count-update'])
 
 const loading = ref(false)
 const saving = ref(false)
-const pvList = ref<PVInfo[]>([])
+const pvList = shallowRef<PVInfo[]>([])
+const currentPage = ref(1)
+const pageSize = ref(20)
 const searchName = ref('')
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
@@ -183,6 +196,16 @@ const filteredPVs = computed(() => {
     result = result.filter(p => p.name.toLowerCase().includes(searchName.value.toLowerCase()))
   }
   return result
+})
+
+const paginatedPVs = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredPVs.value.slice(start, start + pageSize.value)
+})
+
+watch([() => filteredPVs.value.length, pageSize], () => {
+  const maxPage = Math.max(1, Math.ceil(filteredPVs.value.length / pageSize.value))
+  if (currentPage.value > maxPage) currentPage.value = maxPage
 })
 
 const loadPVs = async (showSuccess = false) => {

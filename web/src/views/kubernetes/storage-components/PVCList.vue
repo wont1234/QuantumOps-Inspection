@@ -22,7 +22,7 @@
     </div>
 
     <div class="table-wrapper">
-      <el-table :data="filteredPVCs" v-loading="loading" class="modern-table">
+      <el-table :data="paginatedPVCs" v-loading="loading" class="modern-table">
         <el-table-column label="名称" prop="name" min-width="280" fixed>
           <template #header>
             <span class="header-with-icon">
@@ -81,6 +81,17 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-if="filteredPVCs.length > 0" style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          :total="filteredPVCs.length"
+          layout="total, sizes, prev, pager, next"
+          size="small"
+        />
+      </div>
     </div>
 
     <el-dialog v-model="yamlDialogVisible" :title="`PVC YAML - ${selectedPVC?.name}`" width="900px" :lock-scroll="false" class="yaml-dialog">
@@ -131,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Document, Delete, Coin } from '@element-plus/icons-vue'
 import { load, dump } from 'js-yaml'
@@ -154,7 +165,9 @@ const emit = defineEmits(['refresh', 'count-update'])
 
 const loading = ref(false)
 const saving = ref(false)
-const pvcList = ref<PVCInfo[]>([])
+const pvcList = shallowRef<PVCInfo[]>([])
+const currentPage = ref(1)
+const pageSize = ref(20)
 const namespaces = ref<any[]>([])
 const searchName = ref('')
 const filterNamespace = ref('')
@@ -190,6 +203,16 @@ const filteredPVCs = computed(() => {
     result = result.filter(p => p.namespace === filterNamespace.value)
   }
   return result
+})
+
+const paginatedPVCs = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredPVCs.value.slice(start, start + pageSize.value)
+})
+
+watch([() => filteredPVCs.value.length, pageSize], () => {
+  const maxPage = Math.max(1, Math.ceil(filteredPVCs.value.length / pageSize.value))
+  if (currentPage.value > maxPage) currentPage.value = maxPage
 })
 
 const loadPVCs = async (showSuccess = false) => {

@@ -76,7 +76,7 @@
         </div>
         <div v-else class="divide-y divide-zinc-100">
           <button
-            v-for="item in problems"
+            v-for="item in visibleProblems"
             :key="item.id"
             type="button"
             class="w-full px-3 py-2 flex items-center justify-between gap-3 text-left text-xs hover:bg-zinc-50 transition-colors cursor-pointer border-0 bg-transparent rounded-[4px]"
@@ -98,6 +98,19 @@
             </div>
             <AgeText v-if="item.timestamp" :timestamp="item.timestamp" class="shrink-0" />
           </button>
+          <div
+            v-if="problems.length > visibleProblems.length"
+            class="px-3 py-2 flex items-center justify-between text-[11px] text-zinc-500 bg-[#FAFAFA]"
+          >
+            <span class="tabular-nums">已显示 {{ visibleProblems.length }} / {{ problems.length }} 项问题</span>
+            <button
+              type="button"
+              class="text-zinc-800 font-medium hover:underline border-0 bg-transparent p-0 cursor-pointer"
+              @click="problemsLimit += 50"
+            >
+              加载更多 (+50)
+            </button>
+          </div>
         </div>
       </div>
 
@@ -109,44 +122,59 @@
         <div v-else-if="displayedEvents.length === 0" class="py-8 text-center text-xs text-zinc-500">
           {{ eventScope === 'pod' && activePod ? `Pod ${activePod.podName} 暂无近期事件` : '当前集群暂无事件记录' }}
         </div>
-        <table v-else class="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr class="border-b border-zinc-200 text-zinc-500 bg-[#FAFAFA]">
-              <th class="px-3 py-1.5 font-semibold w-24">级别</th>
-              <th class="px-3 py-1.5 font-semibold w-36">原因</th>
-              <th class="px-3 py-1.5 font-semibold w-48">对象</th>
-              <th class="px-3 py-1.5 font-semibold">消息</th>
-              <th class="px-3 py-1.5 font-semibold w-16 text-right">次数</th>
-              <th class="px-3 py-1.5 font-semibold w-20 text-right">时间</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-100">
-            <tr
-              v-for="(ev, idx) in displayedEvents"
-              :key="`${ev.reason}-${ev.lastTimestamp}-${idx}`"
-              class="hover:bg-zinc-50"
+        <div v-else>
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-zinc-200 text-zinc-500 bg-[#FAFAFA]">
+                <th class="px-3 py-1.5 font-semibold w-24">级别</th>
+                <th class="px-3 py-1.5 font-semibold w-36">原因</th>
+                <th class="px-3 py-1.5 font-semibold w-48">对象</th>
+                <th class="px-3 py-1.5 font-semibold">消息</th>
+                <th class="px-3 py-1.5 font-semibold w-16 text-right">次数</th>
+                <th class="px-3 py-1.5 font-semibold w-20 text-right">时间</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-100">
+              <tr
+                v-for="(ev, idx) in visibleDisplayedEvents"
+                :key="`${ev.reason}-${ev.lastTimestamp}-${idx}`"
+                class="hover:bg-zinc-50"
+              >
+                <td class="px-3 py-1.5">
+                  <span class="inline-flex items-center gap-1.5 font-medium">
+                    <span
+                      class="w-1.5 h-1.5 rounded-full"
+                      :class="String(ev.type).toLowerCase() === 'warning' ? 'bg-amber-500' : 'bg-sky-500'"
+                    />
+                    {{ ev.type || 'Normal' }}
+                  </span>
+                </td>
+                <td class="px-3 py-1.5 font-mono text-zinc-800">{{ ev.reason || '-' }}</td>
+                <td class="px-3 py-1.5 font-mono text-zinc-600 truncate max-w-[190px]">
+                  {{ ev.involvedObject?.kind ? `${ev.involvedObject.kind}/${ev.involvedObject.name}` : '-' }}
+                </td>
+                <td class="px-3 py-1.5 text-zinc-700 break-words">{{ ev.message || '-' }}</td>
+                <td class="px-3 py-1.5 text-right font-mono tabular-nums text-zinc-500">{{ ev.count || 1 }}</td>
+                <td class="px-3 py-1.5 text-right">
+                  <AgeText :timestamp="ev.lastTimestamp || ev.firstTimestamp" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div
+            v-if="displayedEvents.length > visibleDisplayedEvents.length"
+            class="px-3 py-2 flex items-center justify-between text-[11px] text-zinc-500 bg-[#FAFAFA] border-t border-zinc-200"
+          >
+            <span class="tabular-nums">已显示 {{ visibleDisplayedEvents.length }} / {{ displayedEvents.length }} 条事件</span>
+            <button
+              type="button"
+              class="text-zinc-800 font-medium hover:underline border-0 bg-transparent p-0 cursor-pointer"
+              @click="eventsLimit += 50"
             >
-              <td class="px-3 py-1.5">
-                <span class="inline-flex items-center gap-1.5 font-medium">
-                  <span
-                    class="w-1.5 h-1.5 rounded-full"
-                    :class="String(ev.type).toLowerCase() === 'warning' ? 'bg-amber-500' : 'bg-sky-500'"
-                  />
-                  {{ ev.type || 'Normal' }}
-                </span>
-              </td>
-              <td class="px-3 py-1.5 font-mono text-zinc-800">{{ ev.reason || '-' }}</td>
-              <td class="px-3 py-1.5 font-mono text-zinc-600 truncate max-w-[190px]">
-                {{ ev.involvedObject?.kind ? `${ev.involvedObject.kind}/${ev.involvedObject.name}` : '-' }}
-              </td>
-              <td class="px-3 py-1.5 text-zinc-700 break-words">{{ ev.message || '-' }}</td>
-              <td class="px-3 py-1.5 text-right font-mono tabular-nums text-zinc-500">{{ ev.count || 1 }}</td>
-              <td class="px-3 py-1.5 text-right">
-                <AgeText :timestamp="ev.lastTimestamp || ev.firstTimestamp" />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              加载更多 (+50)
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Tab 3: Logs -->
@@ -196,11 +224,21 @@ const emit = defineEmits<{
 
 const expanded = ref(false)
 const eventScope = ref<'pod' | 'cluster'>(props.activePod ? 'pod' : 'cluster')
+const problemsLimit = ref(50)
+const eventsLimit = ref(50)
 
 watch(
   () => props.activePod?.podName,
   (name) => {
     eventScope.value = name ? 'pod' : 'cluster'
+    eventsLimit.value = 50
+  }
+)
+
+watch(
+  () => props.problems,
+  () => {
+    problemsLimit.value = 50
   }
 )
 
@@ -210,6 +248,9 @@ const displayedEvents = computed(() => {
   }
   return props.clusterEvents
 })
+
+const visibleProblems = computed(() => props.problems.slice(0, problemsLimit.value))
+const visibleDisplayedEvents = computed(() => displayedEvents.value.slice(0, eventsLimit.value))
 
 const tabs = computed<{ key: BottomTabKey; label: string; count?: number }[]>(() => [
   { key: 'problems', label: 'Problems', count: props.problems.length },

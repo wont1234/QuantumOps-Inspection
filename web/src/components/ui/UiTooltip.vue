@@ -8,23 +8,20 @@
     @focusout="closeTooltip"
   >
     <slot />
-    <Teleport to="body">
-      <Transition name="ui-tooltip-fade">
-        <div
-          v-if="visible && content"
-          ref="tooltipRef"
-          role="tooltip"
-          :style="floatingStyle"
-          class="pointer-events-none fixed z-[9999] max-w-[320px] rounded-[6px] border border-zinc-800 bg-[#18181B] px-2.5 py-1.5 text-[11.5px] font-medium leading-tight text-white shadow-[var(--shadow-md)] whitespace-nowrap"
-        >
-          <span class="block truncate">{{ content }}</span>
-          <span
-            aria-hidden="true"
-            class="absolute h-1.5 w-1.5 rotate-45 bg-[#18181B]"
-            :style="arrowStyle"
-          />
-        </div>
-      </Transition>
+    <Teleport v-if="visible && content" to="body">
+      <div
+        ref="tooltipRef"
+        role="tooltip"
+        :style="floatingStyle"
+        class="pointer-events-none fixed z-[9999] max-w-[320px] rounded-[6px] border border-zinc-800 bg-[#18181B] px-2.5 py-1.5 text-[11.5px] font-medium leading-tight text-white shadow-[var(--shadow-md)] whitespace-nowrap"
+      >
+        <span class="block truncate">{{ content }}</span>
+        <span
+          aria-hidden="true"
+          class="absolute h-1.5 w-1.5 rotate-45 bg-[#18181B]"
+          :style="arrowStyle"
+        />
+      </div>
     </Teleport>
   </span>
 </template>

@@ -98,6 +98,9 @@ export interface PodDetailModel {
   conditions: PodConditionItem[]
   owners: PodOwnerRef[]
   containers: PodContainerItem[]
+  metricsAvailable?: boolean
+  podCpuUsage?: number
+  podMemoryUsage?: number
   rawJson: Record<string, unknown>
 }
 

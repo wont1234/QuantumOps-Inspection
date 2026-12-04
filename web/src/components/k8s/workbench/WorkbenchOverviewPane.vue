@@ -150,10 +150,10 @@
         v-if="tableView === 'pods'"
         :rows="podRows"
         :columns="podCols"
-        row-key="name"
+        :row-key="(row: PodRow) => `${row.namespace}/${row.name}`"
         :loading="loading"
         :error="error"
-        :has-active-filters="Boolean(searchKw.trim() || selectedNamespace)"
+        :has-active-filters="Boolean(debouncedSearchKw.trim() || selectedNamespace)"
         :last-updated-at="lastUpdatedAt"
         :watch-active="true"
         @refresh="$emit('refresh')"
@@ -233,11 +233,11 @@
         </template>
 
         <template #cell-cpuPercent="{ row }">
-          <ResourceMetricBar label="CPU" unit="%" :usage="Number(row.cpuPercent || 0)" :request="50" :limit="100" />
+          <ResourceMetricBar label="CPU" unit="%" :usage="Number(row.cpuPercent || 0)" :limit="100" />
         </template>
 
         <template #cell-memoryPercent="{ row }">
-          <ResourceMetricBar label="内存" unit="%" :usage="Number(row.memoryPercent || 0)" :request="60" :limit="100" />
+          <ResourceMetricBar label="内存" unit="%" :usage="Number(row.memoryPercent || 0)" :limit="100" />
         </template>
       </ResourceTable>
     </div>
@@ -311,6 +311,15 @@ const podChartEl = ref<HTMLElement>()
 
 const tableView = ref<'pods' | 'nodes'>('pods')
 const searchKw = ref('')
+const debouncedSearchKw = ref('')
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(searchKw, (val) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    debouncedSearchKw.value = val
+  }, 150)
+})
 
 const readyNodeCount = computed(() => props.nodes.filter((n) => n.status.toLowerCase() === 'ready').length)
 const runningPodCount = computed(() => props.pods.filter((p) => p.status.toLowerCase() === 'running').length)
@@ -334,14 +343,14 @@ const avgMemory = computed(() =>
 )
 
 const filteredPods = computed(() => {
-  const kw = searchKw.value.trim().toLowerCase()
+  const kw = debouncedSearchKw.value.trim().toLowerCase()
   return props.pods
     .filter((p) => !props.selectedNamespace || p.namespace === props.selectedNamespace)
     .filter((p) => !kw || p.name.toLowerCase().includes(kw) || (p.ip || '').includes(kw) || (p.node || '').toLowerCase().includes(kw))
 })
 
 const filteredNodes = computed(() => {
-  const kw = searchKw.value.trim().toLowerCase()
+  const kw = debouncedSearchKw.value.trim().toLowerCase()
   return props.nodes.filter((n) => !kw || n.name.toLowerCase().includes(kw) || (n.internalIP || '').includes(kw))
 })
 
@@ -393,6 +402,7 @@ const nodeCols: K8sColumn<NodeRow>[] = [
 
 const clearFilters = () => {
   searchKw.value = ''
+  debouncedSearchKw.value = ''
   emit('clear-namespace')
 }
 
@@ -492,6 +502,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer)
   resizeObserver?.disconnect()
   if (nodeChartEl.value) echarts.getInstanceByDom(nodeChartEl.value)?.dispose()
   if (podChartEl.value) echarts.getInstanceByDom(podChartEl.value)?.dispose()

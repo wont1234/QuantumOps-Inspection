@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Radar, RefreshCw, Search } from 'lucide-vue-next'
 import {
   getClusterEvents,
@@ -109,11 +109,13 @@ interface EventTableRow extends Record<string, unknown> {
   lastTimestamp: string
 }
 
-const clusters = ref<Cluster[]>([])
+const clusters = shallowRef<Cluster[]>([])
 const selectedClusterId = ref<number | null>(null)
-const namespaces = ref<NamespaceInfo[]>([])
+const namespaces = shallowRef<NamespaceInfo[]>([])
 const selectedNamespaces = ref<string[]>([])
-const events = ref<EventInfo[]>([])
+const events = shallowRef<EventInfo[]>([])
+
+let eventsReqSeq = 0
 
 const loading = ref(false)
 const errorState = ref<DataStateError | null>(null)
@@ -190,24 +192,33 @@ const clearFilters = () => {
 
 const loadEvents = async () => {
   if (!selectedClusterId.value) return
+  const seq = ++eventsReqSeq
+  const cid = selectedClusterId.value
   loading.value = true
   errorState.value = null
   try {
     const [nsRes, evRes] = await Promise.all([
-      getNamespaces(selectedClusterId.value),
-      getClusterEvents(selectedClusterId.value)
+      getNamespaces(cid),
+      getClusterEvents(cid)
     ])
+    if (seq !== eventsReqSeq || selectedClusterId.value !== cid) return
     namespaces.value = Array.isArray(nsRes) ? nsRes : []
     events.value = Array.isArray(evRes) ? evRes : []
     lastUpdatedAt.value = Date.now()
   } catch (err: unknown) {
-    errorState.value = classifyApiError(err)
+    if (seq === eventsReqSeq) {
+      errorState.value = classifyApiError(err)
+    }
   } finally {
-    loading.value = false
+    if (seq === eventsReqSeq) {
+      loading.value = false
+    }
   }
 }
 
 watch(selectedClusterId, (cid) => {
+  events.value = []
+  namespaces.value = []
   if (cid !== null) {
     selectedNamespaces.value = []
     void loadEvents()

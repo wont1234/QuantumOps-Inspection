@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v2.3.3] - 2026-12-04
+
+### 全站 2,000+ Pod 内存暴涨与假死根治、Pod 全量显示及并排终端/配额指标修复
+- **通用列表与底层渲染性能优化（消除 1GB+ 内存与切集群假死）**：
+  - `ResourceTable.vue`：移除 `<TransitionGroup>` 改用原生 `<tbody>`，内置高性能前端分页（默认 `50` 条/页，支持 `20/50/100/200` 切换），确保超大规模列表仅渲染当前页 DOM；
+  - `K8sStatusBadge.vue`：行内状态徽章默认关闭 CSS 无限脉冲动画，避免 2,000+ Running Pod 同时生成数千个 GPU 合成层；
+  - `UiTooltip.vue`：`<Teleport to="body">` 改为条件懒挂载，页面常驻零多余 Teleport 节点；
+  - `EventTimeline.vue` & `WorkbenchBottomPanel.vue`：移除 `<TransitionGroup>` 并增加每批 50 条的渐进加载。
+- **K8s Workbench 大集群内存治理与 2,000+ Pod 完整显示**：
+  - `K8sWorkbenchShell.vue`：核心数组统一改用 `shallowRef` 消除深层响应式 Proxy 开销；切集群立即清理旧数据与工作区标签并增加请求序号防竞态；Pod YAML 改为切到 YAML 页签时按需懒序列化；`Ctrl+K` 命令面板取消前 35 条截断支持全量 Pod 检索；移除遗留的 `127.0.0.1:7777` 调试请求钩子；
+  - `WorkbenchResourceTree.vue` & `WorkbenchOverviewPane.vue`：取消前 60/40 条硬截断，改为防抖（`150ms`）全量过滤 + 渐进展开（「+100 / 全部」），修复跨命名空间同名 Pod `row-key` 冲突。
+- **并排终端、日志/YAML 导出及容器真实指标修复**：
+  - `PodTerminal.vue` & `K8sWorkbenchShell.vue`：移除虚假兜底容器名 `'main'`，对齐 Go 后端 `PodShellWebSocket` 协议（`binaryType = 'arraybuffer'` 接收二进制输出流、键盘原始字符 `ws.send(data)` 直传、传递完整 `clusterId`/`clusterID`/`podName`/`pod`/`container` 参数，自动探测 `/bin/bash` 与切换 Pod 自动重连）；
+  - `LogViewer.vue` & `YamlViewer.vue`：空容器时不发无效日志请求并支持切换 Pod 自动重拉与静默容错；导出下载改用 Data URI，消除 HTTP 环境下产生 `blob:http://...` 告警；
+  - `WorkbenchPodOverviewPane.vue` & `types.ts`：接入 `/api/v1/plugins/kubernetes/resources/pods/metrics` 实时用量；无 metrics-server 时真实展示 `Request / Limit` 对比进度条与配额明细，彻底告别假 `0m / 2000m`。
+- **跨模块全局内存治理**：`Layout.vue` `<keep-alive :max="3">` 封顶缓存实例数；`EventsCenter.vue`、`ClusterTopology.vue`、`Workloads.vue` 改用 `shallowRef`；`ResourceTopology.vue` 支持渐进加载全量节点；`PVCList.vue` & `PVList.vue` 补齐 20/50/100 分页。
+
 ## ✨ [v2.3.2] - 2026-12-04
 
 ### 全站防遮挡 Tooltip 修复、K8s 工作台溢出整治与监控总览云原生重构

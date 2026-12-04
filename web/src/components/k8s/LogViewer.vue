@@ -149,6 +149,7 @@ const copied = ref<boolean>(false)
 const logBoxRef = ref<HTMLElement>()
 
 let followTimer: ReturnType<typeof setInterval> | null = null
+let logReqSeq = 0
 
 const containerOptions = computed<UiSelectOption<string>[]>(() =>
   props.containers.map((name) => ({ label: name, value: name }))
@@ -192,7 +193,9 @@ const highlightSegments = (line: string): { text: string; hit: boolean }[] => {
 }
 
 const fetchLogs = async () => {
-  if (!props.clusterId || !props.namespace || !props.podName) return
+  const container = selectedContainer.value || props.containers[0] || ''
+  if (!props.clusterId || !props.namespace || !props.podName || !container) return
+  const seq = ++logReqSeq
   loading.value = true
   errorState.value = null
   try {
@@ -203,11 +206,13 @@ const fetchLogs = async () => {
         clusterId: props.clusterId,
         namespace: props.namespace,
         podName: props.podName,
-        container: selectedContainer.value || props.containers[0] || '',
+        container,
         tailLines: tailLines.value,
         timestamps: showTimestamps.value
-      }
+      },
+      headers: { 'X-Silent-Error': '1' }
     })
+    if (seq !== logReqSeq) return
     if (typeof res === 'string') {
       rawLogText.value = res
     } else if (typeof res === 'object' && res !== null) {
@@ -223,9 +228,13 @@ const fetchLogs = async () => {
       }
     }
   } catch (err: unknown) {
-    errorState.value = classifyApiError(err)
+    if (seq === logReqSeq) {
+      errorState.value = classifyApiError(err)
+    }
   } finally {
-    loading.value = false
+    if (seq === logReqSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -259,13 +268,12 @@ const copyLogs = async () => {
 }
 
 const downloadLogs = () => {
-  const blob = new Blob([rawLogText.value || ''], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
-  link.href = url
+  link.href = `data:text/plain;charset=utf-8,${encodeURIComponent(rawLogText.value || '')}`
   link.download = `${props.podName}-${selectedContainer.value || 'container'}.log`
+  document.body.appendChild(link)
   link.click()
-  URL.revokeObjectURL(url)
+  document.body.removeChild(link)
 }
 
 watch(
@@ -273,9 +281,19 @@ watch(
   (list) => {
     if (list.length > 0 && !list.includes(selectedContainer.value)) {
       selectedContainer.value = list[0]
+      void fetchLogs()
     }
   },
   { immediate: true }
+)
+
+watch(
+  () => [props.clusterId, props.namespace, props.podName],
+  () => {
+    rawLogText.value = ''
+    errorState.value = null
+    void fetchLogs()
+  }
 )
 
 watch([selectedContainer, tailLines, showTimestamps], () => {

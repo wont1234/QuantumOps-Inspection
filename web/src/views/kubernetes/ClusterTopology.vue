@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { GitFork, RefreshCw } from 'lucide-vue-next'
 import {
@@ -71,15 +71,16 @@ import { classifyApiError, type DataStateError } from '@/components/k8s/types'
 
 const router = useRouter()
 
-const clusters = ref<Cluster[]>([])
+const clusters = shallowRef<Cluster[]>([])
 const selectedClusterId = ref<number | null>(null)
-const namespaces = ref<NamespaceInfo[]>([])
+const namespaces = shallowRef<NamespaceInfo[]>([])
 const selectedNamespaces = ref<string[]>([])
-const nodes = ref<NodeInfo[]>([])
-const workloads = ref<WorkloadInfo[]>([])
-const pods = ref<PodInfo[]>([])
+const nodes = shallowRef<NodeInfo[]>([])
+const workloads = shallowRef<WorkloadInfo[]>([])
+const pods = shallowRef<PodInfo[]>([])
 const loading = ref(false)
 const errorState = ref<DataStateError | null>(null)
+let topoReqSeq = 0
 
 const currentCluster = computed(() =>
   clusters.value.find((c) => c.id === selectedClusterId.value) || null
@@ -99,6 +100,7 @@ const filteredPods = computed(() => {
 
 const loadTopology = async () => {
   if (!selectedClusterId.value) return
+  const seq = ++topoReqSeq
   loading.value = true
   errorState.value = null
   const cid = selectedClusterId.value
@@ -109,14 +111,19 @@ const loadTopology = async () => {
       getWorkloads(cid),
       getPods(cid)
     ])
+    if (seq !== topoReqSeq || selectedClusterId.value !== cid) return
     namespaces.value = Array.isArray(nsRes) ? nsRes : []
     nodes.value = Array.isArray(nodeRes) ? nodeRes : []
     workloads.value = Array.isArray(workloadRes) ? workloadRes : []
     pods.value = Array.isArray(podRes) ? podRes : []
   } catch (err: unknown) {
-    errorState.value = classifyApiError(err)
+    if (seq === topoReqSeq) {
+      errorState.value = classifyApiError(err)
+    }
   } finally {
-    loading.value = false
+    if (seq === topoReqSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -133,6 +140,10 @@ const goPodDetail = (pod: PodInfo) => {
 }
 
 watch(selectedClusterId, (cid) => {
+  nodes.value = []
+  workloads.value = []
+  pods.value = []
+  namespaces.value = []
   if (cid !== null) {
     selectedNamespaces.value = []
     void loadTopology()

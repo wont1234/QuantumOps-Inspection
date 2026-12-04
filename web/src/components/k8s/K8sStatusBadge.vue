@@ -13,9 +13,16 @@
 import { computed } from 'vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 
-const props = defineProps<{
-  status?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    status?: string
+    pulse?: boolean
+  }>(),
+  {
+    status: '',
+    pulse: false
+  }
+)
 
 type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
 
@@ -30,7 +37,7 @@ const resolved = computed<StatusStyle>(() => {
   const s = String(props.status || '').trim().toLowerCase()
 
   if (s === 'running' || s === 'ready' || s === 'active' || s === 'healthy') {
-    return { variant: 'success', dot: true, pulse: true, spinning: false }
+    return { variant: 'success', dot: true, pulse: props.pulse, spinning: false }
   }
   if (
     s === 'pending' ||

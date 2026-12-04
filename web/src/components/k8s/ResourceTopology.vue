@@ -90,49 +90,87 @@
 
         <!-- Layer 3: Workloads & Pods -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div class="rounded-xl border border-slate-200 bg-white p-4">
-            <div class="text-xs font-semibold text-slate-700 mb-3 flex items-center justify-between">
+          <div class="rounded-[6px] border border-zinc-200 bg-white p-4">
+            <div class="text-xs font-semibold text-zinc-800 mb-3 flex items-center justify-between">
               <span>工作负载节点 ({{ visibleWorkloads.length }})</span>
-              <span class="text-[11px] text-slate-400">按异常状态优先展示</span>
+              <span class="text-[11px] text-zinc-400 tabular-nums">已显示 {{ displayedWorkloads.length }} / {{ visibleWorkloads.length }}</span>
             </div>
-            <div class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+            <div class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
               <div
-                v-for="wk in visibleWorkloads.slice(0, 24)"
+                v-for="wk in displayedWorkloads"
                 :key="`${wk.namespace}-${wk.name}-${wk.type}`"
-                class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                class="flex items-center justify-between gap-2 rounded-[6px] border border-zinc-200/80 bg-[#FAFAFA] px-3 py-2 text-xs"
               >
                 <div class="min-w-0">
-                  <div class="font-medium text-slate-900 truncate">{{ wk.name }}</div>
-                  <div class="text-[11px] font-mono text-slate-400">
+                  <div class="font-medium text-zinc-900 truncate">{{ wk.name }}</div>
+                  <div class="text-[11px] font-mono text-zinc-400">
                     {{ wk.type }} · ns/{{ wk.namespace }}
                   </div>
                 </div>
                 <K8sStatusBadge :status="wk.status || 'Running'" />
               </div>
+              <div
+                v-if="visibleWorkloads.length > displayedWorkloads.length"
+                class="pt-1 flex items-center justify-between text-[11px] text-zinc-500"
+              >
+                <button
+                  type="button"
+                  class="text-zinc-800 font-medium hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="workloadLimit += 40"
+                >
+                  加载更多 (+40)
+                </button>
+                <button
+                  type="button"
+                  class="text-zinc-500 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="workloadLimit = visibleWorkloads.length"
+                >
+                  全部显示
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="rounded-xl border border-slate-200 bg-white p-4">
-            <div class="text-xs font-semibold text-slate-700 mb-3 flex items-center justify-between">
+          <div class="rounded-[6px] border border-zinc-200 bg-white p-4">
+            <div class="text-xs font-semibold text-zinc-800 mb-3 flex items-center justify-between">
               <span>Pod 实例分布 ({{ visiblePods.length }})</span>
-              <span class="text-[11px] text-slate-400">点击进入 7-Tab 详情</span>
+              <span class="text-[11px] text-zinc-400 tabular-nums">已显示 {{ displayedPods.length }} / {{ visiblePods.length }}</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
               <button
-                v-for="pod in visiblePods.slice(0, 30)"
+                v-for="pod in displayedPods"
                 :key="`${pod.namespace}-${pod.name}`"
                 type="button"
-                class="rounded-lg border border-slate-200/80 bg-white hover:border-blue-300 hover:bg-blue-50/30 px-2.5 py-2 text-left cursor-pointer transition-colors"
-                :class="isHighlighted(pod.name) && 'ring-2 ring-blue-500/40 border-blue-400'"
+                class="rounded-[6px] border border-zinc-200 bg-white hover:border-zinc-400 hover:bg-zinc-50 px-2.5 py-2 text-left cursor-pointer transition-colors"
+                :class="isHighlighted(pod.name) && 'ring-2 ring-zinc-900/30 border-zinc-900'"
                 @click="$emit('select-pod', pod)"
               >
                 <div class="flex items-center justify-between gap-1.5">
-                  <span class="text-[11.5px] font-medium text-slate-800 truncate">{{ pod.name }}</span>
+                  <span class="text-[11.5px] font-medium text-zinc-800 truncate">{{ pod.name }}</span>
                   <K8sStatusBadge :status="pod.status" />
                 </div>
-                <div class="mt-1 text-[10.5px] font-mono text-slate-400 truncate tabular-nums">
+                <div class="mt-1 text-[10.5px] font-mono text-zinc-400 truncate tabular-nums">
                   {{ pod.namespace }} · {{ pod.node || '-' }}
                 </div>
+              </button>
+            </div>
+            <div
+              v-if="visiblePods.length > displayedPods.length"
+              class="pt-2 flex items-center justify-between text-[11px] text-zinc-500 border-t border-zinc-100 mt-2"
+            >
+              <button
+                type="button"
+                class="text-zinc-800 font-medium hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                @click="podLimit += 60"
+              >
+                加载更多 (+60)
+              </button>
+              <button
+                type="button"
+                class="text-zinc-500 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                @click="podLimit = visiblePods.length"
+              >
+                全部显示
               </button>
             </div>
           </div>
@@ -143,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Cpu, RotateCcw, ZoomIn, ZoomOut } from 'lucide-vue-next'
 import type { Cluster, NodeInfo, PodInfo, WorkloadInfo } from '@/api/kubernetes'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -173,6 +211,16 @@ defineEmits<{
 
 const scale = ref(1)
 const filterText = ref('')
+const workloadLimit = ref(40)
+const podLimit = ref(60)
+
+watch(
+  () => [props.pods, props.workloads, filterText.value],
+  () => {
+    workloadLimit.value = 40
+    podLimit.value = 60
+  }
+)
 
 const zoomIn = () => {
   scale.value = Math.min(1.4, Number((scale.value + 0.1).toFixed(1)))
@@ -188,6 +236,16 @@ const isHighlighted = (name: string) => {
 }
 
 const visibleNodes = computed(() => props.nodes)
-const visibleWorkloads = computed(() => props.workloads)
-const visiblePods = computed(() => props.pods)
+const visibleWorkloads = computed(() => {
+  const q = filterText.value.trim().toLowerCase()
+  if (!q) return props.workloads
+  return props.workloads.filter((w) => w.name.toLowerCase().includes(q) || w.namespace.toLowerCase().includes(q))
+})
+const visiblePods = computed(() => {
+  const q = filterText.value.trim().toLowerCase()
+  if (!q) return props.pods
+  return props.pods.filter((p) => p.name.toLowerCase().includes(q) || p.namespace.toLowerCase().includes(q) || (p.node || '').toLowerCase().includes(q))
+})
+const displayedWorkloads = computed(() => visibleWorkloads.value.slice(0, workloadLimit.value))
+const displayedPods = computed(() => visiblePods.value.slice(0, podLimit.value))
 </script>

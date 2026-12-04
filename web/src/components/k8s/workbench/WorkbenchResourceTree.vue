@@ -153,7 +153,7 @@
               暂无匹配工作负载
             </div>
             <button
-              v-for="wk in filteredWorkloads.slice(0, 40)"
+              v-for="wk in visibleWorkloads"
               :key="`${wk.namespace}-${wk.type}-${wk.name}`"
               type="button"
               class="relative w-full h-7 pl-8 pr-3 flex items-center justify-between gap-2 text-left cursor-pointer border-0 transition-colors"
@@ -174,6 +174,28 @@
               </span>
               <span class="text-[10px] text-zinc-400 font-mono shrink-0">{{ shortKind(wk.type) }}</span>
             </button>
+            <div
+              v-if="filteredWorkloads.length > visibleWorkloads.length"
+              class="pl-8 pr-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500"
+            >
+              <span class="tabular-nums">{{ visibleWorkloads.length }} / {{ filteredWorkloads.length }}</span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="text-[11px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="workloadVisibleLimit += 100"
+                >
+                  +100
+                </button>
+                <button
+                  type="button"
+                  class="text-[11px] text-zinc-500 hover:text-zinc-900 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="workloadVisibleLimit = filteredWorkloads.length"
+                >
+                  全部
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -200,7 +222,7 @@
               暂无匹配 Pod
             </div>
             <button
-              v-for="pod in filteredPods.slice(0, 60)"
+              v-for="pod in visiblePods"
               :key="`${pod.namespace}-${pod.name}`"
               type="button"
               class="relative w-full h-7 pl-8 pr-3 flex items-center justify-between gap-2 text-left cursor-pointer border-0 transition-colors"
@@ -221,6 +243,28 @@
               </span>
               <span class="text-[10px] text-zinc-400 font-mono tabular-nums shrink-0">{{ pod.ready }}</span>
             </button>
+            <div
+              v-if="filteredPods.length > visiblePods.length"
+              class="pl-8 pr-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500 border-t border-zinc-200/60 mt-1"
+            >
+              <span class="tabular-nums">已显示 {{ visiblePods.length }} / {{ filteredPods.length }}</span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="text-[11px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="podVisibleLimit += 100"
+                >
+                  +100
+                </button>
+                <button
+                  type="button"
+                  class="text-[11px] text-zinc-500 hover:text-zinc-900 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="podVisibleLimit = filteredPods.length"
+                >
+                  全部
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -276,7 +320,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   Box,
   Boxes,
@@ -320,6 +364,33 @@ defineEmits<{
 }>()
 
 const filterText = ref('')
+const debouncedFilter = ref('')
+let filterTimer: ReturnType<typeof setTimeout> | undefined
+
+const workloadVisibleLimit = ref(60)
+const podVisibleLimit = ref(80)
+
+watch(filterText, (val) => {
+  if (filterTimer) clearTimeout(filterTimer)
+  filterTimer = setTimeout(() => {
+    debouncedFilter.value = val
+    workloadVisibleLimit.value = 60
+    podVisibleLimit.value = 80
+  }, 150)
+})
+
+watch(
+  () => [props.clusterId, props.selectedNamespace],
+  () => {
+    workloadVisibleLimit.value = 60
+    podVisibleLimit.value = 80
+  }
+)
+
+onBeforeUnmount(() => {
+  if (filterTimer) clearTimeout(filterTimer)
+})
+
 const expanded = reactive({
   namespaces: true,
   workloads: true,
@@ -327,7 +398,7 @@ const expanded = reactive({
   nodes: true
 })
 
-const kw = computed(() => filterText.value.trim().toLowerCase())
+const kw = computed(() => debouncedFilter.value.trim().toLowerCase())
 
 const filteredNamespaces = computed(() => {
   if (!kw.value) return props.namespaces
@@ -340,11 +411,15 @@ const filteredWorkloads = computed(() => {
     .filter((w) => !kw.value || w.name.toLowerCase().includes(kw.value) || w.type.toLowerCase().includes(kw.value))
 })
 
+const visibleWorkloads = computed(() => filteredWorkloads.value.slice(0, workloadVisibleLimit.value))
+
 const filteredPods = computed(() => {
   return props.pods
     .filter((p) => !props.selectedNamespace || p.namespace === props.selectedNamespace)
     .filter((p) => !kw.value || p.name.toLowerCase().includes(kw.value) || (p.ip || '').includes(kw.value))
 })
+
+const visiblePods = computed(() => filteredPods.value.slice(0, podVisibleLimit.value))
 
 const filteredNodes = computed(() => {
   if (!kw.value) return props.nodes

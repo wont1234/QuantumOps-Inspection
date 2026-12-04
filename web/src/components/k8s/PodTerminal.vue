@@ -1,13 +1,13 @@
 <template>
   <div class="mat-surface-card overflow-hidden">
     <!-- Terminal Controls -->
-    <div class="px-4 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+    <div class="px-4 py-3 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 flex-wrap">
         <div v-if="containers.length > 0" class="w-44">
           <UiSelect v-model="selectedContainer" :options="containerOptions" placeholder="选择容器" />
         </div>
 
-        <div class="w-32">
+        <div class="w-36">
           <UiSelect v-model="selectedShell" :options="shellOptions" />
         </div>
 
@@ -38,12 +38,12 @@
     </div>
 
     <!-- Readonly Overlay or xterm Container -->
-    <div v-if="effectiveReadonly" class="p-8 bg-slate-50 text-center">
-      <div class="mx-auto w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mb-3">
+    <div v-if="effectiveReadonly" class="p-8 bg-zinc-50 text-center">
+      <div class="mx-auto w-10 h-10 rounded-[6px] bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mb-3">
         <Lock class="w-5 h-5" />
       </div>
-      <p class="text-sm font-semibold text-slate-800 m-0">只读权限已禁止交互式容器终端</p>
-      <p class="text-xs text-slate-500 mt-1 mb-0">当前账号仅可查看容器概览与只读日志，不能建立 Exec 会话。</p>
+      <p class="text-sm font-semibold text-zinc-800 m-0">只读权限已禁止交互式容器终端</p>
+      <p class="text-xs text-zinc-500 mt-1 mb-0">当前账号仅可查看容器概览与只读日志，不能建立 Exec 会话。</p>
     </div>
 
     <div v-else class="relative bg-[#0F172A] p-3">
@@ -80,7 +80,7 @@ const props = withDefaults(
 
 const effectiveReadonly = computed(() => props.readonly || isReadonlyUser())
 const selectedContainer = ref<string>(props.containers[0] || '')
-const selectedShell = ref<string>('/bin/sh')
+const selectedShell = ref<string>('auto')
 const status = ref<'disconnected' | 'connecting' | 'connected'>('disconnected')
 const termEl = ref<HTMLElement>()
 
@@ -89,8 +89,9 @@ const containerOptions = computed<UiSelectOption<string>[]>(() =>
 )
 
 const shellOptions: UiSelectOption<string>[] = [
-  { label: '/bin/sh', value: '/bin/sh' },
-  { label: '/bin/bash', value: '/bin/bash' }
+  { label: '自动 (优先 bash)', value: 'auto' },
+  { label: '/bin/bash', value: '/bin/bash' },
+  { label: '/bin/sh', value: '/bin/sh' }
 ]
 
 const statusText = computed(() => {
@@ -103,9 +104,11 @@ let terminal: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let ws: WebSocket | null = null
 let resizeObserver: ResizeObserver | null = null
+let intentionalClose = false
 
 const closeSocket = () => {
   if (ws) {
+    intentionalClose = true
     ws.onopen = null
     ws.onmessage = null
     ws.onerror = null
@@ -121,18 +124,29 @@ const connectSocket = () => {
     return
   }
   closeSocket()
+  intentionalClose = false
   status.value = 'connecting'
 
-  const url = getWebSocketUrl('/api/v1/plugins/kubernetes/shell/pods', {
+  const effectiveContainer = selectedContainer.value || props.containers[0] || ''
+  const queryParams: Record<string, string | number | undefined> = {
     clusterId: props.clusterId,
+    clusterID: props.clusterId,
     namespace: props.namespace,
     podName: props.podName,
-    container: selectedContainer.value || props.containers[0] || '',
-    shell: selectedShell.value
-  })
+    pod: props.podName
+  }
+  if (effectiveContainer) {
+    queryParams.container = effectiveContainer
+    queryParams.containerName = effectiveContainer
+  }
+
+  const url = getWebSocketUrl('/api/v1/plugins/kubernetes/shell/pods', queryParams)
+  terminal.writeln(`\x1b[90m正在连接 ${props.namespace}/${props.podName}${effectiveContainer ? ` (${effectiveContainer})` : ''}...\x1b[0m`)
 
   try {
     ws = new WebSocket(url)
+    ws.binaryType = 'arraybuffer'
+
     ws.onopen = () => {
       status.value = 'connected'
       fitAddon?.fit()
@@ -145,20 +159,36 @@ const connectSocket = () => {
             rows: terminal.rows
           })
         )
+        // If user explicitly picked a non-auto shell and backend defaults to auto, leave shell untouched on 'auto'
+        if (selectedShell.value === '/bin/sh') {
+          ws.send('exec /bin/sh\n')
+        }
       }
     }
+
     ws.onmessage = (event: MessageEvent) => {
       if (!terminal) return
-      if (typeof event.data === 'string') {
+      if (event.data instanceof ArrayBuffer) {
+        terminal.write(new Uint8Array(event.data))
+      } else if (event.data instanceof Blob) {
+        void event.data.arrayBuffer().then((buf) => {
+          terminal?.write(new Uint8Array(buf))
+        })
+      } else if (typeof event.data === 'string') {
         terminal.write(event.data)
       }
     }
+
     ws.onerror = () => {
       status.value = 'disconnected'
-      terminal?.writeln('\r\n\x1b[31m[终端连接异常，请检查集群连接或容器状态]\x1b[0m')
+      terminal?.writeln('\r\n\x1b[31m[终端连接异常，请检查容器运行状态、RBAC Exec 权限或反代 WebSocket 透传]\x1b[0m')
     }
-    ws.onclose = () => {
+
+    ws.onclose = (event: CloseEvent) => {
       status.value = 'disconnected'
+      if (!intentionalClose) {
+        terminal?.writeln(`\r\n\x1b[33m[终端连接已关闭] (code: ${event.code || 1000}${event.reason ? `, reason: ${event.reason}` : ''})\x1b[0m`)
+      }
     }
   } catch {
     status.value = 'disconnected'
@@ -187,9 +217,10 @@ const initTerminal = () => {
   terminal.open(termEl.value)
   fitAddon.fit()
 
+  // Backend RecordingWebSocketReader forwards raw bytes straight to container stdin
   terminal.onData((data: string) => {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'input', data }))
+      ws.send(data)
     }
   })
 
@@ -218,6 +249,30 @@ const reconnect = () => {
   if (effectiveReadonly.value) return
   connectSocket()
 }
+
+watch(
+  () => props.containers,
+  (list) => {
+    if (list.length > 0 && !list.includes(selectedContainer.value)) {
+      const hadContainer = Boolean(selectedContainer.value)
+      selectedContainer.value = list[0]
+      if (!hadContainer && terminal && ws?.readyState !== WebSocket.OPEN) {
+        connectSocket()
+      }
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [props.clusterId, props.namespace, props.podName],
+  () => {
+    if (!effectiveReadonly.value && terminal) {
+      terminal.clear()
+      connectSocket()
+    }
+  }
+)
 
 watch([selectedContainer, selectedShell], () => {
   if (!effectiveReadonly.value && terminal) {

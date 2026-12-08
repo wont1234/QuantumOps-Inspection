@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen w-full flex overflow-hidden bg-[#FAFAFA] text-zinc-900">
+  <div class="h-full w-full flex overflow-hidden bg-[#FAFAFA] text-zinc-900" :class="draggingMode && 'select-none'">
     <!-- Pane 1: 48px Activity Bar -->
     <WorkbenchActivityBar
       :active-section="activeSection"
@@ -9,28 +9,37 @@
       @go-home="router.push('/dashboard')"
     />
 
-    <!-- Pane 2: Collapsible Resource Navigation Tree -->
-    <WorkbenchResourceTree
-      v-if="showTree"
-      :clusters="clusters"
-      :cluster-id="selectedClusterId"
-      :namespaces="namespaces"
-      :selected-namespace="selectedNamespace"
-      :workloads="workloads"
-      :pods="pods"
-      :nodes="nodes"
-      :active-key="treeActiveKey"
-      :loading="clusterLoading"
-      :error="clusterError"
-      @update:cluster-id="handleClusterChange"
-      @select-namespace="selectedNamespace = $event"
-      @open-overview="activateOverviewTab"
-      @select-workload="handleSelectWorkload"
-      @select-pod="handleSelectPod($event, true)"
-      @select-node="handleSelectNode"
-      @refresh="refreshClusterData"
-      @collapse="showTree = false"
-    />
+    <!-- Pane 2: Collapsible & Resizable Resource Navigation Tree -->
+    <template v-if="showTree">
+      <WorkbenchResourceTree
+        :clusters="clusters"
+        :cluster-id="selectedClusterId"
+        :namespaces="namespaces"
+        :selected-namespace="selectedNamespace"
+        :workloads="workloads"
+        :pods="pods"
+        :nodes="nodes"
+        :active-key="treeActiveKey"
+        :loading="clusterLoading"
+        :error="clusterError"
+        :width="treeWidth"
+        @update:cluster-id="handleClusterChange"
+        @select-namespace="handleNamespaceChange"
+        @open-overview="activateOverviewTab"
+        @select-workload="handleSelectWorkload"
+        @select-pod="handleSelectPod($event, true)"
+        @select-node="handleSelectNode"
+        @refresh="refreshClusterData"
+        @collapse="showTree = false"
+      />
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        title="拖拽调整资源树宽度"
+        class="w-1 shrink-0 h-full cursor-col-resize bg-transparent hover:bg-zinc-400/50 active:bg-zinc-600 transition-colors z-10"
+        @mousedown="startDrag('tree', $event)"
+      />
+    </template>
 
     <!-- Center Column: Multi-Tab / Split Workspace + Collapsible Bottom Panel -->
     <div class="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-white">
@@ -79,6 +88,26 @@
 
         <!-- Right Workbench Toolbar Controls -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            v-if="tabs.length > 2"
+            type="button"
+            class="h-6.5 px-2 rounded-[4px] border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] text-zinc-600 hidden lg:inline-flex items-center cursor-pointer"
+            title="关闭其他标签页"
+            @click="closeOtherTabs"
+          >
+            关其他
+          </button>
+
+          <button
+            v-if="tabs.length > 1"
+            type="button"
+            class="h-6.5 px-2 rounded-[4px] border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] text-zinc-600 hidden lg:inline-flex items-center cursor-pointer"
+            title="关闭全部 Pod 标签页"
+            @click="closeAllTabs"
+          >
+            关全部
+          </button>
+
           <button
             type="button"
             class="h-6.5 px-2 rounded-[4px] border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] text-zinc-600 inline-flex items-center gap-1.5 cursor-pointer"
@@ -136,6 +165,13 @@
             <input v-model="showInspector" type="checkbox" class="rounded border-zinc-300" />
             <span>右侧 Inspector</span>
           </label>
+          <button
+            type="button"
+            class="px-2 py-0.5 rounded-[4px] border border-zinc-200 bg-white hover:bg-zinc-100 text-[11px] text-zinc-600 cursor-pointer"
+            @click="resetLayoutDefaults"
+          >
+            重置面板尺寸
+          </button>
         </div>
 
         <div class="flex items-center gap-2">
@@ -152,9 +188,9 @@
       </div>
 
       <!-- Pane 3: Central Multi-Tab / Split Editor Area -->
-      <div class="flex-1 min-h-0 flex overflow-hidden">
+      <div ref="workspaceRowRef" class="flex-1 min-h-0 flex overflow-hidden">
         <!-- Primary Pane -->
-        <div class="flex-1 min-w-0 h-full overflow-auto">
+        <div class="flex-1 min-w-[260px] h-full overflow-auto relative">
           <WorkbenchOverviewPane
             v-if="primaryTab?.kind === 'overview'"
             :cluster="currentCluster"
@@ -163,13 +199,17 @@
             :workloads="workloads"
             :pods="pods"
             :selected-namespace="selectedNamespace"
+            :workload-filter="workloadFilter"
+            :auto-refresh-sec="autoRefreshSec"
             :problem-count="problems.length"
             :partial-warning="partialClusterWarning"
             :loading="clusterLoading"
             :error="clusterError"
             :last-updated-at="lastUpdatedAt"
             @refresh="refreshClusterData"
-            @clear-namespace="selectedNamespace = ''"
+            @clear-namespace="handleClearNamespace"
+            @clear-workload-filter="workloadFilter = ''"
+            @update:auto-refresh-sec="autoRefreshSec = $event"
             @open-problems="openProblemsPanel"
             @inspect-pod="handleSelectPod"
             @inspect-node="handleSelectNode"
@@ -177,150 +217,220 @@
 
           <WorkbenchPodOverviewPane
             v-else-if="primaryTab?.kind === 'pod-overview'"
-            :pod-model="activePodDetail"
-            :loading="podLoading"
-            :error="podError"
+            :pod-model="primaryPodEntry?.detail || null"
+            :loading="Boolean(primaryPodEntry?.loading)"
+            :error="primaryPodEntry?.error || null"
             :readonly="isReadonly"
-            @refresh="reloadCurrentPod"
-            @open-sibling="openPodSideTab"
-            @delete-pod="promptDeleteActivePod"
+            @refresh="reloadTabPod(primaryTab)"
+            @open-sibling="openPodSideTab($event, primaryTab)"
+            @delete-pod="promptDeleteTabPod(primaryTab)"
           />
 
-          <div v-else-if="primaryTab?.kind === 'pod-logs' && primaryTab.podName" class="p-4 bg-[#FAFAFA] min-h-full">
+          <div
+            v-else-if="primaryTab?.kind === 'pod-logs' && primaryTab.podName"
+            class="p-3 bg-[#FAFAFA] h-full flex flex-col overflow-hidden"
+          >
             <LogViewer
               :cluster-id="primaryTab.clusterId"
               :namespace="primaryTab.namespace || 'default'"
               :pod-name="primaryTab.podName"
-              :containers="resolvePodContainers(primaryTab.namespace, primaryTab.podName)"
+              :containers="resolvePodContainers(primaryTab.clusterId, primaryTab.namespace, primaryTab.podName)"
+              fill-height
             />
           </div>
 
-          <div v-else-if="primaryTab?.kind === 'pod-terminal' && primaryTab.podName" class="p-4 bg-[#FAFAFA] min-h-full">
-            <PodTerminal
-              :cluster-id="primaryTab.clusterId"
-              :namespace="primaryTab.namespace || 'default'"
-              :pod-name="primaryTab.podName"
-              :containers="resolvePodContainers(primaryTab.namespace, primaryTab.podName)"
-              :readonly="isReadonly"
-            />
-          </div>
-
-          <div v-else-if="primaryTab?.kind === 'pod-yaml' && primaryTab.podName" class="p-4 bg-[#FAFAFA] min-h-full">
+          <div
+            v-else-if="primaryTab?.kind === 'pod-yaml' && primaryTab.podName"
+            class="p-3 bg-[#FAFAFA] h-full flex flex-col overflow-hidden"
+          >
             <YamlViewer
-              :yaml-content="activePodYaml"
+              :yaml-content="primaryPodEntry?.yaml || ''"
               :title="`${primaryTab.podName}.yaml`"
               :editable="false"
               :filename="`${primaryTab.podName}.yaml`"
+              fill-height
+            />
+          </div>
+
+          <div
+            v-else-if="primaryTab?.kind === 'pod-terminal' && splitEnabled && secondaryTab?.id === primaryTab.id"
+            class="h-full flex flex-col items-center justify-center p-6 text-center bg-[#FAFAFA]"
+          >
+            <Terminal class="w-6 h-6 text-zinc-400 mb-2" />
+            <p class="text-xs font-semibold text-zinc-800 m-0">该终端会话已在右侧分屏中打开</p>
+            <p class="text-[11.5px] text-zinc-500 mt-1 mb-3">
+              为避免重复创建 WebSocket 执行会话，请直接在右侧分屏操作或切回单栏。
+            </p>
+            <UiButton variant="outline" size="sm" @click="splitEnabled = false">
+              切回单栏查看终端
+            </UiButton>
+          </div>
+
+          <!-- Keep-alive mounted primary PodTerminal sessions (up to 3 tabs) -->
+          <div
+            v-for="t in primaryKeptTerminals"
+            :key="t.id"
+            v-show="primaryTab?.id === t.id"
+            class="p-3 bg-[#FAFAFA] h-full flex flex-col overflow-hidden"
+          >
+            <PodTerminal
+              :cluster-id="t.clusterId"
+              :namespace="t.namespace || 'default'"
+              :pod-name="t.podName || ''"
+              :containers="resolvePodContainers(t.clusterId, t.namespace, t.podName)"
+              :readonly="isReadonly"
+              fill-height
             />
           </div>
         </div>
 
         <!-- Optional Secondary Split Pane (side-by-side Pod overview + logs/terminal/YAML) -->
-        <div
-          v-if="splitEnabled && secondaryTab"
-          class="w-1/2 min-w-[340px] h-full border-l border-zinc-200 flex flex-col overflow-hidden bg-[#FAFAFA]"
-        >
-          <div class="h-8 px-3 border-b border-zinc-200 bg-[#F4F4F5] flex items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[10.5px] font-mono uppercase text-zinc-400">Split</span>
-              <select
-                v-model="secondaryTabId"
-                aria-label="选择分屏标签"
-                class="bg-white border border-zinc-200 rounded-[4px] px-2 py-0.5 text-xs font-mono text-zinc-800 outline-none max-w-[220px]"
+        <template v-if="splitEnabled && secondaryTab">
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            title="拖拽调整分屏比例"
+            class="w-1 shrink-0 h-full cursor-col-resize bg-zinc-200 hover:bg-zinc-400 active:bg-zinc-600 transition-colors z-10"
+            @mousedown="startDrag('split', $event)"
+          />
+          <div
+            class="min-w-[280px] shrink-0 h-full flex flex-col overflow-hidden bg-[#FAFAFA]"
+            :style="{ width: `${Math.round((1 - splitRatio) * 1000) / 10}%` }"
+          >
+            <div class="h-8 px-3 border-b border-zinc-200 bg-[#F4F4F5] flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[10.5px] font-mono uppercase text-zinc-400">Split</span>
+                <select
+                  v-model="secondaryTabId"
+                  aria-label="选择分屏标签"
+                  class="bg-white border border-zinc-200 rounded-[4px] px-2 py-0.5 text-xs font-mono text-zinc-800 outline-none max-w-[220px]"
+                >
+                  <option v-for="t in tabs" :key="t.id" :value="t.id">{{ t.title }}</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                class="w-5 h-5 rounded-[4px] text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 inline-flex items-center justify-center cursor-pointer border-0 bg-transparent"
+                title="关闭分屏"
+                @click="splitEnabled = false"
               >
-                <option v-for="t in tabs" :key="t.id" :value="t.id">{{ t.title }}</option>
-              </select>
+                <X class="w-3.5 h-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              class="w-5 h-5 rounded-[4px] text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 inline-flex items-center justify-center cursor-pointer border-0 bg-transparent"
-              title="关闭分屏"
-              @click="splitEnabled = false"
-            >
-              <X class="w-3.5 h-3.5" />
-            </button>
-          </div>
 
-          <div class="flex-1 min-h-0 overflow-auto p-3">
-            <WorkbenchPodOverviewPane
-              v-if="secondaryTab.kind === 'pod-overview'"
-              :pod-model="activePodDetail"
-              :loading="podLoading"
-              :error="podError"
-              :readonly="isReadonly"
-              @refresh="reloadCurrentPod"
-              @open-sibling="openPodSideTab"
-              @delete-pod="promptDeleteActivePod"
-            />
-            <LogViewer
-              v-else-if="secondaryTab.kind === 'pod-logs' && secondaryTab.podName"
-              :cluster-id="secondaryTab.clusterId"
-              :namespace="secondaryTab.namespace || 'default'"
-              :pod-name="secondaryTab.podName"
-              :containers="resolvePodContainers(secondaryTab.namespace, secondaryTab.podName)"
-            />
-            <PodTerminal
-              v-else-if="secondaryTab.kind === 'pod-terminal' && secondaryTab.podName"
-              :cluster-id="secondaryTab.clusterId"
-              :namespace="secondaryTab.namespace || 'default'"
-              :pod-name="secondaryTab.podName"
-              :containers="resolvePodContainers(secondaryTab.namespace, secondaryTab.podName)"
-              :readonly="isReadonly"
-            />
-            <YamlViewer
-              v-else-if="secondaryTab.kind === 'pod-yaml' && secondaryTab.podName"
-              :yaml-content="activePodYaml"
-              :title="`${secondaryTab.podName}.yaml`"
-              :editable="false"
-              :filename="`${secondaryTab.podName}.yaml`"
-            />
-            <WorkbenchOverviewPane
-              v-else
-              :cluster="currentCluster"
-              :cluster-stats="clusterStats"
-              :nodes="nodes"
-              :workloads="workloads"
-              :pods="pods"
-              :selected-namespace="selectedNamespace"
-              :problem-count="problems.length"
-              :partial-warning="partialClusterWarning"
-              :loading="clusterLoading"
-              :error="clusterError"
-              :last-updated-at="lastUpdatedAt"
-              @refresh="refreshClusterData"
-              @clear-namespace="selectedNamespace = ''"
-              @open-problems="openProblemsPanel"
-              @inspect-pod="handleSelectPod"
-              @inspect-node="handleSelectNode"
-            />
+            <div class="flex-1 min-h-0 flex flex-col overflow-hidden p-3">
+              <div v-if="secondaryTab.kind === 'pod-overview'" class="flex-1 min-h-0 overflow-auto -m-3">
+                <WorkbenchPodOverviewPane
+                  :pod-model="secondaryPodEntry?.detail || null"
+                  :loading="Boolean(secondaryPodEntry?.loading)"
+                  :error="secondaryPodEntry?.error || null"
+                  :readonly="isReadonly"
+                  @refresh="reloadTabPod(secondaryTab)"
+                  @open-sibling="openPodSideTab($event, secondaryTab)"
+                  @delete-pod="promptDeleteTabPod(secondaryTab)"
+                />
+              </div>
+              <LogViewer
+                v-else-if="secondaryTab.kind === 'pod-logs' && secondaryTab.podName"
+                :cluster-id="secondaryTab.clusterId"
+                :namespace="secondaryTab.namespace || 'default'"
+                :pod-name="secondaryTab.podName"
+                :containers="resolvePodContainers(secondaryTab.clusterId, secondaryTab.namespace, secondaryTab.podName)"
+                fill-height
+              />
+              <PodTerminal
+                v-else-if="secondaryTab.kind === 'pod-terminal' && secondaryTab.podName"
+                :cluster-id="secondaryTab.clusterId"
+                :namespace="secondaryTab.namespace || 'default'"
+                :pod-name="secondaryTab.podName"
+                :containers="resolvePodContainers(secondaryTab.clusterId, secondaryTab.namespace, secondaryTab.podName)"
+                :readonly="isReadonly"
+                fill-height
+              />
+              <YamlViewer
+                v-else-if="secondaryTab.kind === 'pod-yaml' && secondaryTab.podName"
+                :yaml-content="secondaryPodEntry?.yaml || ''"
+                :title="`${secondaryTab.podName}.yaml`"
+                :editable="false"
+                :filename="`${secondaryTab.podName}.yaml`"
+                fill-height
+              />
+              <div v-else class="flex-1 min-h-0 overflow-auto -m-3">
+                <WorkbenchOverviewPane
+                  :cluster="currentCluster"
+                  :cluster-stats="clusterStats"
+                  :nodes="nodes"
+                  :workloads="workloads"
+                  :pods="pods"
+                  :selected-namespace="selectedNamespace"
+                  :workload-filter="workloadFilter"
+                  :auto-refresh-sec="autoRefreshSec"
+                  :problem-count="problems.length"
+                  :partial-warning="partialClusterWarning"
+                  :loading="clusterLoading"
+                  :error="clusterError"
+                  :last-updated-at="lastUpdatedAt"
+                  @refresh="refreshClusterData"
+                  @clear-namespace="handleClearNamespace"
+                  @clear-workload-filter="workloadFilter = ''"
+                  @update:auto-refresh-sec="autoRefreshSec = $event"
+                  @open-problems="openProblemsPanel"
+                  @inspect-pod="handleSelectPod"
+                  @inspect-node="handleSelectNode"
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
 
-      <!-- Pane 4: Collapsible Bottom Drawer (Problems / Events / Logs) -->
+      <!-- Horizontal Drag Handle for Bottom Panel -->
+      <div
+        v-if="bottomOpen"
+        role="separator"
+        aria-orientation="horizontal"
+        title="拖拽调整底部诊断面板高度"
+        class="h-1 shrink-0 w-full cursor-row-resize bg-transparent hover:bg-zinc-400/50 active:bg-zinc-600 transition-colors z-10"
+        @mousedown="startDrag('bottom', $event)"
+      />
+
+      <!-- Pane 4: Collapsible & Resizable Bottom Drawer (Problems / Events / Logs) -->
       <WorkbenchBottomPanel
         v-model:open="bottomOpen"
         v-model:active-tab="bottomTab"
         :cluster-id="selectedClusterId"
         :problems="problems"
         :cluster-events="clusterEvents"
-        :pod-events="podEvents"
-        :events-loading="podEventsLoading"
+        :pod-events="activePodEvents"
+        :events-loading="activePodEventsLoading"
         :active-pod="activeBottomPodContext"
+        :height="bottomHeight"
+        :resizing="draggingMode === 'bottom'"
         @select-problem="handleSelectProblem"
       />
     </div>
 
-    <!-- Pane 5: Right Contextual Inspector -->
-    <WorkbenchInspector
-      v-if="showInspector"
-      :resource="inspectedResource"
-      :readonly="isReadonly"
-      @collapse="showInspector = false"
-      @open-pod-tab="openPodKindTab"
-      @delete-pod="promptDeleteSpecificPod"
-      @open-node-detail="goNodeDetailPage"
-    />
+    <!-- Pane 5: Right Contextual Resizable Inspector -->
+    <template v-if="showInspector">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        title="拖拽调整右侧属性面板宽度"
+        class="w-1 shrink-0 h-full cursor-col-resize bg-transparent hover:bg-zinc-400/50 active:bg-zinc-600 transition-colors z-10"
+        @mousedown="startDrag('inspector', $event)"
+      />
+      <WorkbenchInspector
+        :resource="inspectedResource"
+        :readonly="isReadonly"
+        :width="inspectorWidth"
+        @collapse="showInspector = false"
+        @open-pod-tab="openPodKindTab"
+        @delete-pod="promptDeleteSpecificPod"
+        @open-node-detail="goNodeDetailPage"
+        @filter-workload-pods="handleFilterWorkloadPods"
+        @open-workload-page="handleOpenWorkloadPage"
+      />
+    </template>
 
     <!-- Ctrl/Cmd+K Command Palette -->
     <UiCommandPalette
@@ -346,7 +456,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import * as yaml from 'js-yaml'
 import {
   Box,
@@ -412,6 +522,43 @@ import type {
   WorkspaceTabKind
 } from './types'
 
+interface PodCacheEntry {
+  detail: PodDetailModel | null
+  yaml: string
+  events: EventInfo[]
+  loading: boolean
+  eventsLoading: boolean
+  error: DataStateError | null
+}
+
+interface PersistedLayout {
+  showTree: boolean
+  showInspector: boolean
+  bottomOpen: boolean
+  treeWidth: number
+  inspectorWidth: number
+  bottomHeight: number
+  splitRatio: number
+}
+
+const LAYOUT_STORAGE_KEY = 'stratos_k8s_workbench_layout_v1'
+const MAX_POD_CACHE = 10
+const MAX_KEPT_TERMINALS = 3
+
+const clamp = (val: number, min: number, max: number) => Math.min(max, Math.max(min, val))
+
+const loadPersistedLayout = (): Partial<PersistedLayout> => {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = localStorage.getItem(LAYOUT_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Partial<PersistedLayout>
+    return typeof parsed === 'object' && parsed !== null ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 const props = withDefaults(
   defineProps<{
     initialMode?: 'overview' | 'pod'
@@ -427,23 +574,119 @@ const props = withDefaults(
   }
 )
 
+const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const isReadonly = computed(() => isReadonlyUser())
 
-// Layout Pane State
+const savedLayout = loadPersistedLayout()
+
+// Layout Pane State (restored & clamped)
 const activeSection = ref<ActivitySection>(props.initialMode === 'pod' ? 'resources' : 'overview')
-const showTree = ref(true)
-const showInspector = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1440)
-const bottomOpen = ref(true)
+const showTree = ref(typeof savedLayout.showTree === 'boolean' ? savedLayout.showTree : true)
+const showInspector = ref(
+  typeof savedLayout.showInspector === 'boolean'
+    ? savedLayout.showInspector
+    : typeof window === 'undefined'
+      ? true
+      : window.innerWidth >= 1440
+)
+const bottomOpen = ref(typeof savedLayout.bottomOpen === 'boolean' ? savedLayout.bottomOpen : true)
 const bottomTab = ref<BottomTabKey>(props.initialMode === 'pod' ? 'events' : 'problems')
 const splitEnabled = ref(false)
 const commandOpen = ref(false)
+
+const treeWidth = ref(clamp(Number(savedLayout.treeWidth) || 244, 190, 380))
+const inspectorWidth = ref(clamp(Number(savedLayout.inspectorWidth) || 276, 230, 420))
+const bottomHeight = ref(clamp(Number(savedLayout.bottomHeight) || 236, 140, 520))
+const splitRatio = ref(clamp(Number(savedLayout.splitRatio) || 0.5, 0.3, 0.7))
+
+const persistLayout = () => {
+  if (typeof window === 'undefined') return
+  try {
+    const payload: PersistedLayout = {
+      showTree: showTree.value,
+      showInspector: showInspector.value,
+      bottomOpen: bottomOpen.value,
+      treeWidth: treeWidth.value,
+      inspectorWidth: inspectorWidth.value,
+      bottomHeight: bottomHeight.value,
+      splitRatio: splitRatio.value
+    }
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(payload))
+  } catch {
+    // 忽略浏览器存储配额异常
+  }
+}
+
+watch([showTree, showInspector, bottomOpen], () => {
+  persistLayout()
+})
+
+const resetLayoutDefaults = () => {
+  treeWidth.value = 244
+  inspectorWidth.value = 276
+  bottomHeight.value = 236
+  splitRatio.value = 0.5
+  showTree.value = true
+  bottomOpen.value = true
+  showInspector.value = typeof window === 'undefined' ? true : window.innerWidth >= 1440
+  persistLayout()
+}
+
+// Mouse-drag resizing
+type DragMode = 'tree' | 'inspector' | 'bottom' | 'split'
+const draggingMode = ref<DragMode | null>(null)
+const workspaceRowRef = ref<HTMLElement>()
+let dragStartX = 0
+let dragStartY = 0
+let dragStartVal = 0
+let dragContainerWidth = 0
+
+const onDragMove = (e: MouseEvent) => {
+  if (!draggingMode.value) return
+  if (draggingMode.value === 'tree') {
+    treeWidth.value = clamp(dragStartVal + (e.clientX - dragStartX), 190, 380)
+  } else if (draggingMode.value === 'inspector') {
+    inspectorWidth.value = clamp(dragStartVal - (e.clientX - dragStartX), 230, 420)
+  } else if (draggingMode.value === 'bottom') {
+    bottomHeight.value = clamp(dragStartVal - (e.clientY - dragStartY), 140, 520)
+  } else if (draggingMode.value === 'split' && dragContainerWidth > 0) {
+    const deltaRatio = (e.clientX - dragStartX) / dragContainerWidth
+    splitRatio.value = clamp(dragStartVal + deltaRatio, 0.3, 0.7)
+  }
+}
+
+const stopDrag = () => {
+  if (!draggingMode.value) return
+  draggingMode.value = null
+  window.removeEventListener('mousemove', onDragMove)
+  window.removeEventListener('mouseup', stopDrag)
+  persistLayout()
+}
+
+const startDrag = (mode: DragMode, e: MouseEvent) => {
+  e.preventDefault()
+  draggingMode.value = mode
+  dragStartX = e.clientX
+  dragStartY = e.clientY
+  if (mode === 'tree') dragStartVal = treeWidth.value
+  else if (mode === 'inspector') dragStartVal = inspectorWidth.value
+  else if (mode === 'bottom') dragStartVal = bottomHeight.value
+  else if (mode === 'split') {
+    dragStartVal = splitRatio.value
+    dragContainerWidth = workspaceRowRef.value?.clientWidth || 1000
+  }
+  window.addEventListener('mousemove', onDragMove)
+  window.addEventListener('mouseup', stopDrag)
+}
 
 // Cluster & Resource Data (shallowRef prevents deep reactive Proxy overhead on 2,000+ Pods)
 const clusters = shallowRef<Cluster[]>([])
 const selectedClusterId = ref<number | null>(props.initialClusterId > 0 ? props.initialClusterId : null)
 const selectedNamespace = ref('')
+const workloadFilter = ref('')
+const autoRefreshSec = ref<0 | 15 | 30>(0)
 const clusterStats = shallowRef<ClusterStats | null>(null)
 const namespaces = shallowRef<NamespaceInfo[]>([])
 const nodes = shallowRef<NodeInfo[]>([])
@@ -452,8 +695,8 @@ const pods = shallowRef<PodInfo[]>([])
 const clusterEvents = shallowRef<EventInfo[]>([])
 
 let clusterLoadSeq = 0
-let podLoadSeq = 0
-let yamlCacheKey = ''
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null
+let bootReady = false
 
 const clusterLoading = ref(false)
 const clusterError = ref<DataStateError | null>(null)
@@ -472,15 +715,51 @@ const tabs = ref<WorkspaceTab[]>([
 ])
 const activeTabId = ref<string>('overview')
 const secondaryTabId = ref<string>('overview')
+const recentTerminalIds = ref<string[]>([])
 
-// Inspected & Active Pod State
+const touchTerminalId = (id: string) => {
+  const next = recentTerminalIds.value.filter((x) => x !== id)
+  next.push(id)
+  if (next.length > MAX_KEPT_TERMINALS) {
+    next.splice(0, next.length - MAX_KEPT_TERMINALS)
+  }
+  recentTerminalIds.value = next
+}
+
+// Per-Pod LRU Cache (isolates primary vs split tabs)
+const podCache = shallowRef<Map<string, PodCacheEntry>>(new Map())
+const podLoadSeqMap = new Map<string, number>()
+
+const makePodKey = (cid: number, ns: string, name: string) => `${cid}:${ns}:${name}`
+
+const patchPodCache = (key: string, patch: Partial<PodCacheEntry>) => {
+  const next = new Map(podCache.value)
+  const existing: PodCacheEntry = next.get(key) || {
+    detail: null,
+    yaml: '',
+    events: [],
+    loading: false,
+    eventsLoading: false,
+    error: null
+  }
+  next.delete(key)
+  next.set(key, { ...existing, ...patch })
+  while (next.size > MAX_POD_CACHE) {
+    const oldestKey = next.keys().next().value
+    if (!oldestKey) break
+    next.delete(oldestKey)
+  }
+  podCache.value = next
+}
+
+const getPodEntryForTab = (tab?: WorkspaceTab | null): PodCacheEntry | null => {
+  if (!tab?.podName) return null
+  const key = makePodKey(tab.clusterId, tab.namespace || 'default', tab.podName)
+  return podCache.value.get(key) || null
+}
+
+// Inspected Resource State
 const inspectedResource = shallowRef<InspectedResource | null>(null)
-const activePodDetail = shallowRef<PodDetailModel | null>(null)
-const activePodYaml = ref('')
-const podEvents = shallowRef<EventInfo[]>([])
-const podLoading = ref(false)
-const podEventsLoading = ref(false)
-const podError = ref<DataStateError | null>(null)
 
 const currentCluster = computed(() =>
   clusters.value.find((c) => c.id === selectedClusterId.value) || null
@@ -492,6 +771,21 @@ const primaryTab = computed(() =>
 
 const secondaryTab = computed(() =>
   tabs.value.find((t) => t.id === secondaryTabId.value) || null
+)
+
+const primaryPodEntry = computed(() => getPodEntryForTab(primaryTab.value))
+const secondaryPodEntry = computed(() => getPodEntryForTab(secondaryTab.value))
+
+const keptTerminalTabs = computed<WorkspaceTab[]>(() =>
+  recentTerminalIds.value
+    .map((id) => tabs.value.find((t) => t.id === id && t.kind === 'pod-terminal'))
+    .filter((t): t is WorkspaceTab => Boolean(t))
+)
+
+const primaryKeptTerminals = computed<WorkspaceTab[]>(() =>
+  keptTerminalTabs.value.filter(
+    (t) => !(splitEnabled.value && secondaryTab.value?.id === t.id)
+  )
 )
 
 const activePodScope = computed(() => {
@@ -512,13 +806,22 @@ const activePodScope = computed(() => {
   return null
 })
 
+const activeScopeCacheEntry = computed<PodCacheEntry | null>(() => {
+  const scope = activePodScope.value
+  if (!scope) return null
+  return podCache.value.get(makePodKey(scope.clusterId, scope.namespace, scope.podName)) || null
+})
+
+const activePodEvents = computed<EventInfo[]>(() => activeScopeCacheEntry.value?.events || [])
+const activePodEventsLoading = computed<boolean>(() => Boolean(activeScopeCacheEntry.value?.eventsLoading))
+
 const activeBottomPodContext = computed(() => {
   const scope = activePodScope.value
   if (!scope) return null
   return {
     namespace: scope.namespace,
     podName: scope.podName,
-    containers: resolvePodContainers(scope.namespace, scope.podName)
+    containers: resolvePodContainers(scope.clusterId, scope.namespace, scope.podName)
   }
 })
 
@@ -646,6 +949,28 @@ function parseMemMiB(raw: unknown): number {
   return Math.round(bytes / (1024 * 1024))
 }
 
+function formatValueFromSummary(vfRaw: unknown): string | undefined {
+  if (!vfRaw || typeof vfRaw !== 'object') return undefined
+  const vf = asRecord(vfRaw)
+  if (vf.secretKeyRef) {
+    const ref = asRecord(vf.secretKeyRef)
+    return `Secret: ${ref.name || '-'}/${ref.key || '-'}`
+  }
+  if (vf.configMapKeyRef) {
+    const ref = asRecord(vf.configMapKeyRef)
+    return `ConfigMap: ${ref.name || '-'}/${ref.key || '-'}`
+  }
+  if (vf.fieldRef) {
+    const ref = asRecord(vf.fieldRef)
+    return `Field: ${ref.fieldPath || '-'}`
+  }
+  if (vf.resourceFieldRef) {
+    const ref = asRecord(vf.resourceFieldRef)
+    return `Resource: ${ref.resource || '-'}`
+  }
+  return 'Secret/ConfigMap'
+}
+
 interface PodLiveMetrics {
   cpuMilli: number
   memoryMiB: number
@@ -694,7 +1019,7 @@ function normalizePodDetail(
           return {
             name: String(er.name || ''),
             value: typeof er.value === 'string' ? er.value : undefined,
-            valueFromSummary: er.valueFrom ? 'Secret/ConfigMap' : undefined
+            valueFromSummary: formatValueFromSummary(er.valueFrom)
           }
         })
       : []
@@ -715,6 +1040,9 @@ function normalizePodDetail(
         })
       : []
 
+    const command = Array.isArray(c.command) ? c.command.map(String) : undefined
+    const args = Array.isArray(c.args) ? c.args.map(String) : undefined
+
     return {
       name: cname,
       image: String(c.image || '-'),
@@ -731,7 +1059,9 @@ function normalizePodDetail(
       ports,
       env,
       probes,
-      volumeMounts
+      volumeMounts,
+      command,
+      args
     }
   })
 
@@ -788,9 +1118,12 @@ function normalizePodDetail(
   }
 }
 
-const resolvePodContainers = (ns?: string, name?: string): string[] => {
-  if (activePodDetail.value && activePodDetail.value.name === name && activePodDetail.value.namespace === ns) {
-    return activePodDetail.value.containers.map((c) => c.name).filter(Boolean)
+const resolvePodContainers = (cid?: number, ns?: string, name?: string): string[] => {
+  if (cid && ns && name) {
+    const cached = podCache.value.get(makePodKey(cid, ns, name))
+    if (cached?.detail?.containers?.length) {
+      return cached.detail.containers.map((c) => c.name).filter(Boolean)
+    }
   }
   const found = pods.value.find((p) => p.namespace === ns && p.name === name)
   if (found?.containers && found.containers.length > 0) {
@@ -799,23 +1132,36 @@ const resolvePodContainers = (ns?: string, name?: string): string[] => {
   return []
 }
 
-const ensurePodYaml = () => {
-  const needsYaml =
-    primaryTab.value?.kind === 'pod-yaml' ||
-    (splitEnabled.value && secondaryTab.value?.kind === 'pod-yaml')
-  if (!needsYaml || !activePodDetail.value) return
-  const key = `${activePodDetail.value.namespace}/${activePodDetail.value.name}`
-  if (yamlCacheKey === key && activePodYaml.value) return
-  activePodYaml.value = yaml.dump(activePodDetail.value.rawJson, { noRefs: true })
-  yamlCacheKey = key
+const ensureYamlForTab = (tab?: WorkspaceTab | null) => {
+  if (!tab || tab.kind !== 'pod-yaml' || !tab.podName) return
+  const key = makePodKey(tab.clusterId, tab.namespace || 'default', tab.podName)
+  const entry = podCache.value.get(key)
+  if (!entry?.detail || entry.yaml) return
+  patchPodCache(key, {
+    yaml: yaml.dump(entry.detail.rawJson, { noRefs: true })
+  })
 }
 
 watch(
-  [primaryTab, secondaryTab, splitEnabled, activePodDetail],
+  [primaryTab, secondaryTab, splitEnabled, podCache],
   () => {
-    ensurePodYaml()
+    ensureYamlForTab(primaryTab.value)
+    if (splitEnabled.value) {
+      ensureYamlForTab(secondaryTab.value)
+    }
   }
 )
+
+watch([secondaryTabId, splitEnabled], () => {
+  if (!splitEnabled.value) return
+  const tab = secondaryTab.value
+  if (tab?.podName) {
+    const entry = getPodEntryForTab(tab)
+    if (!entry || (!entry.detail && !entry.loading)) {
+      void loadPodDetailsAndEvents(tab.clusterId, tab.namespace || 'default', tab.podName)
+    }
+  }
+})
 
 const extractPodMetrics = (raw: unknown, podName: string): PodLiveMetrics | null => {
   const root = asRecord(raw)
@@ -830,12 +1176,16 @@ const extractPodMetrics = (raw: unknown, podName: string): PodLiveMetrics | null
 }
 
 const loadPodDetailsAndEvents = async (cid: number, ns: string, name: string) => {
-  const seq = ++podLoadSeq
-  podLoading.value = true
-  podEventsLoading.value = true
-  podError.value = null
-  activePodYaml.value = ''
-  yamlCacheKey = ''
+  const key = makePodKey(cid, ns, name)
+  const seq = (podLoadSeqMap.get(key) || 0) + 1
+  podLoadSeqMap.set(key, seq)
+
+  patchPodCache(key, {
+    loading: true,
+    eventsLoading: true,
+    error: null
+  })
+
   try {
     const [detailRes, eventsRes, metricsRes] = await Promise.allSettled([
       request<unknown>({
@@ -858,40 +1208,45 @@ const loadPodDetailsAndEvents = async (cid: number, ns: string, name: string) =>
       })
     ])
 
-    if (seq !== podLoadSeq) return
+    if (podLoadSeqMap.get(key) !== seq) return
 
     const liveMetrics = metricsRes.status === 'fulfilled' ? extractPodMetrics(metricsRes.value, name) : null
+    const patch: Partial<PodCacheEntry> = {
+      events: eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value) ? eventsRes.value : []
+    }
 
     if (detailRes.status === 'fulfilled') {
-      activePodDetail.value = normalizePodDetail(detailRes.value, ns, name, liveMetrics)
-      ensurePodYaml()
+      const normalized = normalizePodDetail(detailRes.value, ns, name, liveMetrics)
+      patch.detail = normalized
+      patch.yaml = ''
+      patch.error = null
     } else {
-      podError.value = classifyApiError(detailRes.reason)
+      patch.error = classifyApiError(detailRes.reason)
     }
 
-    if (eventsRes.status === 'fulfilled') {
-      podEvents.value = Array.isArray(eventsRes.value) ? eventsRes.value : []
-    } else {
-      podEvents.value = []
-    }
+    patchPodCache(key, patch)
   } finally {
-    if (seq === podLoadSeq) {
-      podLoading.value = false
-      podEventsLoading.value = false
+    if (podLoadSeqMap.get(key) === seq) {
+      patchPodCache(key, {
+        loading: false,
+        eventsLoading: false
+      })
     }
   }
 }
 
-const reloadCurrentPod = () => {
-  const scope = activePodScope.value
-  if (scope) {
-    void loadPodDetailsAndEvents(scope.clusterId, scope.namespace, scope.podName)
+const reloadTabPod = (tab?: WorkspaceTab | null) => {
+  if (tab?.podName) {
+    void loadPodDetailsAndEvents(tab.clusterId, tab.namespace || 'default', tab.podName)
   }
 }
 
 const ensureTab = (tab: WorkspaceTab, makeSecondaryIfSplit = false) => {
   if (!tabs.value.some((t) => t.id === tab.id)) {
     tabs.value.push(tab)
+  }
+  if (tab.kind === 'pod-terminal') {
+    touchTerminalId(tab.id)
   }
   if (makeSecondaryIfSplit) {
     splitEnabled.value = true
@@ -920,19 +1275,27 @@ const openPodKindTab = (pod: PodInfo, kind: WorkspaceTabKind, asSplit = false) =
   void loadPodDetailsAndEvents(cid, pod.namespace, pod.name)
 }
 
-const openPodSideTab = (kind: WorkspaceTabKind) => {
-  const scope = activePodScope.value
-  if (!scope) return
-  const pod: PodInfo = pods.value.find((p) => p.namespace === scope.namespace && p.name === scope.podName) || {
-    name: scope.podName,
-    namespace: scope.namespace,
-    ready: activePodDetail.value?.readyText || '-',
-    status: activePodDetail.value?.phase || 'Running',
-    restarts: activePodDetail.value?.restarts || 0,
+const openPodSideTab = (kind: WorkspaceTabKind, sourceTab?: WorkspaceTab | null) => {
+  const target = sourceTab?.podName
+    ? {
+        clusterId: sourceTab.clusterId,
+        namespace: sourceTab.namespace || 'default',
+        podName: sourceTab.podName
+      }
+    : activePodScope.value
+  if (!target) return
+
+  const cachedDetail = podCache.value.get(makePodKey(target.clusterId, target.namespace, target.podName))?.detail
+  const pod: PodInfo = pods.value.find((p) => p.namespace === target.namespace && p.name === target.podName) || {
+    name: target.podName,
+    namespace: target.namespace,
+    ready: cachedDetail?.readyText || '-',
+    status: cachedDetail?.phase || 'Running',
+    restarts: cachedDetail?.restarts || 0,
     age: '-',
-    ip: activePodDetail.value?.podIP || '-',
-    node: activePodDetail.value?.nodeName || '-',
-    labels: activePodDetail.value?.labels || {}
+    ip: cachedDetail?.podIP || '-',
+    node: cachedDetail?.nodeName || '-',
+    labels: cachedDetail?.labels || {}
   }
   openPodKindTab(pod, kind, true)
 }
@@ -958,6 +1321,35 @@ const handleSelectWorkload = (wk: WorkloadInfo) => {
   showInspector.value = true
 }
 
+const handleFilterWorkloadPods = (wk: WorkloadInfo) => {
+  selectedNamespace.value = wk.namespace
+  workloadFilter.value = wk.name
+  activeTabId.value = 'overview'
+  activeSection.value = 'overview'
+  toast.info(`已过滤命名空间 ${wk.namespace} 下关联负载 ${wk.name} 的 Pod`)
+}
+
+const handleOpenWorkloadPage = (wk: WorkloadInfo) => {
+  void router.push({
+    path: '/kubernetes/workloads',
+    query: {
+      clusterId: selectedClusterId.value ? String(selectedClusterId.value) : undefined,
+      namespace: wk.namespace,
+      keyword: wk.name
+    }
+  })
+}
+
+const handleNamespaceChange = (ns: string) => {
+  selectedNamespace.value = ns
+  workloadFilter.value = ''
+}
+
+const handleClearNamespace = () => {
+  selectedNamespace.value = ''
+  workloadFilter.value = ''
+}
+
 const activateOverviewTab = () => {
   activeTabId.value = 'overview'
   activeSection.value = 'overview'
@@ -969,7 +1361,17 @@ const activateOverviewTab = () => {
 const activateTab = (id: string) => {
   activeTabId.value = id
   const tab = tabs.value.find((t) => t.id === id)
-  if (tab?.podName && tab.namespace) {
+  if (!tab) return
+  if (tab.kind === 'overview') {
+    if (currentCluster.value) {
+      inspectedResource.value = { kind: 'cluster', data: currentCluster.value }
+    }
+    return
+  }
+  if (tab.kind === 'pod-terminal') {
+    touchTerminalId(tab.id)
+  }
+  if (tab.podName && tab.namespace) {
     const found = pods.value.find((p) => p.namespace === tab.namespace && p.name === tab.podName)
     if (found) inspectedResource.value = { kind: 'pod', data: found }
     void loadPodDetailsAndEvents(tab.clusterId, tab.namespace, tab.podName)
@@ -980,15 +1382,37 @@ const closeTab = (id: string) => {
   const idx = tabs.value.findIndex((t) => t.id === id)
   if (idx === -1 || !tabs.value[idx].closable) return
   tabs.value.splice(idx, 1)
+  recentTerminalIds.value = recentTerminalIds.value.filter((x) => x !== id)
+
   if (activeTabId.value === id) {
     const next = tabs.value[idx] || tabs.value[idx - 1] || tabs.value[0]
-    if (next) activeTabId.value = next.id
+    if (next) activateTab(next.id)
   }
   if (secondaryTabId.value === id) {
     const fallback = tabs.value.find((t) => t.id !== activeTabId.value) || tabs.value[0]
     secondaryTabId.value = fallback?.id || 'overview'
     if (tabs.value.length <= 1) splitEnabled.value = false
   }
+}
+
+const closeOtherTabs = () => {
+  const keepIds = new Set<string>(['overview', activeTabId.value])
+  tabs.value = tabs.value.filter((t) => !t.closable || keepIds.has(t.id))
+  recentTerminalIds.value = recentTerminalIds.value.filter((id) => tabs.value.some((t) => t.id === id))
+  if (!tabs.value.some((t) => t.id === secondaryTabId.value)) {
+    const fallback = tabs.value.find((t) => t.id !== activeTabId.value) || tabs.value[0]
+    secondaryTabId.value = fallback?.id || 'overview'
+  }
+  if (tabs.value.length <= 1) splitEnabled.value = false
+  activateTab(activeTabId.value)
+}
+
+const closeAllTabs = () => {
+  tabs.value = tabs.value.filter((t) => !t.closable)
+  recentTerminalIds.value = []
+  splitEnabled.value = false
+  secondaryTabId.value = 'overview'
+  activateOverviewTab()
 }
 
 const toggleSplit = () => {
@@ -1069,11 +1493,19 @@ const promptDeleteSpecificPod = (pod: PodInfo) => {
   deleteOpen.value = true
 }
 
-const promptDeleteActivePod = () => {
-  if (!activePodScope.value) return
-  pendingDeletePod.value = {
-    namespace: activePodScope.value.namespace,
-    name: activePodScope.value.podName
+const promptDeleteTabPod = (tab?: WorkspaceTab | null) => {
+  if (tab?.podName) {
+    pendingDeletePod.value = {
+      namespace: tab.namespace || 'default',
+      name: tab.podName
+    }
+  } else if (activePodScope.value) {
+    pendingDeletePod.value = {
+      namespace: activePodScope.value.namespace,
+      name: activePodScope.value.podName
+    }
+  } else {
+    return
   }
   deleteAction.reset()
   deleteOpen.value = true
@@ -1153,9 +1585,16 @@ const handleCommandSelect = (item: CommandItem) => {
   }
 }
 
-// Keyboard Shortcuts (Ctrl+B / Ctrl+J / Ctrl+I)
+// Keyboard Shortcuts (Ctrl+B / Ctrl+J / Ctrl+I) - ignored inside inputs & xterm terminal
+const isInteractiveTextFocus = (target: EventTarget | null): boolean => {
+  const el = (target as HTMLElement | null) || (document.activeElement as HTMLElement | null)
+  if (!el) return false
+  return Boolean(el.closest('input, textarea, select, [contenteditable="true"], .xterm, .xterm-helper-textarea'))
+}
+
 const handleKeydown = (e: KeyboardEvent) => {
   if (!(e.ctrlKey || e.metaKey)) return
+  if (isInteractiveTextFocus(e.target)) return
   const key = e.key.toLowerCase()
   if (key === 'b') {
     e.preventDefault()
@@ -1178,11 +1617,10 @@ const resetClusterScopedState = (cid: number | null) => {
   pods.value = []
   clusterEvents.value = []
   inspectedResource.value = null
-  activePodDetail.value = null
-  activePodYaml.value = ''
-  yamlCacheKey = ''
-  podEvents.value = []
-  podError.value = null
+  workloadFilter.value = ''
+  podCache.value = new Map()
+  podLoadSeqMap.clear()
+  recentTerminalIds.value = []
   splitEnabled.value = false
   activeTabId.value = 'overview'
   secondaryTabId.value = 'overview'
@@ -1270,6 +1708,39 @@ const refreshClusterData = async () => {
   }
 }
 
+// URL Query Sync (overview mode)
+watch([selectedClusterId, selectedNamespace], ([cid, ns]) => {
+  if (!bootReady || props.initialMode !== 'overview') return
+  const nextQuery: Record<string, string> = {}
+  Object.entries(route.query).forEach(([k, v]) => {
+    if (typeof v === 'string' && k !== 'clusterId' && k !== 'ns') {
+      nextQuery[k] = v
+    }
+  })
+  if (cid) nextQuery.clusterId = String(cid)
+  if (ns) nextQuery.ns = ns
+
+  const curCid = typeof route.query.clusterId === 'string' ? route.query.clusterId : ''
+  const curNs = typeof route.query.ns === 'string' ? route.query.ns : ''
+  if (curCid === (nextQuery.clusterId || '') && curNs === (nextQuery.ns || '')) return
+  void router.replace({ query: nextQuery }).catch(() => {})
+})
+
+// Auto-refresh interval
+watch(autoRefreshSec, (sec) => {
+  if (autoRefreshTimer !== null) {
+    clearInterval(autoRefreshTimer)
+    autoRefreshTimer = null
+  }
+  if (sec > 0) {
+    autoRefreshTimer = setInterval(() => {
+      if (!document.hidden && !clusterLoading.value && selectedClusterId.value) {
+        void refreshClusterData()
+      }
+    }, sec * 1000)
+  }
+})
+
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
   try {
@@ -1279,6 +1750,17 @@ onMounted(async () => {
     if (offline.length > 0 && offline.length < clusters.value.length) {
       partialClusterWarning.value = `有 ${offline.length} 个集群处于离线状态，其余集群数据正常展示。`
     }
+
+    if (props.initialMode === 'overview') {
+      const qCid = Number(route.query.clusterId || 0)
+      if (qCid > 0 && clusters.value.some((c) => c.id === qCid)) {
+        selectedClusterId.value = qCid
+      }
+      if (typeof route.query.ns === 'string' && route.query.ns.trim()) {
+        selectedNamespace.value = route.query.ns.trim()
+      }
+    }
+
     if (selectedClusterId.value === null && clusters.value.length > 0) {
       const online = clusters.value.find((c) => c.status === 1)
       selectedClusterId.value = (online || clusters.value[0]).id
@@ -1286,6 +1768,8 @@ onMounted(async () => {
   } catch (err: unknown) {
     clusterError.value = classifyApiError(err)
   }
+
+  bootReady = true
 
   if (selectedClusterId.value !== null) {
     await refreshClusterData()
@@ -1311,6 +1795,11 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  stopDrag()
+  if (autoRefreshTimer !== null) {
+    clearInterval(autoRefreshTimer)
+    autoRefreshTimer = null
+  }
 })
 </script>
 

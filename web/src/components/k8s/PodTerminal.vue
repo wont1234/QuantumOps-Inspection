@@ -1,7 +1,7 @@
 <template>
-  <div class="mat-surface-card overflow-hidden">
+  <div :class="fillHeight ? 'mat-surface-card overflow-hidden h-full flex flex-col' : 'mat-surface-card overflow-hidden'">
     <!-- Terminal Controls -->
-    <div class="px-4 py-3 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3">
+    <div class="px-4 py-2.5 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
       <div class="flex items-center gap-2.5 flex-wrap">
         <div v-if="containers.length > 0" class="w-44">
           <UiSelect v-model="selectedContainer" :options="containerOptions" placeholder="选择容器" />
@@ -46,8 +46,8 @@
       <p class="text-xs text-zinc-500 mt-1 mb-0">当前账号仅可查看容器概览与只读日志，不能建立 Exec 会话。</p>
     </div>
 
-    <div v-else class="relative bg-[#0F172A] p-3">
-      <div ref="termEl" class="w-full h-[460px]" />
+    <div v-else :class="fillHeight ? 'relative bg-[#0F172A] p-3 flex-1 min-h-0 flex flex-col' : 'relative bg-[#0F172A] p-3'">
+      <div ref="termEl" :class="fillHeight ? 'w-full flex-1 min-h-[280px]' : 'w-full h-[460px]'" />
     </div>
   </div>
 </template>
@@ -72,9 +72,11 @@ const props = withDefaults(
     podName: string
     containers: string[]
     readonly?: boolean
+    fillHeight?: boolean
   }>(),
   {
-    readonly: false
+    readonly: false,
+    fillHeight: false
   }
 )
 
@@ -105,8 +107,19 @@ let fitAddon: FitAddon | null = null
 let ws: WebSocket | null = null
 let resizeObserver: ResizeObserver | null = null
 let intentionalClose = false
+let initConnectTimer: ReturnType<typeof setTimeout> | null = null
+let hasStartedConnect = false
+let suppressWatchReconnect = false
+
+const clearInitTimer = () => {
+  if (initConnectTimer !== null) {
+    clearTimeout(initConnectTimer)
+    initConnectTimer = null
+  }
+}
 
 const closeSocket = () => {
+  clearInitTimer()
   if (ws) {
     intentionalClose = true
     ws.onopen = null
@@ -123,6 +136,7 @@ const connectSocket = () => {
   if (effectiveReadonly.value || !terminal || !props.clusterId || !props.namespace || !props.podName) {
     return
   }
+  hasStartedConnect = true
   closeSocket()
   intentionalClose = false
   status.value = 'connecting'
@@ -225,6 +239,7 @@ const initTerminal = () => {
   })
 
   resizeObserver = new ResizeObserver(() => {
+    if (!termEl.value || termEl.value.offsetWidth === 0 || termEl.value.offsetHeight === 0) return
     fitAddon?.fit()
     if (terminal && ws && ws.readyState === WebSocket.OPEN) {
       ws.send(
@@ -238,7 +253,16 @@ const initTerminal = () => {
   })
   resizeObserver.observe(termEl.value)
 
-  connectSocket()
+  if (selectedContainer.value || props.containers.length > 0) {
+    connectSocket()
+  } else {
+    initConnectTimer = setTimeout(() => {
+      initConnectTimer = null
+      if (!hasStartedConnect) {
+        connectSocket()
+      }
+    }, 350)
+  }
 }
 
 const clearTerminal = () => {
@@ -254,9 +278,10 @@ watch(
   () => props.containers,
   (list) => {
     if (list.length > 0 && !list.includes(selectedContainer.value)) {
-      const hadContainer = Boolean(selectedContainer.value)
+      suppressWatchReconnect = true
       selectedContainer.value = list[0]
-      if (!hadContainer && terminal && ws?.readyState !== WebSocket.OPEN) {
+      suppressWatchReconnect = false
+      if (terminal && (!hasStartedConnect || ws?.readyState !== WebSocket.OPEN)) {
         connectSocket()
       }
     }
@@ -267,14 +292,26 @@ watch(
 watch(
   () => [props.clusterId, props.namespace, props.podName],
   () => {
+    hasStartedConnect = false
+    clearInitTimer()
     if (!effectiveReadonly.value && terminal) {
       terminal.clear()
-      connectSocket()
+      if (selectedContainer.value || props.containers.length > 0) {
+        connectSocket()
+      } else {
+        initConnectTimer = setTimeout(() => {
+          initConnectTimer = null
+          if (!hasStartedConnect) {
+            connectSocket()
+          }
+        }, 350)
+      }
     }
   }
 )
 
 watch([selectedContainer, selectedShell], () => {
+  if (suppressWatchReconnect) return
   if (!effectiveReadonly.value && terminal) {
     connectSocket()
   }

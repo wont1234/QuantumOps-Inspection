@@ -9233,6 +9233,8 @@ func (h *ResourceHandler) GetPodLogs(c *gin.Context) {
 	podName := c.Query("podName")
 	container := c.Query("container")
 	tailLinesStr := c.DefaultQuery("tailLines", "100")
+	previous := strings.EqualFold(c.DefaultQuery("previous", "false"), "true")
+	timestamps := !strings.EqualFold(c.DefaultQuery("timestamps", "true"), "false")
 
 	if clusterIDStr == "" || namespace == "" || podName == "" || container == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -9274,7 +9276,8 @@ func (h *ResourceHandler) GetPodLogs(c *gin.Context) {
 	// 获取Pod日志请求
 	podLogOptions := &v1.PodLogOptions{
 		Container:  container,
-		Timestamps: true,
+		Timestamps: timestamps,
+		Previous:   previous,
 	}
 
 	// 只有当 tailLines > 0 时才设置 TailLines 参数

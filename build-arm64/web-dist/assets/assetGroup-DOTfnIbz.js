@@ -1,0 +1,1 @@
+import{l as e}from"./index-DdTPxrlp.js";const p=()=>e.get("/api/v1/asset-groups/tree"),a=t=>e.post("/api/v1/asset-groups",t),o=(t,s)=>e.put(`/api/v1/asset-groups/${t}`,s),u=t=>e.delete(`/api/v1/asset-groups/${t}`),n=()=>e.get("/api/v1/asset-groups/parent-options");export{n as a,a as c,u as d,p as g,o as u};

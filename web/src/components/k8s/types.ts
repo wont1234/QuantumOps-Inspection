@@ -64,6 +64,8 @@ export interface PodContainerItem {
   env: PodContainerEnv[]
   probes: PodContainerProbe[]
   volumeMounts: { name: string; mountPath: string; readOnly?: boolean }[]
+  command?: string[]
+  args?: string[]
 }
 
 export interface PodConditionItem {

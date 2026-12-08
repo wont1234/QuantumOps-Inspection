@@ -25,6 +25,16 @@
           <AlertTriangle class="w-3.5 h-3.5 text-amber-600" />
           <span class="tabular-nums">Problems ({{ problemCount }})</span>
         </UiButton>
+        <select
+          :value="autoRefreshSec"
+          aria-label="自动刷新间隔"
+          class="h-8 px-2.5 rounded-[6px] border border-zinc-200 bg-white text-xs text-zinc-700 font-medium outline-none cursor-pointer focus:border-zinc-900"
+          @change="handleAutoRefreshChange"
+        >
+          <option :value="0">自动刷新: 关</option>
+          <option :value="15">自动刷新: 15s</option>
+          <option :value="30">自动刷新: 30s</option>
+        </select>
         <UiButton variant="primary" size="sm" :disabled="loading" @click="$emit('refresh')">
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
           <span>刷新集群</span>
@@ -129,13 +139,45 @@
     <!-- Resource Explorer Table (6-State Matrix) -->
     <div class="space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <UiSegmented
-          v-model="tableView"
-          :options="[
-            { label: 'Pod 实例', value: 'pods', count: filteredPods.length },
-            { label: '集群节点', value: 'nodes', count: filteredNodes.length }
-          ]"
-        />
+        <div class="flex flex-wrap items-center gap-2">
+          <UiSegmented
+            v-model="tableView"
+            :options="[
+              { label: 'Pod 实例', value: 'pods', count: filteredPods.length },
+              { label: '集群节点', value: 'nodes', count: filteredNodes.length }
+            ]"
+          />
+
+          <span
+            v-if="selectedNamespace"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-zinc-100 border border-zinc-200 text-[11px] font-mono text-zinc-700"
+          >
+            <span>ns: {{ selectedNamespace }}</span>
+            <button
+              type="button"
+              class="text-zinc-400 hover:text-zinc-900 border-0 bg-transparent p-0 cursor-pointer inline-flex items-center"
+              title="清除命名空间过滤"
+              @click="$emit('clear-namespace')"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </span>
+
+          <span
+            v-if="workloadFilter"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-zinc-900 text-white text-[11px] font-mono"
+          >
+            <span>负载: {{ workloadFilter }}</span>
+            <button
+              type="button"
+              class="text-zinc-300 hover:text-white border-0 bg-transparent p-0 cursor-pointer inline-flex items-center"
+              title="清除负载过滤"
+              @click="$emit('clear-workload-filter')"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </span>
+        </div>
 
         <div class="w-60">
           <UiInput v-model="searchKw" size="sm" placeholder="筛选名称、IP 或节点..." clearable>
@@ -153,9 +195,9 @@
         :row-key="(row: PodRow) => `${row.namespace}/${row.name}`"
         :loading="loading"
         :error="error"
-        :has-active-filters="Boolean(debouncedSearchKw.trim() || selectedNamespace)"
+        :has-active-filters="Boolean(debouncedSearchKw.trim() || selectedNamespace || workloadFilter)"
         :last-updated-at="lastUpdatedAt"
-        :watch-active="true"
+        :watch-active="autoRefreshSec > 0"
         @refresh="$emit('refresh')"
         @clear-filters="clearFilters"
       >
@@ -210,7 +252,7 @@
         :error="error"
         :has-active-filters="Boolean(searchKw.trim())"
         :last-updated-at="lastUpdatedAt"
-        :watch-active="true"
+        :watch-active="autoRefreshSec > 0"
         @refresh="$emit('refresh')"
         @clear-filters="clearFilters"
       >
@@ -247,7 +289,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
-import { AlertTriangle, RefreshCw, Search } from 'lucide-vue-next'
+import { AlertTriangle, RefreshCw, Search, X } from 'lucide-vue-next'
 import type { Cluster, ClusterStats, NodeInfo, PodInfo, WorkloadInfo } from '@/api/kubernetes'
 import { useCountUp } from '@/composables/motion'
 import { SAAS_AXIS_LABEL, SAAS_AXIS_LINE, SAAS_SPLIT_LINE, SAAS_TOOLTIP } from '@/utils/echarts-theme'
@@ -283,27 +325,43 @@ interface NodeRow extends Record<string, unknown> {
   podSummary: string
 }
 
-const props = defineProps<{
-  cluster: Cluster | null
-  clusterStats: ClusterStats | null
-  nodes: NodeInfo[]
-  workloads: WorkloadInfo[]
-  pods: PodInfo[]
-  selectedNamespace: string
-  problemCount: number
-  partialWarning: string
-  loading: boolean
-  error: DataStateError | null
-  lastUpdatedAt: number | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    cluster: Cluster | null
+    clusterStats: ClusterStats | null
+    nodes: NodeInfo[]
+    workloads: WorkloadInfo[]
+    pods: PodInfo[]
+    selectedNamespace: string
+    workloadFilter?: string
+    autoRefreshSec?: 0 | 15 | 30
+    problemCount: number
+    partialWarning: string
+    loading: boolean
+    error: DataStateError | null
+    lastUpdatedAt: number | null
+  }>(),
+  {
+    workloadFilter: '',
+    autoRefreshSec: 0
+  }
+)
 
 const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'clear-namespace'): void
+  (e: 'clear-workload-filter'): void
+  (e: 'update:autoRefreshSec', val: 0 | 15 | 30): void
   (e: 'open-problems'): void
   (e: 'inspect-pod', pod: PodInfo, openWorkspace: boolean): void
   (e: 'inspect-node', node: NodeInfo): void
 }>()
+
+const handleAutoRefreshChange = (event: Event) => {
+  const raw = Number((event.target as HTMLSelectElement).value)
+  const next: 0 | 15 | 30 = raw === 15 ? 15 : raw === 30 ? 30 : 0
+  emit('update:autoRefreshSec', next)
+}
 
 const rootRef = ref<HTMLElement>()
 const nodeChartEl = ref<HTMLElement>()
@@ -344,8 +402,10 @@ const avgMemory = computed(() =>
 
 const filteredPods = computed(() => {
   const kw = debouncedSearchKw.value.trim().toLowerCase()
+  const wf = (props.workloadFilter || '').trim().toLowerCase()
   return props.pods
     .filter((p) => !props.selectedNamespace || p.namespace === props.selectedNamespace)
+    .filter((p) => !wf || p.name.toLowerCase().startsWith(`${wf}-`) || p.name.toLowerCase().includes(wf))
     .filter((p) => !kw || p.name.toLowerCase().includes(kw) || (p.ip || '').includes(kw) || (p.node || '').toLowerCase().includes(kw))
 })
 
@@ -404,11 +464,30 @@ const clearFilters = () => {
   searchKw.value = ''
   debouncedSearchKw.value = ''
   emit('clear-namespace')
+  emit('clear-workload-filter')
 }
 
 const emitSelectPod = (ns: string, name: string, openWorkspace: boolean) => {
   const pod = props.pods.find((p) => p.namespace === ns && p.name === name)
   if (pod) emit('inspect-pod', pod, openWorkspace)
+}
+
+const podStatusChartColor = (status: string): string => {
+  const s = status.toLowerCase()
+  if (s === 'running' || s === 'ready' || s === 'active') return '#10B981'
+  if (s === 'pending' || s.includes('init') || s === 'containercreating' || s === 'terminating') return '#F59E0B'
+  if (
+    s === 'failed' ||
+    s === 'crashloopbackoff' ||
+    s === 'oomkilled' ||
+    s === 'imagepullbackoff' ||
+    s === 'errimagepull' ||
+    s === 'error'
+  ) {
+    return '#EF4444'
+  }
+  if (s === 'succeeded' || s === 'completed') return '#0EA5E9'
+  return '#A1A1AA'
 }
 
 const emitSelectNode = (name: string) => {
@@ -461,9 +540,12 @@ const renderCharts = () => {
     const chart = echarts.getInstanceByDom(podChartEl.value) || echarts.init(podChartEl.value)
     const map = new Map<string, number>()
     props.pods.forEach((p) => map.set(p.status || 'Unknown', (map.get(p.status || 'Unknown') || 0) + 1))
-    const data = Array.from(map.entries()).map(([name, value]) => ({ name, value }))
+    const data = Array.from(map.entries()).map(([name, value]) => ({
+      name,
+      value,
+      itemStyle: { color: podStatusChartColor(name) }
+    }))
     chart.setOption({
-      color: ['#10B981', '#F59E0B', '#EF4444', '#0EA5E9', '#A1A1AA'],
       tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', ...SAAS_TOOLTIP },
       legend: { bottom: 0, left: 'center', icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#71717A', fontSize: 11.5 } },
       series: [
@@ -473,7 +555,7 @@ const renderCharts = () => {
           center: ['50%', '42%'],
           itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
           label: { show: false },
-          data: data.length > 0 ? data : [{ name: '暂无数据', value: 0 }]
+          data: data.length > 0 ? data : [{ name: '暂无数据', value: 0, itemStyle: { color: '#E4E4E7' } }]
         }
       ]
     })

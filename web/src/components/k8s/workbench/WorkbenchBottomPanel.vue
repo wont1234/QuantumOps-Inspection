@@ -1,7 +1,8 @@
 <template>
   <section
-    class="shrink-0 bg-white border-t border-zinc-200 flex flex-col transition-[height] duration-150"
-    :style="{ height: open ? (expanded ? '360px' : '236px') : '32px' }"
+    class="shrink-0 bg-white border-t border-zinc-200 flex flex-col"
+    :class="!resizing && 'transition-[height] duration-150'"
+    :style="{ height: open ? `${expanded ? Math.max(380, height) : height}px` : '32px' }"
     aria-label="底部诊断面板"
   >
     <!-- Header Bar -->
@@ -68,9 +69,9 @@
     </div>
 
     <!-- Body -->
-    <div v-if="open" class="flex-1 min-h-0 overflow-auto bg-white">
+    <div v-if="open" class="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
       <!-- Tab 1: Problems -->
-      <div v-if="activeTab === 'problems'" class="p-2">
+      <div v-if="activeTab === 'problems'" class="flex-1 min-h-0 overflow-auto p-2">
         <div v-if="problems.length === 0" class="py-8 text-center text-xs text-zinc-500">
           当前集群无异常 Pod、NotReady 节点或 Warning 问题。
         </div>
@@ -115,7 +116,7 @@
       </div>
 
       <!-- Tab 2: Events -->
-      <div v-else-if="activeTab === 'events'" class="p-2">
+      <div v-else-if="activeTab === 'events'" class="flex-1 min-h-0 overflow-auto p-2">
         <div v-if="eventsLoading && displayedEvents.length === 0" class="p-3">
           <UiSkeleton variant="text" :rows="4" />
         </div>
@@ -178,13 +179,14 @@
       </div>
 
       <!-- Tab 3: Logs -->
-      <div v-else class="p-2 h-full">
+      <div v-else class="p-2 flex-1 min-h-0 flex flex-col overflow-hidden">
         <LogViewer
           v-if="activePod && clusterId"
           :cluster-id="clusterId"
           :namespace="activePod.namespace"
           :pod-name="activePod.podName"
           :containers="activePod.containers"
+          fill-height
         />
         <div v-else class="h-full flex flex-col items-center justify-center text-center text-xs text-zinc-500 py-8">
           <p class="m-0 font-medium text-zinc-700">未选定 Pod 实例</p>
@@ -205,16 +207,24 @@ import AgeText from '@/components/k8s/AgeText.vue'
 import LogViewer from '@/components/k8s/LogViewer.vue'
 import type { BottomTabKey, ProblemItem } from './types'
 
-const props = defineProps<{
-  open: boolean
-  activeTab: BottomTabKey
-  clusterId: number | null
-  problems: ProblemItem[]
-  clusterEvents: EventInfo[]
-  podEvents: EventInfo[]
-  eventsLoading: boolean
-  activePod: { namespace: string; podName: string; containers: string[] } | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    activeTab: BottomTabKey
+    clusterId: number | null
+    problems: ProblemItem[]
+    clusterEvents: EventInfo[]
+    podEvents: EventInfo[]
+    eventsLoading: boolean
+    activePod: { namespace: string; podName: string; containers: string[] } | null
+    height?: number
+    resizing?: boolean
+  }>(),
+  {
+    height: 236,
+    resizing: false
+  }
+)
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.4] - 2026-12-08
+
+### K8s IDE 工作台全面打磨（布局视口、分屏隔离、终端保活与排障闭环）
+- **P0 核心功能与布局缺陷修复**：
+  - **视口防裁切（`Layout.vue`、`Index.vue`、`K8sWorkbenchShell.vue`）**：修正 `Index.vue` 与工作台壳层双 `100vh` 叠加导致底部诊断面板与活动栏被切出屏幕 56px 的问题；同时将 `Layout.vue` 工作台路由键从 `fullPath` 收敛为 `path`，确保 URL 参数同步不触发工作台整页重载。
+  - **分屏 Pod 状态完全隔离（`K8sWorkbenchShell.vue`）**：新增按 `clusterId:namespace:podName` 索引的 10 实例 LRU Pod 缓存，主工作区与右侧分屏各自独立加载与展示 Pod 概览、YAML 和事件，彻底消除分屏切换不同 Pod 时数据串台。
+  - **终端按键与标签切换修复（`K8sWorkbenchShell.vue`、`WorkbenchOverviewPane.vue`）**：全局 `Ctrl+B/I/J` 快捷键在输入控件及 `.xterm` 容器焦点下自动放行，避免劫持终端内的 `tmux` / `Tab` / 换行快捷键；关闭当前 Pod 标签切回上一标签时自动同步加载对应详情与事件；Pod 相位饼图改按状态语义固定配色。
+- **P1 排障深度与交互增强**：
+  - **容器明细与配额对齐（`WorkbenchPodOverviewPane.vue`、`types.ts`、`K8sWorkbenchShell.vue`）**：新增容器启动命令与参数、环境变量（敏感变量默认脱敏并支持逐项明文切换，准确展示 Secret/ConfigMap/FieldRef 来源）及卷挂载（含 `RO`/`RW` 标记）折叠面板；多容器 Pod 合计指标独立展示于容器标题栏，不再遮盖单容器 `Limit`。
+  - **日志查看器与后端接口对齐（`LogViewer.vue`、`plugins/kubernetes/server/resource_handler.go`）**：Go 后端 `GetPodLogs` 正式解析并透传 `previous` 与 `timestamps` 参数；前端新增「仅看匹配」行过滤（保留原始行号）与「上次崩溃 (`previous`)」开关，加入 `fillHeight` 消除底部面板及分屏下的双滚动条，并统一为 Stratos `zinc-*` 样式。
+  - **终端防竞态重连与会话保活（`PodTerminal.vue`、`K8sWorkbenchShell.vue`）**：修复容器列表异步就绪引起的首屏二次建连问题，主工作区支持最多 3 个 `PodTerminal` 会话切换保活并在同标签分屏时防止重复建立 WebSocket。
+  - **命名空间与负载联动（`WorkbenchOverviewPane.vue`、`WorkbenchInspector.vue`）**：概览工具条直接展示当前筛选的命名空间与负载过滤胶囊；右侧工作负载 Inspector 新增「筛选关联 Pod」与「负载管理」直达按钮。
+- **P2 IDE 手感与状态记忆**：
+  - **鼠标拖拽调栏与布局持久化（`WorkbenchResourceTree.vue`、`WorkbenchInspector.vue`、`WorkbenchBottomPanel.vue`、`K8sWorkbenchShell.vue`）**：资源树、分屏比例、底部抽屉与右侧 Inspector 全面支持 4px 拖拽条实时缩放并持久化至 `localStorage`（支持一键重置）；资源树节点分组同步支持渐进展开。
+  - **标签批关、URL 状态同步与真实自动刷新**：标签栏新增「关其他 / 关全部」；总览模式自动双向同步 `clusterId` 与 `ns` 至 URL 查询参数；移除写死的 Watch 假标，改为真实的「自动刷新（关 / 15s / 30s）」轮询控制。
+
 ## 🐛 [v2.3.3] - 2026-12-04
 
 ### 全站 2,000+ Pod 内存暴涨与假死根治、Pod 全量显示及并排终端/配额指标修复

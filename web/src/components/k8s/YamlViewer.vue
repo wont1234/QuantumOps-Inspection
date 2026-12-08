@@ -1,9 +1,9 @@
 <template>
-  <div class="mat-surface-card overflow-hidden">
+  <div :class="fillHeight ? 'mat-surface-card overflow-hidden h-full flex flex-col' : 'mat-surface-card overflow-hidden'">
     <!-- Toolbar -->
-    <div class="px-4 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+    <div class="px-4 py-2.5 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
       <div class="flex items-center gap-3">
-        <span class="text-xs font-semibold text-slate-700">{{ title }}</span>
+        <span class="text-xs font-semibold text-zinc-700 font-mono">{{ title }}</span>
         <UiSegmented v-model="mode" :options="modeOptions" />
       </div>
 
@@ -35,26 +35,44 @@
     </div>
 
     <!-- Solid white readable YAML view / editor / diff -->
-    <div v-if="mode === 'read'" class="bg-white max-h-[540px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-slate-800">
-      <div v-for="(line, idx) in sourceLines" :key="idx" class="flex items-start gap-4 hover:bg-slate-50 px-2 rounded">
-        <span class="w-9 text-right text-slate-400 select-none shrink-0 tabular-nums">{{ idx + 1 }}</span>
+    <div
+      v-if="mode === 'read'"
+      :class="
+        fillHeight
+          ? 'bg-white flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-zinc-800'
+          : 'bg-white max-h-[540px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-zinc-800'
+      "
+    >
+      <div v-for="(line, idx) in sourceLines" :key="idx" class="flex items-start gap-4 hover:bg-zinc-50 px-2 rounded-[4px]">
+        <span class="w-9 text-right text-zinc-400 select-none shrink-0 tabular-nums">{{ idx + 1 }}</span>
         <span class="whitespace-pre flex-1">{{ line }}</span>
       </div>
     </div>
 
-    <div v-else-if="mode === 'edit'" class="bg-white p-4">
+    <div v-else-if="mode === 'edit'" :class="fillHeight ? 'bg-white p-4 flex-1 min-h-0 flex flex-col' : 'bg-white p-4'">
       <textarea
         v-model="draft"
         rows="22"
         spellcheck="false"
-        class="w-full rounded-xl border border-slate-200 bg-slate-50/40 p-4 font-mono text-[12.5px] leading-6 text-slate-900 outline-none focus:border-blue-600 focus:bg-white transition-colors"
+        :class="
+          fillHeight
+            ? 'w-full flex-1 min-h-[260px] rounded-[6px] border border-zinc-200 bg-zinc-50/40 p-4 font-mono text-[12.5px] leading-6 text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white transition-colors'
+            : 'w-full rounded-[6px] border border-zinc-200 bg-zinc-50/40 p-4 font-mono text-[12.5px] leading-6 text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white transition-colors'
+        "
       />
     </div>
 
-    <div v-else class="bg-white max-h-[540px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6">
+    <div
+      v-else
+      :class="
+        fillHeight
+          ? 'bg-white flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6'
+          : 'bg-white max-h-[540px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6'
+      "
+    >
       <div
         v-if="!hasDiffChanges"
-        class="py-8 text-center text-xs text-slate-500 font-sans"
+        class="py-8 text-center text-xs text-zinc-500 font-sans"
       >
         当前 YAML 内容未发生修改，无差异可对比。
       </div>
@@ -62,19 +80,19 @@
         v-for="(item, idx) in diffLines"
         v-else
         :key="idx"
-        class="flex items-start gap-3 px-2 rounded"
+        class="flex items-start gap-3 px-2 rounded-[4px]"
         :class="
           item.type === 'added'
             ? 'bg-emerald-50 text-emerald-900'
             : item.type === 'removed'
               ? 'bg-rose-50 text-rose-900'
-              : 'text-slate-600'
+              : 'text-zinc-600'
         "
       >
-        <span class="w-8 text-right text-slate-400 select-none tabular-nums shrink-0">
+        <span class="w-8 text-right text-zinc-400 select-none tabular-nums shrink-0">
           {{ item.lineNoOld ?? '' }}
         </span>
-        <span class="w-8 text-right text-slate-400 select-none tabular-nums shrink-0">
+        <span class="w-8 text-right text-zinc-400 select-none tabular-nums shrink-0">
           {{ item.lineNoNew ?? '' }}
         </span>
         <span class="w-4 select-none font-bold shrink-0">
@@ -103,13 +121,15 @@ const props = withDefaults(
     saving?: boolean
     readonly?: boolean
     filename?: string
+    fillHeight?: boolean
   }>(),
   {
     title: '资源清单 (YAML)',
     editable: true,
     saving: false,
     readonly: false,
-    filename: 'resource.yaml'
+    filename: 'resource.yaml',
+    fillHeight: false
   }
 )
 

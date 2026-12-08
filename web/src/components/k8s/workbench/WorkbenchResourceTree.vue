@@ -1,6 +1,7 @@
 <template>
   <aside
-    class="w-[228px] xl:w-[252px] shrink-0 h-full bg-[#FAFAFA] border-r border-zinc-200 flex flex-col select-none"
+    class="shrink-0 h-full bg-[#FAFAFA] border-r border-zinc-200 flex flex-col select-none"
+    :style="{ width: `${width}px` }"
     aria-label="资源导航树"
   >
     <!-- Header -->
@@ -291,7 +292,7 @@
               暂无节点
             </div>
             <button
-              v-for="node in filteredNodes"
+              v-for="node in visibleNodes"
               :key="node.name"
               type="button"
               class="relative w-full h-7 pl-8 pr-3 flex items-center justify-between gap-2 text-left cursor-pointer border-0 transition-colors"
@@ -312,6 +313,28 @@
               </span>
               <span class="text-[10px] text-zinc-400 font-mono tabular-nums shrink-0">{{ Math.round(node.cpuPercent ?? 0) }}%</span>
             </button>
+            <div
+              v-if="filteredNodes.length > visibleNodes.length"
+              class="pl-8 pr-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500 border-t border-zinc-200/60 mt-1"
+            >
+              <span class="tabular-nums">{{ visibleNodes.length }} / {{ filteredNodes.length }}</span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="text-[11px] font-medium text-zinc-700 hover:text-zinc-950 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="nodeVisibleLimit += 100"
+                >
+                  +100
+                </button>
+                <button
+                  type="button"
+                  class="text-[11px] text-zinc-500 hover:text-zinc-900 hover:underline border-0 bg-transparent p-0 cursor-pointer"
+                  @click="nodeVisibleLimit = filteredNodes.length"
+                >
+                  全部
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </template>
@@ -339,18 +362,24 @@ import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import ClusterSwitcher from '@/components/k8s/ClusterSwitcher.vue'
 import type { DataStateError } from '@/components/k8s/types'
 
-const props = defineProps<{
-  clusters: Cluster[]
-  clusterId: number | null
-  namespaces: NamespaceInfo[]
-  selectedNamespace: string
-  workloads: WorkloadInfo[]
-  pods: PodInfo[]
-  nodes: NodeInfo[]
-  activeKey: string
-  loading: boolean
-  error: DataStateError | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    clusters: Cluster[]
+    clusterId: number | null
+    namespaces: NamespaceInfo[]
+    selectedNamespace: string
+    workloads: WorkloadInfo[]
+    pods: PodInfo[]
+    nodes: NodeInfo[]
+    activeKey: string
+    loading: boolean
+    error: DataStateError | null
+    width?: number
+  }>(),
+  {
+    width: 244
+  }
+)
 
 defineEmits<{
   (e: 'update:clusterId', id: number | null): void
@@ -369,6 +398,7 @@ let filterTimer: ReturnType<typeof setTimeout> | undefined
 
 const workloadVisibleLimit = ref(60)
 const podVisibleLimit = ref(80)
+const nodeVisibleLimit = ref(80)
 
 watch(filterText, (val) => {
   if (filterTimer) clearTimeout(filterTimer)
@@ -376,6 +406,7 @@ watch(filterText, (val) => {
     debouncedFilter.value = val
     workloadVisibleLimit.value = 60
     podVisibleLimit.value = 80
+    nodeVisibleLimit.value = 80
   }, 150)
 })
 
@@ -384,6 +415,7 @@ watch(
   () => {
     workloadVisibleLimit.value = 60
     podVisibleLimit.value = 80
+    nodeVisibleLimit.value = 80
   }
 )
 
@@ -425,6 +457,8 @@ const filteredNodes = computed(() => {
   if (!kw.value) return props.nodes
   return props.nodes.filter((n) => n.name.toLowerCase().includes(kw.value) || (n.internalIP || '').includes(kw.value))
 })
+
+const visibleNodes = computed(() => filteredNodes.value.slice(0, nodeVisibleLimit.value))
 
 const shortKind = (type: string) => {
   if (type === 'Deployment') return 'Deploy'

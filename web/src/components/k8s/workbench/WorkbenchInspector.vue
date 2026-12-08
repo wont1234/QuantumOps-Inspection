@@ -1,6 +1,7 @@
 <template>
   <aside
-    class="w-[268px] xl:w-[288px] shrink-0 h-full bg-[#FAFAFA] border-l border-zinc-200 flex flex-col overflow-hidden"
+    class="shrink-0 h-full bg-[#FAFAFA] border-l border-zinc-200 flex flex-col overflow-hidden"
+    :style="{ width: `${width}px` }"
     aria-label="上下文属性检查器"
   >
     <!-- Header -->
@@ -75,6 +76,26 @@
             <ArrowUpRight class="w-3.5 h-3.5" />
           </UiButton>
         </div>
+
+        <div v-else-if="resource.kind === 'workload'" class="pt-1 grid grid-cols-2 gap-1.5">
+          <UiButton
+            variant="outline"
+            size="sm"
+            class="w-full"
+            @click="$emit('filter-workload-pods', resource.data)"
+          >
+            筛选关联 Pod
+          </UiButton>
+          <UiButton
+            variant="outline"
+            size="sm"
+            class="w-full"
+            @click="$emit('open-workload-page', resource.data)"
+          >
+            <span>负载管理</span>
+            <ArrowUpRight class="w-3.5 h-3.5" />
+          </UiButton>
+        </div>
       </div>
 
       <!-- Properties Key-Value Grid -->
@@ -127,7 +148,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpRight, Info, PanelRightClose } from 'lucide-vue-next'
-import type { NodeInfo, PodInfo } from '@/api/kubernetes'
+import type { NodeInfo, PodInfo, WorkloadInfo } from '@/api/kubernetes'
 import UiButton from '@/components/ui/UiButton.vue'
 import CopyableText from '@/components/k8s/CopyableText.vue'
 import K8sStatusBadge from '@/components/k8s/K8sStatusBadge.vue'
@@ -135,16 +156,24 @@ import LabelChips from '@/components/k8s/LabelChips.vue'
 import ResourceMetricBar from '@/components/k8s/ResourceMetricBar.vue'
 import type { InspectedResource, WorkspaceTabKind } from './types'
 
-const props = defineProps<{
-  resource: InspectedResource | null
-  readonly: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    resource: InspectedResource | null
+    readonly: boolean
+    width?: number
+  }>(),
+  {
+    width: 276
+  }
+)
 
 defineEmits<{
   (e: 'collapse'): void
   (e: 'open-pod-tab', pod: PodInfo, kind: WorkspaceTabKind): void
   (e: 'delete-pod', pod: PodInfo): void
   (e: 'open-node-detail', node: NodeInfo): void
+  (e: 'filter-workload-pods', workload: WorkloadInfo): void
+  (e: 'open-workload-page', workload: WorkloadInfo): void
 }>()
 
 const kindLabel = computed(() => {

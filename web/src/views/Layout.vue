@@ -4,7 +4,7 @@
     <NoPermission v-if="hasNoPermission" />
     <router-view v-else v-slot="{ Component, route: viewRoute }">
       <Transition name="route-fade" mode="out-in">
-        <component :is="Component" :key="`${viewRoute.fullPath}-${viewRefreshKey}`" />
+        <component :is="Component" :key="`${viewRoute.path}-${viewRefreshKey}`" />
       </Transition>
     </router-view>
   </div>

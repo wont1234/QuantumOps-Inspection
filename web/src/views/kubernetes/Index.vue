@@ -1,8 +1,12 @@
 <template>
-  <div class="space-y-4">
+  <div :class="isWorkbenchShell ? 'h-screen w-full flex flex-col overflow-hidden bg-[#FAFAFA]' : 'space-y-4'">
     <!-- Crisp Hairline Sub-Navigation Bar (solid white, 2px indicator) -->
     <nav
-      class="bg-white border border-zinc-200 rounded-[6px] px-2.5 h-10 flex items-center gap-1 overflow-x-auto no-scrollbar"
+      :class="
+        isWorkbenchShell
+          ? 'bg-white border-b border-zinc-200 px-2.5 h-10 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0'
+          : 'bg-white border border-zinc-200 rounded-[6px] px-2.5 h-10 flex items-center gap-1 overflow-x-auto no-scrollbar'
+      "
       aria-label="Kubernetes 模块导航"
     >
       <router-link
@@ -21,15 +25,18 @@
       </router-link>
     </nav>
 
-    <router-view v-slot="{ Component }">
-      <Transition name="route-fade" mode="out-in">
-        <component :is="Component" />
-      </Transition>
-    </router-view>
+    <div :class="isWorkbenchShell ? 'flex-1 min-h-0 overflow-hidden' : ''">
+      <router-view v-slot="{ Component }">
+        <Transition name="route-fade" mode="out-in">
+          <component :is="Component" />
+        </Transition>
+      </router-view>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Activity,
@@ -43,6 +50,7 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
+const isWorkbenchShell = computed(() => route.meta?.workbenchShell === true)
 
 const navItems = [
   { label: 'Workbench 总览', path: '/kubernetes/overview', icon: Activity },

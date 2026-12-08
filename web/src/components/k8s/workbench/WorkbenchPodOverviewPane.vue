@@ -92,8 +92,16 @@
 
       <!-- Containers Solid Table/Cards -->
       <div class="bg-white border border-zinc-200 rounded-[6px] overflow-hidden">
-        <div class="px-4 py-2.5 border-b border-zinc-200 bg-[#FAFAFA] flex items-center justify-between text-xs font-semibold text-zinc-800">
-          <span>容器规格与配额 ({{ podModel.containers.length }})</span>
+        <div class="px-4 py-2.5 border-b border-zinc-200 bg-[#FAFAFA] flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-zinc-800">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span>容器规格与配额 ({{ podModel.containers.length }})</span>
+            <span
+              v-if="podModel.metricsAvailable && podModel.containers.length > 1"
+              class="font-mono text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-zinc-100 border border-zinc-200 text-zinc-700 tabular-nums"
+            >
+              Pod 合计: CPU {{ podModel.podCpuUsage || 0 }}m · 内存 {{ podModel.podMemoryUsage || 0 }}Mi
+            </span>
+          </div>
           <span class="font-mono text-zinc-400">ServiceAccount: {{ podModel.serviceAccount }}</span>
         </div>
         <div class="divide-y divide-zinc-100">
@@ -118,13 +126,7 @@
                 />
                 <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
                   <span>Request: {{ c.cpuRequest > 0 ? `${c.cpuRequest}m` : '未配置' }}</span>
-                  <span>
-                    {{
-                      podModel.metricsAvailable && podModel.containers.length > 1
-                        ? `Pod 合计: ${podModel.podCpuUsage || 0}m`
-                        : `Limit: ${c.cpuLimit > 0 ? `${c.cpuLimit}m` : '无上限'}`
-                    }}
-                  </span>
+                  <span>Limit: {{ c.cpuLimit > 0 ? `${c.cpuLimit}m` : '无上限' }}</span>
                 </div>
               </div>
 
@@ -138,13 +140,7 @@
                 />
                 <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500 tabular-nums">
                   <span>Request: {{ c.memoryRequest > 0 ? `${c.memoryRequest}Mi` : '未配置' }}</span>
-                  <span>
-                    {{
-                      podModel.metricsAvailable && podModel.containers.length > 1
-                        ? `Pod 合计: ${podModel.podMemoryUsage || 0}Mi`
-                        : `Limit: ${c.memoryLimit > 0 ? `${c.memoryLimit}Mi` : '无上限'}`
-                    }}
-                  </span>
+                  <span>Limit: {{ c.memoryLimit > 0 ? `${c.memoryLimit}Mi` : '无上限' }}</span>
                 </div>
               </div>
             </div>
@@ -164,6 +160,126 @@
               >
                 {{ pr.type }}: {{ pr.summary }}
               </span>
+            </div>
+
+            <!-- Collapsible Startup Command / Env / Volume Mounts -->
+            <div
+              v-if="(c.command && c.command.length > 0) || (c.args && c.args.length > 0) || c.env.length > 0 || c.volumeMounts.length > 0"
+              class="pt-1 flex flex-wrap items-center gap-2 text-[11px]"
+            >
+              <button
+                v-if="(c.command && c.command.length > 0) || (c.args && c.args.length > 0)"
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 cursor-pointer font-medium"
+                @click="toggleContainerSection(c.name, 'cmd')"
+              >
+                <ChevronRight
+                  class="w-3 h-3 transition-transform"
+                  :class="isSectionOpen(c.name, 'cmd') && 'rotate-90'"
+                />
+                <span>启动命令与参数</span>
+              </button>
+
+              <button
+                v-if="c.env.length > 0"
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 cursor-pointer font-medium tabular-nums"
+                @click="toggleContainerSection(c.name, 'env')"
+              >
+                <ChevronRight
+                  class="w-3 h-3 transition-transform"
+                  :class="isSectionOpen(c.name, 'env') && 'rotate-90'"
+                />
+                <span>环境变量 ({{ c.env.length }})</span>
+              </button>
+
+              <button
+                v-if="c.volumeMounts.length > 0"
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 cursor-pointer font-medium tabular-nums"
+                @click="toggleContainerSection(c.name, 'mounts')"
+              >
+                <ChevronRight
+                  class="w-3 h-3 transition-transform"
+                  :class="isSectionOpen(c.name, 'mounts') && 'rotate-90'"
+                />
+                <span>卷挂载 ({{ c.volumeMounts.length }})</span>
+              </button>
+            </div>
+
+            <div
+              v-if="isSectionOpen(c.name, 'cmd') && ((c.command && c.command.length > 0) || (c.args && c.args.length > 0))"
+              class="rounded-[6px] border border-zinc-200 bg-[#FAFAFA] p-2.5 font-mono text-[11.5px] text-zinc-800 space-y-1"
+            >
+              <div v-if="c.command && c.command.length > 0" class="break-all">
+                <span class="text-zinc-400 mr-2 select-none">Command:</span>{{ c.command.join(' ') }}
+              </div>
+              <div v-if="c.args && c.args.length > 0" class="break-all">
+                <span class="text-zinc-400 mr-2 select-none">Args:</span>{{ c.args.join(' ') }}
+              </div>
+            </div>
+
+            <div
+              v-if="isSectionOpen(c.name, 'env') && c.env.length > 0"
+              class="rounded-[6px] border border-zinc-200 bg-[#FAFAFA] overflow-hidden"
+            >
+              <div class="max-h-56 overflow-auto divide-y divide-zinc-200/70">
+                <div
+                  v-for="item in c.env"
+                  :key="item.name"
+                  class="px-3 py-1.5 flex items-center justify-between gap-3 text-[11.5px] font-mono min-w-0 hover:bg-white"
+                >
+                  <span class="text-zinc-700 font-semibold shrink-0 max-w-[40%] truncate" :title="item.name">
+                    {{ item.name }}
+                  </span>
+                  <div class="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
+                    <span
+                      v-if="item.value !== undefined"
+                      class="text-zinc-600 truncate"
+                      :title="isEnvSensitive(item.name) && !isEnvRevealed(c.name, item.name) ? '敏感变量已脱敏' : item.value"
+                    >
+                      {{ isEnvSensitive(item.name) && !isEnvRevealed(c.name, item.name) ? '••••••••' : item.value }}
+                    </span>
+                    <span v-else class="text-zinc-500 bg-zinc-100 border border-zinc-200 px-1.5 py-0 rounded-[4px] text-[10.5px] truncate">
+                      {{ item.valueFromSummary || 'Secret/ConfigMap' }}
+                    </span>
+                    <button
+                      v-if="item.value !== undefined && isEnvSensitive(item.name)"
+                      type="button"
+                      class="w-5 h-5 rounded-[4px] text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 inline-flex items-center justify-center border-0 bg-transparent cursor-pointer shrink-0"
+                      :title="isEnvRevealed(c.name, item.name) ? '隐藏明文' : '显示明文'"
+                      @click="toggleRevealEnv(c.name, item.name)"
+                    >
+                      <EyeOff v-if="isEnvRevealed(c.name, item.name)" class="w-3 h-3" />
+                      <Eye v-else class="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              v-if="isSectionOpen(c.name, 'mounts') && c.volumeMounts.length > 0"
+              class="rounded-[6px] border border-zinc-200 bg-[#FAFAFA] overflow-hidden"
+            >
+              <div class="max-h-52 overflow-auto divide-y divide-zinc-200/70">
+                <div
+                  v-for="m in c.volumeMounts"
+                  :key="`${m.name}-${m.mountPath}`"
+                  class="px-3 py-1.5 flex items-center justify-between gap-3 text-[11.5px] font-mono min-w-0 hover:bg-white"
+                >
+                  <span class="text-zinc-800 truncate min-w-0 flex-1" :title="m.mountPath">{{ m.mountPath }}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-zinc-500 max-w-[180px] truncate" :title="m.name">{{ m.name }}</span>
+                    <span
+                      class="px-1.5 py-0 rounded-[4px] text-[10px] border"
+                      :class="m.readOnly ? 'bg-zinc-100 border-zinc-200 text-zinc-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700'"
+                    >
+                      {{ m.readOnly ? 'RO' : 'RW' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -220,7 +336,8 @@
 </template>
 
 <script setup lang="ts">
-import { FileCode2, ScrollText, Terminal, Trash2 } from 'lucide-vue-next'
+import { ref } from 'vue'
+import { ChevronRight, Eye, EyeOff, FileCode2, ScrollText, Terminal, Trash2 } from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiErrorState from '@/components/ui/UiErrorState.vue'
@@ -245,4 +362,32 @@ defineEmits<{
   (e: 'open-sibling', kind: WorkspaceTabKind): void
   (e: 'delete-pod'): void
 }>()
+
+const openContainerSections = ref<Set<string>>(new Set())
+const revealedEnvKeys = ref<Set<string>>(new Set())
+
+const isSectionOpen = (containerName: string, sec: 'cmd' | 'env' | 'mounts') =>
+  openContainerSections.value.has(`${containerName}:${sec}`)
+
+const toggleContainerSection = (containerName: string, sec: 'cmd' | 'env' | 'mounts') => {
+  const key = `${containerName}:${sec}`
+  const next = new Set(openContainerSections.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  openContainerSections.value = next
+}
+
+const isEnvSensitive = (name: string) =>
+  /pass|secret|token|key|pwd|credential|auth/i.test(name)
+
+const isEnvRevealed = (containerName: string, envName: string) =>
+  revealedEnvKeys.value.has(`${containerName}:${envName}`)
+
+const toggleRevealEnv = (containerName: string, envName: string) => {
+  const key = `${containerName}:${envName}`
+  const next = new Set(revealedEnvKeys.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  revealedEnvKeys.value = next
+}
 </script>

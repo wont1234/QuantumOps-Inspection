@@ -1,7 +1,7 @@
 <template>
-  <div class="mat-surface-card overflow-hidden">
+  <div :class="fillHeight ? 'mat-surface-card overflow-hidden h-full flex flex-col' : 'mat-surface-card overflow-hidden'">
     <!-- Top Controls Bar -->
-    <div class="px-4 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+    <div class="px-4 py-2.5 border-b border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
       <div class="flex items-center gap-2 flex-wrap">
         <div v-if="containers.length > 0" class="w-44">
           <UiSelect
@@ -11,7 +11,7 @@
           />
         </div>
 
-        <div class="w-56">
+        <div class="w-52">
           <UiInput
             v-model="searchQuery"
             size="md"
@@ -24,22 +24,43 @@
           </UiInput>
         </div>
 
-        <span v-if="searchQuery.trim()" class="text-xs text-blue-600 font-medium tabular-nums">
+        <UiButton
+          :variant="filterOnly ? 'primary' : 'outline'"
+          size="sm"
+          :disabled="!searchQuery.trim()"
+          title="仅显示包含搜索关键词的日志行"
+          @click="filterOnly = !filterOnly"
+        >
+          <Filter class="w-3.5 h-3.5" />
+          <span>仅看匹配</span>
+        </UiButton>
+
+        <span v-if="searchQuery.trim()" class="text-xs text-zinc-700 font-medium tabular-nums">
           命中 {{ matchCount }} 行
         </span>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap">
         <select
           v-model.number="tailLines"
           aria-label="日志行数"
-          class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 font-medium outline-none cursor-pointer"
+          class="h-8 px-2.5 rounded-[6px] border border-zinc-200 bg-white text-xs text-zinc-700 font-medium outline-none cursor-pointer focus:border-zinc-900"
         >
           <option :value="100">最近 100 行</option>
           <option :value="500">最近 500 行</option>
           <option :value="1000">最近 1000 行</option>
           <option :value="2000">最近 2000 行</option>
         </select>
+
+        <UiButton
+          :variant="previous ? 'primary' : 'outline'"
+          size="sm"
+          title="查看上一次已终止容器实例的日志（排查 CrashLoopBackOff）"
+          @click="previous = !previous"
+        >
+          <History class="w-3.5 h-3.5" />
+          <span>上次崩溃</span>
+        </UiButton>
 
         <UiButton
           :variant="showTimestamps ? 'soft' : 'outline'"
@@ -76,11 +97,18 @@
       </div>
     </div>
 
-    <div v-if="loading && lines.length === 0" class="p-4">
+    <div v-if="loading && lines.length === 0" class="p-4 flex-1 min-h-0 overflow-auto">
       <UiSkeleton variant="text" :rows="10" />
     </div>
 
-    <div v-else-if="errorState" class="p-4">
+    <div v-else-if="previousEmptyNotice" class="p-4 flex-1 min-h-0 overflow-auto">
+      <UiEmpty
+        title="暂无上一次崩溃实例日志"
+        description="该容器当前未产生过已终止的前序实例（previous terminated container），已自动忽略异常。"
+      />
+    </div>
+
+    <div v-else-if="errorState" class="p-4 flex-1 min-h-0 overflow-auto">
       <UiErrorState
         :kind="errorState.kind"
         :message="errorState.message"
@@ -88,28 +116,39 @@
       />
     </div>
 
-    <div v-else-if="lines.length === 0" class="p-4">
-      <UiEmpty title="暂无容器日志输出" description="目标容器尚未输出标准日志或日志已被轮转清理。" />
+    <div v-else-if="displayedLines.length === 0" class="p-4 flex-1 min-h-0 overflow-auto">
+      <UiEmpty
+        :title="filterOnly && searchQuery.trim() ? '无匹配日志行' : '暂无容器日志输出'"
+        :description="
+          filterOnly && searchQuery.trim()
+            ? '当前日志中不包含该关键词，请调整关键词或取消「仅看匹配」。'
+            : '目标容器尚未输出标准日志或日志已被轮转清理。'
+        "
+      />
     </div>
 
     <!-- High-contrast solid white log viewer (Readability first) -->
     <div
       v-else
       ref="logBoxRef"
-      class="bg-white max-h-[520px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-slate-800"
+      :class="
+        fillHeight
+          ? 'bg-white flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-zinc-800'
+          : 'bg-white max-h-[520px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-6 text-zinc-800'
+      "
     >
       <div
-        v-for="(line, idx) in lines"
-        :key="idx"
-        class="flex items-start gap-3 px-2 py-0.5 rounded hover:bg-slate-50"
-        :class="lineMatches(line) && 'bg-amber-50/70'"
+        v-for="item in displayedLines"
+        :key="item.lineNo"
+        class="flex items-start gap-3 px-2 py-0.5 rounded-[4px] hover:bg-zinc-50"
+        :class="lineMatches(item.text) && 'bg-amber-50/70'"
       >
-        <span class="w-10 text-right text-slate-400 select-none shrink-0 tabular-nums">
-          {{ idx + 1 }}
+        <span class="w-10 text-right text-zinc-400 select-none shrink-0 tabular-nums">
+          {{ item.lineNo }}
         </span>
         <span class="flex-1 whitespace-pre-wrap break-all">
-          <template v-for="(seg, sIdx) in highlightSegments(line)" :key="sIdx">
-            <mark v-if="seg.hit" class="bg-amber-200 text-slate-900 rounded px-0.5">{{ seg.text }}</mark>
+          <template v-for="(seg, sIdx) in highlightSegments(item.text)" :key="sIdx">
+            <mark v-if="seg.hit" class="bg-amber-200 text-zinc-900 rounded-[2px] px-0.5">{{ seg.text }}</mark>
             <template v-else>{{ seg.text }}</template>
           </template>
         </span>
@@ -120,7 +159,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Check, Clock, Copy, Download, Radio, RefreshCw, Search } from 'lucide-vue-next'
+import { Check, Clock, Copy, Download, Filter, History, Radio, RefreshCw, Search } from 'lucide-vue-next'
 import request from '@/utils/request'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
@@ -130,21 +169,30 @@ import UiSelect, { type UiSelectOption } from '@/components/ui/UiSelect.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { classifyApiError, type DataStateError } from './types'
 
-const props = defineProps<{
-  clusterId: number
-  namespace: string
-  podName: string
-  containers: string[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    clusterId: number
+    namespace: string
+    podName: string
+    containers: string[]
+    fillHeight?: boolean
+  }>(),
+  {
+    fillHeight: false
+  }
+)
 
 const selectedContainer = ref<string>(props.containers[0] || '')
 const tailLines = ref<number>(500)
 const showTimestamps = ref<boolean>(true)
+const previous = ref<boolean>(false)
+const filterOnly = ref<boolean>(false)
 const following = ref<boolean>(false)
 const searchQuery = ref<string>('')
 const rawLogText = ref<string>('')
 const loading = ref<boolean>(false)
 const errorState = ref<DataStateError | null>(null)
+const previousEmptyNotice = ref<boolean>(false)
 const copied = ref<boolean>(false)
 const logBoxRef = ref<HTMLElement>()
 
@@ -164,6 +212,17 @@ const lineMatches = (line: string): boolean => {
   const q = searchQuery.value.trim().toLowerCase()
   return Boolean(q) && line.toLowerCase().includes(q)
 }
+
+const indexedLines = computed(() =>
+  lines.value.map((text, idx) => ({ lineNo: idx + 1, text }))
+)
+
+const displayedLines = computed(() => {
+  if (!filterOnly.value || !searchQuery.value.trim()) {
+    return indexedLines.value
+  }
+  return indexedLines.value.filter((item) => lineMatches(item.text))
+})
 
 const matchCount = computed(() => {
   if (!searchQuery.value.trim()) return 0
@@ -198,6 +257,7 @@ const fetchLogs = async () => {
   const seq = ++logReqSeq
   loading.value = true
   errorState.value = null
+  previousEmptyNotice.value = false
   try {
     const res = await request<unknown>({
       url: '/api/v1/plugins/kubernetes/resources/pods/logs',
@@ -208,7 +268,8 @@ const fetchLogs = async () => {
         podName: props.podName,
         container,
         tailLines: tailLines.value,
-        timestamps: showTimestamps.value
+        timestamps: showTimestamps.value,
+        previous: previous.value
       },
       headers: { 'X-Silent-Error': '1' }
     })
@@ -229,7 +290,17 @@ const fetchLogs = async () => {
     }
   } catch (err: unknown) {
     if (seq === logReqSeq) {
-      errorState.value = classifyApiError(err)
+      const parsed = classifyApiError(err)
+      const lowerMsg = parsed.message.toLowerCase()
+      if (
+        previous.value &&
+        (lowerMsg.includes('previous terminated container') || lowerMsg.includes('not found'))
+      ) {
+        rawLogText.value = ''
+        previousEmptyNotice.value = true
+      } else {
+        errorState.value = parsed
+      }
     }
   } finally {
     if (seq === logReqSeq) {
@@ -296,7 +367,7 @@ watch(
   }
 )
 
-watch([selectedContainer, tailLines, showTimestamps], () => {
+watch([selectedContainer, tailLines, showTimestamps, previous], () => {
   void fetchLogs()
 })
 

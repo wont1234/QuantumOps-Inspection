@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 🐛 [v2.3.5] - 2026-12-08
+
+### 移除 CloudTTY 本机 `kubectl` 依赖并透出真实连接诊断
+- **后端改用原生 `client-go/dynamic` 直查 CloudShell CRD（`plugins/kubernetes/server/resource_handler.go`）**：彻底移除 `GetCloudTTYService` 对后端宿主机安装 `kubectl` 命令行及临时 kubeconfig 文件的依赖，直接通过 REST Config 与 `dynamic.NewForConfig` 查询 `cloudshell.cloudtty.io/v1alpha1` 资源；优先选取 `Ready`/`Complete` 且已就绪 `AccessURL` 的实例，兼容 `IP:PORT` 与带协议/路径格式的 `AccessURL`，并优先匹配 `Ready` 节点 `InternalIP`（带空切片安全防崩溃保护）。
+- **前端不再吞掉真实后端报错（`web/src/views/kubernetes/Nodes.vue`）**：修正 `handleShell` 在接口返回 `data: null` 时忽略 `message`、一律误报「CloudTTY服务信息不完整」的问题，直接透传后端返回的具体诊断信息（未安装 CRD、无实例、未就绪等），并正确拼接服务端返回的自定义访问路径 `path`。
+
 ## ✨ [v2.3.4] - 2026-12-08
 
 ### K8s IDE 工作台全面打磨（布局视口、分屏隔离、终端保活与排障闭环）

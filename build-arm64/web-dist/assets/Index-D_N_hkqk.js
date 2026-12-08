@@ -1,0 +1,1 @@
+import{d as o,m as t,q as n,c as s,b as c,_ as a}from"./index-DXmELEXq.js";import"./vendor-xterm-FlpVGzzu.js";const r={class:"task-container"},_=o({__name:"Index",setup(p){return(d,m)=>{const e=t("router-view");return n(),s("div",r,[c(e)])}}}),l=a(_,[["__scopeId","data-v-d1bc0bf1"]]);export{l as default};

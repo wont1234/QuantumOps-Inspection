@@ -1,1 +1,0 @@
-import{l as s}from"./index-DdTPxrlp.js";const r=e=>s.get("/api/v1/roles",{params:e}),l=()=>s.get("/api/v1/roles/all"),a=e=>s.post("/api/v1/roles",e),n=(e,t)=>s.put(`/api/v1/roles/${e}`,t),u=e=>s.delete(`/api/v1/roles/${e}`),p=e=>s.get(`/api/v1/roles/${e}`),i=(e,t)=>s.post(`/api/v1/roles/${e}/menus`,{menuIds:t});export{r as a,p as b,a as c,u as d,i as e,l as g,n as u};

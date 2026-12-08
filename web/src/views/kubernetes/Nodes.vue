@@ -2675,22 +2675,23 @@ const handleShell = async () => {
     )
 
     if (serviceResponse.data.code !== 0) {
-      ElMessage.error('CloudTTY服务未找到，请先部署CloudTTY')
+      ElMessage.error(serviceResponse.data.message || 'CloudTTY服务未找到，请先部署CloudTTY')
       return
     }
 
     const service = serviceResponse.data.data
     if (!service) {
-      ElMessage.error('CloudTTY服务信息不完整，请检查CloudTTY是否正确部署')
+      ElMessage.error(serviceResponse.data.message || 'CloudTTY服务信息不完整，请检查CloudTTY是否正确部署')
       return
     }
     const nodeIp = service.nodeIP || selectedNode.value.internalIP
     const port = service.port || 30000
-    const path = service.path || '/cloudtty'
+    const rawPath = service.path || '/'
+    const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`
 
     // 构建CloudTTY访问地址
     // CloudTTY NodePort 模式下，直接访问服务地址即可
-    const cloudttyUrl = `http://${nodeIp}:${port}/`
+    const cloudttyUrl = `http://${nodeIp}:${port}${normalizedPath}`
 
     // 打开 CloudTTY 终端对话框
     cloudttyTerminalVisible.value = true

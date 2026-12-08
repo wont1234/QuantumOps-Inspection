@@ -32,7 +32,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -55,9 +54,12 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/metrics/pkg/apis/metrics/v1beta1"
@@ -4015,97 +4017,81 @@ func (h *ResourceHandler) GetCloudTTYService(c *gin.Context) {
 		return
 	}
 
-	// 获取集群的 kubeconfig 用于 kubectl 命令
-	kubeConfig, err := h.clusterService.GetClusterKubeConfig(c.Request.Context(), uint(clusterID))
+	// 获取 REST config（无需本机安装 kubectl，直接使用 client-go dynamic 客户端查询 CRD）
+	restConfig, err := h.clusterService.GetRESTConfig(uint(clusterID), currentUserID.(uint))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
-			"message": "获取集群 kubeconfig 失败",
+			"message": "获取集群配置失败: " + err.Error(),
 		})
 		return
 	}
 
-	// 将 kubeconfig 写入临时文件
-	tmpFile, err := os.CreateTemp("", "kubeconfig-*.yaml")
+	dynClient, err := dynamic.NewForConfig(restConfig)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
-			"message": "创建临时文件失败",
-		})
-		return
-	}
-	defer os.Remove(tmpFile.Name())
-	defer tmpFile.Close()
-
-	if _, err := tmpFile.WriteString(kubeConfig); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "写入 kubeconfig 失败",
+			"message": "创建动态客户端失败: " + err.Error(),
 		})
 		return
 	}
 
-	// 使用 kubectl 获取 cloudshell CR
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	cloudShellGVR := schema.GroupVersionResource{
+		Group:    "cloudshell.cloudtty.io",
+		Version:  "v1alpha1",
+		Resource: "cloudshells",
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "kubectl", "get", "cloudshell", "-n", "cloudtty-system", "-o", "json")
-	cmd.Env = append(os.Environ(), "KUBECONFIG="+tmpFile.Name())
-
-	output, err := cmd.CombinedOutput()
+	list, err := dynClient.Resource(cloudShellGVR).Namespace("cloudtty-system").List(ctx, metav1.ListOptions{})
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    0,
 			"data":    nil,
-			"message": fmt.Sprintf("CloudTTY cloudshell未找到: %v, output: %s", err, string(output)),
+			"message": fmt.Sprintf("查询 CloudTTY CloudShell 失败（请确认集群已部署 CloudTTY CRD 及实例）: %v", err),
 		})
 		return
 	}
 
-	// 解析 JSON 输出
-	var result struct {
-		Items []struct {
-			Metadata struct {
-				Name string `json:"name"`
-			} `json:"metadata"`
-			Status struct {
-				AccessURL string `json:"accessURL"`
-				Phase     string `json:"phase"`
-			} `json:"status"`
-		} `json:"items"`
-	}
-
-	if err := json.Unmarshal(output, &result); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": fmt.Sprintf("解析 cloudshell 数据失败: %v", err),
-		})
-		return
-	}
-
-	if len(result.Items) == 0 {
+	if len(list.Items) == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    0,
 			"data":    nil,
-			"message": "CloudTTY cloudshell 实例未找到",
+			"message": "cloudtty-system 命名空间下未找到 CloudShell 实例",
 		})
 		return
 	}
 
-	// 获取第一个 cloudshell 实例
-	cloudshell := result.Items[0]
+	// 优先挑选已就绪且 AccessURL 非空的 CloudShell 实例，否则回退首个实例以便提示具体状态
+	var selectedPhase string
+	var selectedAccessURL string
+	for i, item := range list.Items {
+		phase, _, _ := unstructured.NestedString(item.Object, "status", "phase")
+		accessURL, _, _ := unstructured.NestedString(item.Object, "status", "accessURL")
+		if i == 0 {
+			selectedPhase = phase
+			selectedAccessURL = accessURL
+		}
+		if (phase == "Ready" || phase == "Complete") && strings.TrimSpace(accessURL) != "" {
+			selectedPhase = phase
+			selectedAccessURL = accessURL
+			break
+		}
+	}
 
-	// 检查 cloudshell 状态是否就绪（Ready 或 Complete 都表示可用）
-	if cloudshell.Status.Phase != "Ready" && cloudshell.Status.Phase != "Complete" {
+	if selectedPhase != "Ready" && selectedPhase != "Complete" {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    0,
 			"data":    nil,
-			"message": fmt.Sprintf("CloudTTY cloudshell 状态未就绪: %s", cloudshell.Status.Phase),
+			"message": fmt.Sprintf("CloudTTY cloudshell 状态未就绪: %s", selectedPhase),
 		})
 		return
 	}
 
-	if cloudshell.Status.AccessURL == "" {
+	rawAccessURL := strings.TrimSpace(selectedAccessURL)
+	if rawAccessURL == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    0,
 			"data":    nil,
@@ -4114,23 +4100,31 @@ func (h *ResourceHandler) GetCloudTTYService(c *gin.Context) {
 		return
 	}
 
-	// 解析 AccessURL 提取端口号（格式: "IP:PORT"）
-	// 注意：IP 可能是 Service ClusterIP，我们需要使用节点 IP
-	accessURL := cloudshell.Status.AccessURL
-	parts := strings.Split(accessURL, ":")
-	if len(parts) != 2 {
+	// 兼容 "IP:PORT" 或 "http://IP:PORT/path" 格式
+	parseTarget := rawAccessURL
+	if !strings.Contains(parseTarget, "://") {
+		parseTarget = "http://" + parseTarget
+	}
+	parsedURL, parseErr := url.Parse(parseTarget)
+	nodePort := ""
+	if parseErr == nil {
+		nodePort = parsedURL.Port()
+	}
+	if parseErr != nil || nodePort == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    0,
 			"data":    nil,
-			"message": fmt.Sprintf("CloudTTY AccessURL 格式错误: %s", accessURL),
+			"message": fmt.Sprintf("CloudTTY AccessURL 格式错误: %s", rawAccessURL),
 		})
 		return
 	}
+	accessPath := parsedURL.Path
+	if accessPath == "" {
+		accessPath = "/"
+	}
 
-	nodePort := parts[1]
-
-	// 获取集群节点列表，选择一个节点的 IP
-	nodes, err := clientset.CoreV1().Nodes().List(c.Request.Context(), metav1.ListOptions{})
+	// 获取集群节点列表，优先选择 Ready 节点的 InternalIP
+	nodes, err := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
@@ -4148,18 +4142,59 @@ func (h *ResourceHandler) GetCloudTTYService(c *gin.Context) {
 		return
 	}
 
-	// 获取第一个节点的 IP（优先使用 InternalIP）
 	var nodeIP string
-	for _, addr := range nodes.Items[0].Status.Addresses {
-		if addr.Type == v1.NodeInternalIP {
-			nodeIP = addr.Address
+	for _, n := range nodes.Items {
+		isReady := false
+		for _, cond := range n.Status.Conditions {
+			if cond.Type == v1.NodeReady && cond.Status == v1.ConditionTrue {
+				isReady = true
+				break
+			}
+		}
+		if !isReady {
+			continue
+		}
+		for _, addr := range n.Status.Addresses {
+			if addr.Type == v1.NodeInternalIP && addr.Address != "" {
+				nodeIP = addr.Address
+				break
+			}
+		}
+		if nodeIP != "" {
 			break
 		}
 	}
 
 	if nodeIP == "" {
-		// 如果没有 InternalIP，使用第一个地址
-		nodeIP = nodes.Items[0].Status.Addresses[0].Address
+		for _, n := range nodes.Items {
+			for _, addr := range n.Status.Addresses {
+				if addr.Type == v1.NodeInternalIP && addr.Address != "" {
+					nodeIP = addr.Address
+					break
+				}
+			}
+			if nodeIP != "" {
+				break
+			}
+		}
+	}
+
+	if nodeIP == "" {
+		for _, n := range nodes.Items {
+			if len(n.Status.Addresses) > 0 && n.Status.Addresses[0].Address != "" {
+				nodeIP = n.Status.Addresses[0].Address
+				break
+			}
+		}
+	}
+
+	if nodeIP == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"code":    0,
+			"data":    nil,
+			"message": "集群节点未上报可用 IP 地址",
+		})
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -4168,7 +4203,7 @@ func (h *ResourceHandler) GetCloudTTYService(c *gin.Context) {
 			"nodeIP":    nodeIP,
 			"port":      nodePort,
 			"type":      "NodePort",
-			"path":      "/",
+			"path":      accessPath,
 			"installed": true,
 			"ready":     true,
 		},

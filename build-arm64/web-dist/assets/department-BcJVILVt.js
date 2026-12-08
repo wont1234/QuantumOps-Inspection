@@ -1,1 +1,0 @@
-import{l as e}from"./index-DdTPxrlp.js";const n=()=>e.get("/api/v1/departments/tree"),p=t=>e.post("/api/v1/departments",t),s=(t,r)=>e.put(`/api/v1/departments/${t}`,r),o=t=>e.delete(`/api/v1/departments/${t}`),m=()=>e.get("/api/v1/departments/parent-options");export{m as a,p as c,o as d,n as g,s as u};

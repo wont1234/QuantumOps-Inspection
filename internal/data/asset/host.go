@@ -65,11 +65,17 @@ func (r *hostRepo) CreateOrUpdate(ctx context.Context, host *asset.Host) error {
 			existing.CloudAccountID = host.CloudAccountID
 			existing.SSHUser = host.SSHUser
 			existing.IP = host.IP
+			existing.EIP = host.EIP
 			existing.Port = host.Port
 			existing.CredentialID = host.CredentialID
 			existing.Tags = host.Tags
 			existing.Description = host.Description
 			existing.Status = host.Status
+			existing.OS = host.OS
+			existing.Arch = host.Arch
+			existing.CPUCores = host.CPUCores
+			existing.MemoryTotal = host.MemoryTotal
+			existing.DiskTotal = host.DiskTotal
 			if existing.Type == "cloud" || existing.CloudProvider != "" || existing.CloudInstanceID != "" || existing.CloudAccountID > 0 {
 				existing.AgentID = ""
 				existing.AgentVersion = ""
@@ -113,14 +119,26 @@ func (r *hostRepo) GetByID(ctx context.Context, id uint) (*asset.Host, error) {
 }
 
 // List 列表查询
-func (r *hostRepo) List(ctx context.Context, page, pageSize int, keyword string, groupIDs []uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus string) ([]*asset.Host, int64, error) {
+func (r *hostRepo) List(ctx context.Context, page, pageSize int, keyword string, groupIDs []uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus, hostType string, cloudAccountID *uint) ([]*asset.Host, int64, error) {
 	var hosts []*asset.Host
 	var total int64
 
 	query := r.db.WithContext(ctx).Model(&asset.Host{})
 
 	if keyword != "" {
-		query = query.Where("name LIKE ? OR ip LIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+		like := "%" + keyword + "%"
+		query = query.Where(
+			"(name LIKE ? OR ip LIKE ? OR eip LIKE ? OR cloud_instance_id LIKE ? OR hostname LIKE ? OR tags LIKE ?)",
+			like, like, like, like, like, like,
+		)
+	}
+
+	if hostType == "cloud" || hostType == "self" {
+		query = query.Where("type = ?", hostType)
+	}
+
+	if cloudAccountID != nil && *cloudAccountID > 0 {
+		query = query.Where("cloud_account_id = ?", *cloudAccountID)
 	}
 
 	// 添加分组ID筛选（支持多个分组ID）
@@ -210,6 +228,40 @@ func (r *hostRepo) GetByCloudInstanceID(ctx context.Context, instanceID string) 
 		return nil, err
 	}
 	return &host, nil
+}
+
+// FindUnscopedByCloudInstanceOrIP 按云实例ID或IP查找主机（包含已软删除记录，优先匹配未删除记录）
+func (r *hostRepo) FindUnscopedByCloudInstanceOrIP(ctx context.Context, instanceID, privateIP, publicIP string) (*asset.Host, error) {
+	if instanceID != "" {
+		var host asset.Host
+		if err := r.db.WithContext(ctx).Unscoped().
+			Where("cloud_instance_id = ?", instanceID).
+			Order("deleted_at IS NOT NULL ASC, id DESC").
+			First(&host).Error; err == nil {
+			return &host, nil
+		}
+	}
+
+	for _, ip := range []string{privateIP, publicIP} {
+		if ip == "" {
+			continue
+		}
+		var host asset.Host
+		if err := r.db.WithContext(ctx).Unscoped().
+			Where("ip = ?", ip).
+			Order("deleted_at IS NOT NULL ASC, id DESC").
+			First(&host).Error; err == nil {
+			return &host, nil
+		}
+	}
+
+	return nil, gorm.ErrRecordNotFound
+}
+
+// RestoreAndUpdate 恢复软删除状态并保存主机更新
+func (r *hostRepo) RestoreAndUpdate(ctx context.Context, host *asset.Host) error {
+	host.DeletedAt = gorm.DeletedAt{}
+	return r.db.WithContext(ctx).Unscoped().Save(host).Error
 }
 
 // GetByAgentID 根据Agent ID获取主机

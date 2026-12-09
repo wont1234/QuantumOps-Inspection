@@ -122,7 +122,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 |:----------|:----------------------------------------|
 | 集群管理      | 多集群接入、集群概览、健康检查                         |
 | 节点管理      | 节点列表、资源监控、污点/标签管理、**跨集群节点 Excel 导出**、**免注解双 IP 智能对齐（物理内网+弹性EIP）**、**集群节点信息 Excel 批量导入** |
-| 云主机纳管    | 支持阿里云、腾讯云、京东云及 **UCloud / 专有云密钥接入**，支持私有网关配置、**多账号公私钥 Excel 批量安全导入**、多地域资产与真实内网/EIP 一键全量同步 |
+| 云主机纳管    | 支持阿里云、腾讯云、京东云及 **UCloud / 专有云密钥接入**，支持私有网关配置、**多账号公私钥 Excel 批量安全导入**、按分组一键同步/挑选导入主机管理，并完整呈现内网 IP + 弹性 EIP、CPU/内存/磁盘规格、系统与业务标签 |
 | 工作负载      | Deployment、StatefulSet、DaemonSet、Job、CronJob 及 Pod 统一管理，**支持容器级运行状态（CrashLoopBackOff/ImagePullBackOff/OOMKilled 等）智能识别与精准筛选** |
 | 网络管理      | Service、Ingress、NetworkPolicy 管理        |
 | 配置存储      | ConfigMap、Secret、PV/PVC 管理              |
@@ -188,6 +188,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.7] (2026-12-09)**: 打通 UC（UCloud 专有云）云主机同步/导入主机管理全链路并完善 API 字段解析与前端展示（修复 `toInfoVO` 遗漏 `EIP` 与 `BaseURL` 更新问题，完整解析 CPU/内存/磁盘/可用区/业务组/项目标签，支持主机管理按云账号/类型/EIP 检索与「云规格」清晰展示）。
 - **[v2.3.3] (2026-12-04)**: 根治 2,000+ Pod 场景 Chrome 内存飙升 1GB+ 与切集群假死（`ResourceTable` 分页与去 `TransitionGroup`、关闭表格徽章 GPU 脉冲、`shallowRef`、`keep-alive max=3`、资源树渐进加载显示全量 Pod），同步修复并排终端 WebSocket/Bash 连接、HTTP `blob:` 导出告警及容器 CPU/内存真实配额指标。
 - **[v2.3.2] (2026-12-04)**: 升级 `UiTooltip` 为 `Teleport` + 视口防碰撞定位，解决侧边栏提示左截断与 K8s 工作台长节点名撞字/窄屏裁切问题；按 Grafana / Datadog 风格重构监控总览（48px 控制条、4 列可下钻 KPI、P0/P1/P2 趋势胶囊与紧凑节点状态矩阵）。
 - **[v2.3.1] (2026-12-02)**: 补齐 Kubernetes 集群巡检主页面（`ClusterInspection.vue`）与巡检明细表（`InspectionCheckTable.vue`）浅色工程工具风改版，完成评分圆环卡片、浅色表头与焦点环统一，达成全站 100% 样式收口。

@@ -56,7 +56,7 @@ func (r *fakeHostRepo) GetByID(ctx context.Context, id uint) (*Host, error) {
 	return host, nil
 }
 
-func (r *fakeHostRepo) List(ctx context.Context, page, pageSize int, keyword string, groupIDs []uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus string) ([]*Host, int64, error) {
+func (r *fakeHostRepo) List(ctx context.Context, page, pageSize int, keyword string, groupIDs []uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus, hostType string, cloudAccountID *uint) ([]*Host, int64, error) {
 	return nil, 0, nil
 }
 
@@ -70,6 +70,14 @@ func (r *fakeHostRepo) GetByIP(ctx context.Context, ip string) (*Host, error) {
 
 func (r *fakeHostRepo) GetByCloudInstanceID(ctx context.Context, instanceID string) (*Host, error) {
 	return nil, errors.New("not found")
+}
+
+func (r *fakeHostRepo) FindUnscopedByCloudInstanceOrIP(ctx context.Context, instanceID, privateIP, publicIP string) (*Host, error) {
+	return nil, errors.New("not found")
+}
+
+func (r *fakeHostRepo) RestoreAndUpdate(ctx context.Context, host *Host) error {
+	return r.Update(ctx, host)
 }
 
 func (r *fakeHostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, error) {

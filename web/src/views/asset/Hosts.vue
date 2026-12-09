@@ -18,6 +18,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <el-button v-if="userHasEditPermission" @click="handleOpenQuickSync" class="terminal-button">
+          <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
+          同步云主机
+        </el-button>
         <el-button @click="handleOpenTerminal" class="terminal-button">
           <el-icon style="margin-right: 6px;"><Monitor /></el-icon>
           终端
@@ -45,6 +49,10 @@
               <el-dropdown-item command="cloud">
                 <el-icon><Cloudy /></el-icon>
                 云主机导入
+              </el-dropdown-item>
+              <el-dropdown-item command="cloud-sync">
+                <el-icon><Refresh /></el-icon>
+                云账号一键同步
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -143,7 +151,7 @@
           <div class="filter-inputs">
             <el-input
               v-model="searchForm.keyword"
-              placeholder="搜索主机名/IP..."
+              placeholder="搜索主机名/内网IP/EIP/实例ID..."
               clearable
               class="filter-input"
               @input="handleSearch"
@@ -154,10 +162,40 @@
             </el-input>
 
             <el-select
+              v-model="searchForm.type"
+              placeholder="主机类型"
+              clearable
+              class="filter-input"
+              style="width: 140px;"
+              @change="handleSearch"
+            >
+              <el-option label="云主机" value="cloud" />
+              <el-option label="自建主机" value="self" />
+            </el-select>
+
+            <el-select
+              v-model="searchForm.cloudAccountId"
+              placeholder="所属云账号"
+              clearable
+              filterable
+              class="filter-input"
+              style="width: 180px;"
+              @change="handleSearch"
+            >
+              <el-option
+                v-for="acc in cloudAccountList"
+                :key="acc.id"
+                :label="acc.name"
+                :value="acc.id"
+              />
+            </el-select>
+
+            <el-select
               v-model="searchForm.status"
               placeholder="主机状态"
               clearable
               class="filter-input"
+              style="width: 130px;"
               @change="handleSearch"
             >
               <el-option label="在线" :value="1" />
@@ -208,20 +246,22 @@
             @selection-change="handleHostSelectionChange"
           >
             <el-table-column type="selection" width="55" fixed="left" />
-            <el-table-column label="主机" prop="name" width="270" fixed="left">
+            <el-table-column label="主机" prop="name" width="290" fixed="left">
               <template #default="{ row }">
                 <div class="hostname-cell" @click="handleShowHostDetail(row)">
                   <div class="host-avatar" :class="`host-status-${row.status}`">
                     <el-icon><Monitor /></el-icon>
                   </div>
                   <div class="host-info">
-                    <div class="hostname hostname-clickable" :title="row.name">{{ row.name }}</div>
-                    <div class="host-meta" :title="`${row.ip}:${row.port}`">
+                    <div class="hostname hostname-clickable" :title="row.cloudInstanceId ? `${row.name} (${row.cloudInstanceId})` : row.name">{{ row.name }}</div>
+                    <div class="host-meta tabular-nums" :title="row.eip && row.eip !== row.ip ? `内网: ${row.ip}:${row.port} | EIP: ${row.eip}` : `${row.ip}:${row.port}`">
                       <span class="ip">{{ row.ip }}</span>
                       <span class="port">:{{ row.port }}</span>
-                      <span v-if="row.eip" class="eip-badge" :title="'弹性EIP: ' + row.eip">
-                        <el-tag size="small" type="success" effect="plain" style="margin-left: 6px; font-size: 11px; padding: 0 4px; height: 18px; line-height: 16px;">EIP: {{ row.eip }}</el-tag>
-                      </span>
+                    </div>
+                    <div v-if="row.eip && row.eip !== row.ip" class="host-eip-line tabular-nums">
+                      <el-tag size="small" type="success" effect="plain" class="eip-mini-tag">
+                        EIP {{ row.eip }}
+                      </el-tag>
                     </div>
                   </div>
                 </div>
@@ -253,28 +293,37 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="类型" width="96" align="center">
+            <el-table-column label="类型" width="136" align="center">
               <template #default="{ row }">
-                <el-tag v-if="row.type === 'cloud'" :icon="Cloudy" size="small" type="warning">
-                  {{ row.cloudProviderText || '云主机' }}
-                </el-tag>
-                <el-tag v-else :icon="Monitor" size="small" type="info">
-                  自建
-                </el-tag>
+                <div class="type-cell">
+                  <el-tag v-if="row.type === 'cloud'" :icon="Cloudy" size="small" type="warning">
+                    {{ row.cloudProviderText || '云主机' }}
+                  </el-tag>
+                  <el-tag v-else :icon="Monitor" size="small" type="info">
+                    自建
+                  </el-tag>
+                  <span v-if="row.cloudAccountName" class="cloud-account-sub" :title="row.cloudAccountName">
+                    {{ row.cloudAccountName }}
+                  </span>
+                </div>
               </template>
             </el-table-column>
 
             <el-table-column label="CPU" min-width="150" align="center">
               <template #default="{ row }">
                 <div class="resource-cell">
-                  <div v-if="row.cpuCores" class="resource-info">
-                    <span class="resource-label">{{ row.cpuCores }}核</span>
+                  <div v-if="row.cpuCores && hasRealtimeMetrics(row)" class="resource-info">
+                    <span class="resource-label tabular-nums">{{ row.cpuCores }}核</span>
                     <el-progress
                       :percentage="row.cpuUsage ? parseFloat(row.cpuUsage.toFixed(1)) : 0"
                       :color="getUsageColor(row.cpuUsage)"
                       :stroke-width="5"
                       :show-text="true"
                     />
+                  </div>
+                  <div v-else-if="row.cpuCores" class="spec-only-cell tabular-nums">
+                    <span class="spec-only-value">{{ row.cpuCores }}核</span>
+                    <el-tag size="small" type="info" effect="plain" class="spec-badge">云规格</el-tag>
                   </div>
                   <span v-else class="text-muted">-</span>
                 </div>
@@ -284,14 +333,18 @@
             <el-table-column label="内存" min-width="190" align="center">
               <template #default="{ row }">
                 <div class="resource-cell">
-                  <div v-if="row.memoryTotal" class="resource-info">
-                    <span class="resource-label resource-compact">{{ formatBytesCompact(row.memoryUsed) }} / {{ formatBytesCompact(row.memoryTotal) }}</span>
+                  <div v-if="row.memoryTotal && hasRealtimeMetrics(row)" class="resource-info">
+                    <span class="resource-label resource-compact tabular-nums">{{ formatBytesCompact(row.memoryUsed) }} / {{ formatBytesCompact(row.memoryTotal) }}</span>
                     <el-progress
                       :percentage="row.memoryUsage ? parseFloat(row.memoryUsage.toFixed(1)) : 0"
                       :color="getUsageColor(row.memoryUsage)"
                       :stroke-width="5"
                       :show-text="true"
                     />
+                  </div>
+                  <div v-else-if="row.memoryTotal" class="spec-only-cell tabular-nums">
+                    <span class="spec-only-value">{{ formatBytesCompact(row.memoryTotal) }}</span>
+                    <el-tag size="small" type="info" effect="plain" class="spec-badge">云规格</el-tag>
                   </div>
                   <span v-else class="text-muted">-</span>
                 </div>
@@ -301,14 +354,18 @@
             <el-table-column label="磁盘" min-width="190" align="center">
               <template #default="{ row }">
                 <div class="resource-cell">
-                  <div v-if="row.diskTotal" class="resource-info">
-                    <span class="resource-label resource-compact">{{ formatBytesCompact(row.diskUsed) }} / {{ formatBytesCompact(row.diskTotal) }}</span>
+                  <div v-if="row.diskTotal && hasRealtimeMetrics(row)" class="resource-info">
+                    <span class="resource-label resource-compact tabular-nums">{{ formatBytesCompact(row.diskUsed) }} / {{ formatBytesCompact(row.diskTotal) }}</span>
                     <el-progress
                       :percentage="row.diskUsage ? parseFloat(row.diskUsage.toFixed(1)) : 0"
                       :color="getUsageColor(row.diskUsage)"
                       :stroke-width="5"
                       :show-text="true"
                     />
+                  </div>
+                  <div v-else-if="row.diskTotal" class="spec-only-cell tabular-nums">
+                    <span class="spec-only-value">{{ formatBytesCompact(row.diskTotal) }}</span>
+                    <el-tag size="small" type="info" effect="plain" class="spec-badge">云规格</el-tag>
                   </div>
                   <span v-else class="text-muted">-</span>
                 </div>
@@ -595,7 +652,11 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12"></el-col>
+          <el-col :span="12">
+            <el-form-item label="弹性EIP">
+              <el-input v-model="hostForm.eip" placeholder="可选，如：10.68.x.x" />
+            </el-form-item>
+          </el-col>
         </el-row>
 
         <el-row :gutter="20">
@@ -734,6 +795,24 @@
                   </span>
                 </div>
                 <div class="info-row">
+                  <span class="info-label">内网IP</span>
+                  <span class="info-value tabular-nums">{{ hostDetail.ip }}</span>
+                </div>
+                <div class="info-row" v-if="hostDetail.eip && hostDetail.eip !== hostDetail.ip">
+                  <span class="info-label">弹性EIP</span>
+                  <span class="info-value tabular-nums">
+                    <el-tag size="small" type="success" effect="plain">{{ hostDetail.eip }}</el-tag>
+                  </span>
+                </div>
+                <div class="info-row" v-if="hostDetail.cloudAccountName">
+                  <span class="info-label">所属云账号</span>
+                  <span class="info-value">{{ hostDetail.cloudAccountName }}</span>
+                </div>
+                <div class="info-row" v-if="hostDetail.cloudInstanceId">
+                  <span class="info-label">云实例ID</span>
+                  <span class="info-value tabular-nums">{{ hostDetail.cloudInstanceId }}</span>
+                </div>
+                <div class="info-row">
                   <span class="info-label">SSH用户</span>
                   <span class="info-value">{{ hostDetail.sshUser }}</span>
                 </div>
@@ -863,13 +942,16 @@
           <HostLogCollection :host="hostDetail" />
 
           <!-- 资源信息 -->
-          <div class="resource-section" v-if="hostDetail.cpuCores || hostDetail.memoryTotal">
+          <div class="resource-section" v-if="hostDetail.cpuCores || hostDetail.memoryTotal || hostDetail.diskTotal">
             <div class="info-card resource-card-wrapper">
               <div class="info-card-header">
                 <div class="info-icon info-icon-resource">
                   <el-icon><DataLine /></el-icon>
                 </div>
                 <span class="info-card-title">资源信息</span>
+                <el-tag v-if="!hasRealtimeMetrics(hostDetail)" size="small" type="info" effect="plain" style="margin-left: auto;">
+                  云平台同步规格（配置SSH凭证后可采集实时使用率）
+                </el-tag>
               </div>
               <div class="info-card-body">
                 <div class="resource-grid">
@@ -880,8 +962,8 @@
                       <span>CPU</span>
                     </div>
                     <div class="resource-card-body">
-                      <div class="resource-value">{{ hostDetail.cpuCores }}核</div>
-                      <div class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.cpuUsage)}`">
+                      <div class="resource-value tabular-nums">{{ hostDetail.cpuCores ? `${hostDetail.cpuCores}核` : '-' }}</div>
+                      <div v-if="hasRealtimeMetrics(hostDetail)" class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.cpuUsage)}`">
                         <el-progress
                           :percentage="hostDetail.cpuUsage ? parseFloat(hostDetail.cpuUsage.toFixed(1)) : 0"
                           :color="getUsageColor(hostDetail.cpuUsage)"
@@ -890,6 +972,7 @@
                         />
                         <span class="usage-text" :class="getUsageLevel(hostDetail.cpuUsage)">{{ hostDetail.cpuUsage ? hostDetail.cpuUsage.toFixed(1) : '-' }}%</span>
                       </div>
+                      <div v-else class="text-muted" style="font-size: 12px;">待采集实时使用率</div>
                     </div>
                   </div>
                   <!-- 内存 -->
@@ -899,8 +982,8 @@
                       <span>内存</span>
                     </div>
                     <div class="resource-card-body">
-                      <div class="resource-value">{{ formatBytes(hostDetail.memoryTotal) }}</div>
-                      <div class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.memoryUsage)}`">
+                      <div class="resource-value tabular-nums">{{ hostDetail.memoryTotal ? formatBytes(hostDetail.memoryTotal) : '-' }}</div>
+                      <div v-if="hasRealtimeMetrics(hostDetail)" class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.memoryUsage)}`">
                         <el-progress
                           :percentage="hostDetail.memoryUsage ? parseFloat(hostDetail.memoryUsage.toFixed(1)) : 0"
                           :color="getUsageColor(hostDetail.memoryUsage)"
@@ -909,6 +992,7 @@
                         />
                         <span class="usage-text" :class="getUsageLevel(hostDetail.memoryUsage)">{{ hostDetail.memoryUsage ? hostDetail.memoryUsage.toFixed(1) : '-' }}%</span>
                       </div>
+                      <div v-else class="text-muted" style="font-size: 12px;">待采集实时使用率</div>
                     </div>
                   </div>
                   <!-- 磁盘 -->
@@ -918,8 +1002,8 @@
                       <span>磁盘</span>
                     </div>
                     <div class="resource-card-body">
-                      <div class="resource-value">{{ formatBytes(hostDetail.diskTotal) }}</div>
-                      <div class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.diskUsage)}`">
+                      <div class="resource-value tabular-nums">{{ hostDetail.diskTotal ? formatBytes(hostDetail.diskTotal) : '-' }}</div>
+                      <div v-if="hasRealtimeMetrics(hostDetail)" class="resource-usage" :class="`usage-${getUsageLevel(hostDetail.diskUsage)}`">
                         <el-progress
                           :percentage="hostDetail.diskUsage ? parseFloat(hostDetail.diskUsage.toFixed(1)) : 0"
                           :color="getUsageColor(hostDetail.diskUsage)"
@@ -928,6 +1012,7 @@
                         />
                         <span class="usage-text" :class="getUsageLevel(hostDetail.diskUsage)">{{ hostDetail.diskUsage ? hostDetail.diskUsage.toFixed(1) : '-' }}%</span>
                       </div>
+                      <div v-else class="text-muted" style="font-size: 12px;">待采集实时使用率</div>
                     </div>
                   </div>
                 </div>
@@ -1187,16 +1272,15 @@
               :props="{ value: 'id', label: 'name', children: 'children' }"
               clearable
               check-strictly
-              placeholder="请选择分组"
+              placeholder="可选，不选则归入未分组"
             />
           </el-form-item>
         </el-form>
 
         <el-alert title="提示" type="info" :closable="false">
           <ul style="margin: 8px 0 0 0; padding-left: 20px;">
-            <li>请先添加云平台账号（Access Key / Secret Key）</li>
-            <li>系统将自动获取该账号下指定区域的ECS实例</li>
-            <li>支持阿里云、腾讯云等主流云厂商</li>
+            <li>支持 UCloud/专有云、阿里云、腾讯云账号拉取云主机实例</li>
+            <li>UCloud 专有云支持选择「全部地域」，自动融合弹性 EIP、规格、操作系统与业务组标签</li>
           </ul>
         </el-alert>
       </div>
@@ -1204,32 +1288,85 @@
       <!-- 步骤2: 选择主机 -->
       <div v-if="cloudImportStep === 1" class="cloud-step-content">
         <div class="step-header">
-          <span>找到 {{ cloudHostList.length }} 台云主机，请选择要导入的主机</span>
-          <el-checkbox v-model="selectAllCloudHosts" @change="handleSelectAllCloudHosts">全选</el-checkbox>
+          <span>找到 {{ filteredCloudHostList.length }} 台云主机<span v-if="cloudHostKeyword">（共 {{ cloudHostList.length }} 台）</span>，请选择要导入的主机</span>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <el-input
+              v-model="cloudHostKeyword"
+              placeholder="过滤名称 / IP / EIP / 实例ID / 业务组"
+              clearable
+              size="small"
+              style="width: 240px;"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-checkbox v-model="selectAllCloudHosts" @change="handleSelectAllCloudHosts">全选</el-checkbox>
+          </div>
         </div>
 
         <el-table
-          :data="cloudHostList"
+          ref="cloudHostTableRef"
+          :data="filteredCloudHostList"
           v-loading="loadingCloudHosts"
           @selection-change="handleCloudHostSelectionChange"
           max-height="400"
         >
-          <el-table-column type="selection" width="55" />
-          <el-table-column label="实例名称" prop="name" min-width="150" />
-          <el-table-column label="实例ID" prop="instanceId" min-width="180" />
-          <el-table-column label="公网IP" prop="publicIp" min-width="140" />
-          <el-table-column label="私网IP" prop="privateIp" min-width="140" />
-          <el-table-column label="操作系统" prop="os" min-width="150" show-overflow-tooltip />
-          <el-table-column label="状态" width="80">
+          <el-table-column type="selection" width="46" />
+          <el-table-column label="实例名称 / ID" min-width="190" show-overflow-tooltip>
             <template #default="{ row }">
-              <el-tag :type="row.status === 'Running' ? 'success' : 'info'" size="small">
-                {{ row.status }}
+              <div style="font-weight: 500; color: #18181B;">{{ row.name || row.instanceId }}</div>
+              <div class="tabular-nums" style="font-size: 12px; color: #71717A;">{{ row.instanceId }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="IP地址（内网 / EIP）" min-width="175">
+            <template #default="{ row }">
+              <div class="tabular-nums" style="font-size: 12px; line-height: 1.5;">
+                <div v-if="row.privateIp">内网: {{ row.privateIp }}</div>
+                <div v-if="row.publicIp && row.publicIp !== row.privateIp" style="color: #16a34a;">EIP: {{ row.publicIp }}</div>
+                <span v-if="!row.privateIp && !row.publicIp" class="text-muted">-</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="规格（CPU/内存/磁盘）" min-width="155">
+            <template #default="{ row }">
+              <div class="tabular-nums" style="font-size: 12px; line-height: 1.5;">
+                <div v-if="row.cpu || row.memoryMb">
+                  {{ row.cpu ? `${row.cpu}核` : '-' }} / {{ formatCloudMemoryMB(row.memoryMb) }}
+                </div>
+                <div v-if="row.diskGb" style="color: #71717A;">磁盘 {{ row.diskGb }} GB</div>
+                <span v-if="!row.cpu && !row.memoryMb && !row.diskGb" class="text-muted">-</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="地域 / 业务组" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">
+              <div style="font-size: 12px; line-height: 1.5;">
+                <div v-if="row.zone || row.region">{{ row.zone || row.region }}</div>
+                <div v-if="row.tag || row.projectName" style="color: #71717A;">
+                  {{ [row.tag, row.projectName].filter(Boolean).join(' · ') }}
+                </div>
+                <span v-if="!row.zone && !row.region && !row.tag && !row.projectName" class="text-muted">-</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作系统" prop="os" min-width="140" show-overflow-tooltip />
+          <el-table-column label="状态" width="90" align="center">
+            <template #default="{ row }">
+              <el-tag :type="getCloudStatusType(row.status)" size="small">
+                {{ getCloudStatusText(row.status) }}
               </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="纳管状态" width="90" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.imported" type="success" effect="plain" size="small">已入库</el-tag>
+              <el-tag v-else type="info" effect="plain" size="small">未导入</el-tag>
             </template>
           </el-table-column>
         </el-table>
 
-        <el-empty v-if="cloudHostList.length === 0 && !loadingCloudHosts" description="暂无云主机数据" />
+        <el-empty v-if="filteredCloudHostList.length === 0 && !loadingCloudHosts" description="暂无云主机数据" />
       </div>
 
       <!-- 步骤3: 确认导入 -->
@@ -1239,7 +1376,7 @@
             <div class="import-summary">
               <el-descriptions :column="1" border>
                 <el-descriptions-item label="云平台账号">{{ selectedCloudAccount?.name }}</el-descriptions-item>
-                <el-descriptions-item label="目标分组">{{ selectedCloudGroup?.name }}</el-descriptions-item>
+                <el-descriptions-item label="目标分组">{{ selectedCloudGroup?.name || '未分组' }}</el-descriptions-item>
                 <el-descriptions-item label="待导入主机">{{ selectedCloudHosts.length }} 台</el-descriptions-item>
               </el-descriptions>
 
@@ -1361,12 +1498,16 @@
         </el-form-item>
 
         <el-form-item label="云厂商" prop="provider">
-          <el-select v-model="cloudAccountForm.provider" placeholder="请选择云厂商">
+          <el-select v-model="cloudAccountForm.provider" placeholder="请选择云厂商" style="width: 100%">
+            <el-option label="UCloud/专有云" value="ucloud" />
             <el-option label="阿里云" value="aliyun" />
             <el-option label="腾讯云" value="tencent" />
-            <el-option label="AWS" value="aws" />
-            <el-option label="华为云" value="huawei" />
+            <el-option label="京东云" value="jdcloud" />
           </el-select>
+        </el-form-item>
+
+        <el-form-item v-if="cloudAccountForm.provider === 'ucloud'" label="专有云网关">
+          <el-input v-model="cloudAccountForm.baseUrl" placeholder="如：https://api.cacs.changan.com.cn (公有云可留空)" clearable />
         </el-form-item>
 
         <el-form-item label="Access Key" prop="accessKey">
@@ -1389,6 +1530,99 @@
         <div class="dialog-footer">
           <el-button @click="showCloudAccountDialog = false">取消</el-button>
           <el-button class="black-button" @click="handleCloudAccountSubmit" :loading="cloudAccountSubmitting">确定</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 云账号一键同步对话框 -->
+    <el-dialog
+      v-model="quickSyncVisible"
+      title="同步云账号主机到主机管理"
+      width="640px"
+      :close-on-click-modal="!quickSyncLoading"
+      class="cloud-import-dialog responsive-dialog"
+    >
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <el-alert
+          type="info"
+          :closable="false"
+          show-icon
+          title="将自动调用已配置的云平台 API（如 UCloud 专有云），拉取云主机名称、内网 IP、弹性 EIP、CPU/内存/磁盘规格、系统与标签并写入主机管理。"
+        />
+
+        <el-form :model="quickSyncForm" label-width="110px">
+          <el-form-item label="云平台账号">
+            <el-select v-model="quickSyncForm.accountId" placeholder="全部已启用云账号（全量同步）" clearable filterable style="width: 100%">
+              <el-option
+                v-for="account in enabledCloudAccounts"
+                :key="account.id"
+                :label="`${account.name} (${account.providerText})`"
+                :value="account.id"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="目标分组">
+            <el-tree-select
+              v-model="quickSyncForm.groupId"
+              :data="groupTreeOptions"
+              :props="{ value: 'id', label: 'name', children: 'children' }"
+              clearable
+              check-strictly
+              placeholder="可选：新同步主机归入该分组，已有主机保留原分组"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-form>
+
+        <div v-if="quickSyncResult" class="quick-sync-result">
+          <div class="quick-sync-grid">
+            <div class="quick-sync-stat">
+              <div class="quick-sync-val tabular-nums">{{ quickSyncResult.totalFetched ?? quickSyncResult.syncedCount ?? 0 }}</div>
+              <div class="quick-sync-lbl">API拉取主机</div>
+            </div>
+            <div class="quick-sync-stat">
+              <div class="quick-sync-val tabular-nums" style="color: #10B981;">{{ quickSyncResult.createdCount ?? 0 }}</div>
+              <div class="quick-sync-lbl">新增入库</div>
+            </div>
+            <div class="quick-sync-stat">
+              <div class="quick-sync-val tabular-nums" style="color: #0EA5E9;">{{ quickSyncResult.updatedCount ?? 0 }}</div>
+              <div class="quick-sync-lbl">存量更新</div>
+            </div>
+            <div class="quick-sync-stat">
+              <div class="quick-sync-val tabular-nums" :style="{ color: (quickSyncResult.failedCount ?? 0) > 0 ? '#EF4444' : '#71717A' }">
+                {{ quickSyncResult.failedCount ?? 0 }}
+              </div>
+              <div class="quick-sync-lbl">失败数</div>
+            </div>
+          </div>
+          <el-table
+            v-if="quickSyncResult.accounts && quickSyncResult.accounts.length > 0"
+            :data="quickSyncResult.accounts"
+            size="small"
+            max-height="220"
+            border
+            style="margin-top: 12px;"
+          >
+            <el-table-column label="云账号" prop="name" min-width="140" show-overflow-tooltip />
+            <el-table-column label="状态" width="76" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.status === '成功' ? 'success' : 'danger'" size="small">{{ row.status }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="拉取" prop="fetched" width="66" align="center" />
+            <el-table-column label="新增" prop="created" width="66" align="center" />
+            <el-table-column label="更新" prop="updated" width="66" align="center" />
+            <el-table-column label="说明" prop="error" min-width="140" show-overflow-tooltip />
+          </el-table>
+        </div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="quickSyncVisible = false" :disabled="quickSyncLoading">关闭</el-button>
+          <el-button class="black-button" @click="handleExecuteQuickSync" :loading="quickSyncLoading">
+            {{ quickSyncResult ? '再次同步' : '开始同步' }}
+          </el-button>
         </div>
       </template>
     </el-dialog>
@@ -1510,6 +1744,8 @@ import {
   importFromCloud,
   getCloudRegions,
   getCloudInstances,
+  syncCloudAccount,
+  syncAllCloudAccounts,
   collectHostInfo,
   testHostConnection,
   batchCollectHostInfo,
@@ -1519,7 +1755,6 @@ import {
   getAgentInstallCommand,
   revokeHostAgent
 } from '@/api/host'
-import type { CloudInstanceVO, CloudRegionVO } from '@/api/host'
 import { PERMISSION, hasPermission } from '@/utils/permission'
 import { getUserHostPermissions } from '@/api/assetPermission'
 import { useUserStore } from '@/stores/user'
@@ -1607,6 +1842,8 @@ const cloudAccountList = ref([])
 // 搜索表单
 const searchForm = reactive({
   keyword: '',
+  type: '' as string,
+  cloudAccountId: undefined as number | undefined,
   status: undefined as number | undefined
 })
 
@@ -1648,6 +1885,7 @@ const hostForm = reactive({
   cloudAccountId: null as number | null,
   sshUser: 'root',
   ip: '',
+  eip: '',
   port: 22,
   credentialId: null as number | null,
   sshPassword: '',
@@ -1669,7 +1907,8 @@ const credentialForm = reactive({
 // 云平台账号表单
 const cloudAccountForm = reactive({
   name: '',
-  provider: 'aliyun',
+  provider: 'ucloud',
+  baseUrl: '',
   accessKey: '',
   secretKey: '',
   region: '',
@@ -1692,10 +1931,76 @@ const cloudImportForm = reactive({
   groupId: null as number | null
 })
 const cloudHostList = ref<any[]>([])
+const cloudHostTableRef = ref()
+const cloudHostKeyword = ref('')
 const selectedCloudHosts = ref<any[]>([])
 const selectAllCloudHosts = ref(false)
 const cloudRegions = ref<any[]>([])
 const loadingCloudRegions = ref(false)
+
+// 快速同步云主机弹窗
+const quickSyncVisible = ref(false)
+const quickSyncLoading = ref(false)
+const quickSyncResult = ref<any>(null)
+const quickSyncForm = reactive({
+  accountId: undefined as number | undefined,
+  groupId: null as number | null
+})
+
+const filteredCloudHostList = computed(() => {
+  const kw = cloudHostKeyword.value.trim().toLowerCase()
+  if (!kw) return cloudHostList.value
+  return cloudHostList.value.filter((item: any) =>
+    [item.name, item.instanceId, item.privateIp, item.publicIp, item.os, item.tag, item.projectName, item.zone]
+      .some((field) => String(field || '').toLowerCase().includes(kw))
+  )
+})
+
+const formatCloudMemoryMB = (mb?: number) => {
+  if (!mb || mb <= 0) return '-'
+  if (mb >= 1024) {
+    const gb = mb / 1024
+    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`
+  }
+  return `${mb} MB`
+}
+
+const getCloudStatusType = (status?: string) => {
+  const s = String(status || '').toLowerCase()
+  if (s === 'running') return 'success'
+  if (s === 'starting' || s === 'stopping') return 'warning'
+  if (s === 'deleted') return 'danger'
+  return 'info'
+}
+
+const getCloudStatusText = (status?: string) => {
+  const s = String(status || '').toLowerCase()
+  const map: Record<string, string> = {
+    running: '运行中',
+    starting: '启动中',
+    stopping: '停止中',
+    stopped: '已停止',
+    deleted: '已删除'
+  }
+  return map[s] || status || '未知'
+}
+
+const hasRealtimeMetrics = (row: any) => {
+  if (!row) return false
+  return Boolean(row.lastSeen || row.agentLastCollectAt || Number(row.cpuUsage) > 0 || Number(row.memoryUsed) > 0 || Number(row.diskUsed) > 0)
+}
+
+const findGroupById = (nodes: any[], id: number | null): any => {
+  if (!id || !Array.isArray(nodes)) return null
+  for (const node of nodes) {
+    if (node.id === id) return node
+    if (node.children?.length) {
+      const found = findGroupById(node.children, id)
+      if (found) return found
+    }
+  }
+  return null
+}
 
 // 主机批量选择
 const selectedHosts = ref<any[]>([])
@@ -1974,6 +2279,12 @@ const loadHostList = async () => {
       page: hostPagination.page,
       pageSize: hostPagination.pageSize,
       keyword: searchForm.keyword || undefined
+    }
+    if (searchForm.type) {
+      params.type = searchForm.type
+    }
+    if (searchForm.cloudAccountId) {
+      params.cloudAccountId = searchForm.cloudAccountId
     }
     if (searchForm.status !== undefined) {
       params.status = searchForm.status
@@ -2273,6 +2584,8 @@ const handleSearch = () => {
 // 重置
 const handleReset = () => {
   searchForm.keyword = ''
+  searchForm.type = ''
+  searchForm.cloudAccountId = undefined
   searchForm.status = undefined
   clearGroupSelection()
 }
@@ -2285,6 +2598,43 @@ const handleImportCommand = (command: string) => {
     handleExcelImport()
   } else if (command === 'cloud') {
     handleCloudImport()
+  } else if (command === 'cloud-sync') {
+    handleOpenQuickSync()
+  }
+}
+
+const handleOpenQuickSync = () => {
+  quickSyncResult.value = null
+  quickSyncForm.accountId = undefined
+  quickSyncForm.groupId = selectedGroup.value?.id || null
+  quickSyncVisible.value = true
+}
+
+const handleExecuteQuickSync = async () => {
+  quickSyncLoading.value = true
+  try {
+    const payload = quickSyncForm.groupId ? { groupId: quickSyncForm.groupId } : undefined
+    if (quickSyncForm.accountId) {
+      const res: any = await syncCloudAccount(quickSyncForm.accountId, payload)
+      quickSyncResult.value = res
+      ElMessage.success(res?.message || '同步完成')
+    } else {
+      const res: any = await syncAllCloudAccounts(payload)
+      quickSyncResult.value = {
+        totalFetched: res?.totalFetched ?? res?.totalSynced ?? 0,
+        createdCount: res?.totalCreated ?? 0,
+        updatedCount: res?.totalUpdated ?? 0,
+        failedCount: res?.totalFailed ?? 0,
+        accounts: res?.accounts || []
+      }
+      ElMessage.success(res?.message || '全量同步完成')
+    }
+    loadHostList()
+    loadGroupTree()
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.message || error.message || '同步失败')
+  } finally {
+    quickSyncLoading.value = false
   }
 }
 
@@ -2303,6 +2653,7 @@ const handleDirectImport = async () => {
     cloudAccountId: null,
     sshUser: 'root',
     ip: '',
+    eip: '',
     port: 22,
     credentialId: null,
     sshPassword: '',
@@ -2501,8 +2852,10 @@ const handleGetCloudHosts = async () => {
     // 调用真实的云平台API获取实例列表
     const res = await getCloudInstances(cloudImportForm.accountId!, cloudImportForm.region)
     cloudHostList.value = Array.isArray(res) ? res : []
+    cloudHostKeyword.value = ''
+    selectAllCloudHosts.value = false
     selectedCloudAccount.value = cloudAccountList.value.find(a => a.id === cloudImportForm.accountId)
-    selectedCloudGroup.value = groupTree.value.find((g: any) => g.id === cloudImportForm.groupId)
+    selectedCloudGroup.value = findGroupById(groupTree.value, cloudImportForm.groupId)
     cloudImportStep.value = 1
   } catch (error: any) {
     ElMessage.error(error.message || '获取云主机列表失败')
@@ -2555,13 +2908,19 @@ const handleBatchDelete = async () => {
 
 // 全选云主机
 const handleSelectAllCloudHosts = (checked: boolean) => {
-  // TODO: 实现全选逻辑
+  if (cloudHostTableRef.value) {
+    filteredCloudHostList.value.forEach((row: any) => {
+      cloudHostTableRef.value.toggleRowSelection(row, checked)
+    })
+  }
 }
 
 // 云主机导入关闭
 const handleCloudImportClose = () => {
   cloudImportStep.value = 0
   cloudHostList.value = []
+  cloudHostKeyword.value = ''
+  selectAllCloudHosts.value = false
   selectedCloudHosts.value = []
 }
 
@@ -2572,11 +2931,11 @@ const handleCloudImportSubmit = async () => {
     const data = {
       accountId: cloudImportForm.accountId,
       region: cloudImportForm.region,
-      groupId: cloudImportForm.groupId,
+      groupId: cloudImportForm.groupId || 0,
       instanceIds: selectedCloudHosts.value.map(h => h.instanceId)
     }
     await importFromCloud(data)
-    ElMessage.success('云主机导入成功')
+    ElMessage.success(`成功导入 ${selectedCloudHosts.value.length} 台云主机`)
     cloudImportVisible.value = false
     loadHostList()
     loadGroupTree()
@@ -2661,6 +3020,7 @@ const handleEditHost = async (row: any) => {
     cloudAccountId: row.cloudAccountId || null,
     sshUser: row.sshUser,
     ip: row.ip,
+    eip: row.eip || '',
     port: row.port,
     credentialId: row.credentialId,
     sshPassword: '',
@@ -2974,17 +3334,29 @@ watch(() => cloudImportForm.accountId, async (accountId) => {
     cloudRegions.value = []
     cloudImportForm.region = ''
     loadingCloudRegions.value = true
+    const account = cloudAccountList.value.find((a: any) => a.id === accountId)
     try {
       const res = await getCloudRegions(accountId)
-      cloudRegions.value = Array.isArray(res) ? res : []
-
-      // 如果账号有默认区域且在列表中，自动选中
-      const account = cloudAccountList.value.find((a: any) => a.id === accountId)
-      if (account?.region && cloudRegions.value.some((r: any) => r.value === account.region)) {
-        cloudImportForm.region = account.region
+      const apiRegions = Array.isArray(res) ? res : []
+      if (account?.provider === 'ucloud') {
+        cloudRegions.value = [
+          { value: 'all', label: '全部地域（自动扫描所有可用区与项目）' },
+          ...apiRegions
+        ]
+        cloudImportForm.region = 'all'
+      } else {
+        cloudRegions.value = apiRegions
+        if (account?.region && cloudRegions.value.some((r: any) => r.value === account.region)) {
+          cloudImportForm.region = account.region
+        }
       }
     } catch (error: any) {
-      ElMessage.error(error.message || '加载区域列表失败')
+      if (account?.provider === 'ucloud') {
+        cloudRegions.value = [{ value: 'all', label: '全部地域（自动扫描所有可用区与项目）' }]
+        cloudImportForm.region = 'all'
+      } else {
+        ElMessage.error(error.message || '加载区域列表失败')
+      }
     } finally {
       loadingCloudRegions.value = false
     }
@@ -3521,6 +3893,87 @@ onMounted(() => {
 
 .text-muted {
   color: #c0c4cc;
+}
+
+.host-eip-line {
+  margin-top: 2px;
+}
+
+.eip-mini-tag {
+  font-size: 11px;
+  padding: 0 5px;
+  height: 18px;
+  line-height: 16px;
+}
+
+.type-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.cloud-account-sub {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #71717A;
+}
+
+.spec-only-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.spec-only-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181B;
+}
+
+.spec-badge {
+  font-size: 10px;
+  height: 18px;
+  line-height: 16px;
+  padding: 0 4px;
+}
+
+.quick-sync-result {
+  padding: 14px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+}
+
+.quick-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-sync-stat {
+  background: #FFFFFF;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.quick-sync-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #18181B;
+  line-height: 1.2;
+}
+
+.quick-sync-lbl {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #71717A;
 }
 
 .pagination-wrapper {
@@ -5244,6 +5697,87 @@ onMounted(() => {
   width: 30px;
   height: 30px;
   border-radius: 7px;
+}
+
+.host-eip-line {
+  margin-top: 2px;
+}
+
+.eip-mini-tag {
+  font-size: 11px;
+  padding: 0 5px;
+  height: 18px;
+  line-height: 16px;
+}
+
+.type-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.cloud-account-sub {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #71717A;
+}
+
+.spec-only-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.spec-only-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181B;
+}
+
+.spec-badge {
+  font-size: 10px;
+  height: 18px;
+  line-height: 16px;
+  padding: 0 4px;
+}
+
+.quick-sync-result {
+  padding: 14px;
+  background: #FAFAFA;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+}
+
+.quick-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-sync-stat {
+  background: #FFFFFF;
+  border: 1px solid #E4E4E7;
+  border-radius: 6px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.quick-sync-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #18181B;
+  line-height: 1.2;
+}
+
+.quick-sync-lbl {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #71717A;
 }
 
 .pagination-wrapper {

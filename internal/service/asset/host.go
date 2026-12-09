@@ -387,6 +387,17 @@ func (s *HostService) ListHosts(c *gin.Context) {
 	keyword := c.Query("keyword")
 	collectMode := c.Query("collectMode")
 	agentStatus := c.Query("agentStatus")
+	hostType := c.Query("type")
+
+	// 支持云账号ID筛选
+	var cloudAccountID *uint
+	if cloudAccountIDStr := c.Query("cloudAccountId"); cloudAccountIDStr != "" {
+		id, err := strconv.ParseUint(cloudAccountIDStr, 10, 32)
+		if err == nil && id > 0 {
+			caid := uint(id)
+			cloudAccountID = &caid
+		}
+	}
 
 	// 支持分组ID筛选
 	var groupID *uint
@@ -421,7 +432,7 @@ func (s *HostService) ListHosts(c *gin.Context) {
 		}
 	}
 
-	hosts, total, err := s.hostUseCase.List(c.Request.Context(), page, pageSize, keyword, groupID, accessibleHostIDs, status, collectMode, agentStatus)
+	hosts, total, err := s.hostUseCase.List(c.Request.Context(), page, pageSize, keyword, groupID, accessibleHostIDs, status, collectMode, agentStatus, hostType, cloudAccountID)
 	if err != nil {
 		response.ErrorCode(c, http.StatusInternalServerError, "查询失败: "+err.Error())
 		return
@@ -784,14 +795,10 @@ func (s *HostService) GetCloudInstances(c *gin.Context) {
 		return
 	}
 
-	// 从查询参数获取区域
-	region := c.Query("region")
-	if region == "" {
-		response.ErrorCode(c, http.StatusBadRequest, "请指定区域")
-		return
-	}
+	// 从查询参数获取区域（UCloud 专有云允许为空或 "all"，表示全地域扫描）
+	region := strings.TrimSpace(c.Query("region"))
 
-	instances, err := s.cloudUseCase.GetInstances(c.Request.Context(), uint(id), region)
+	instances, err := s.cloudUseCase.GetInstances(c.Request.Context(), uint(id), region, s.hostUseCase)
 	if err != nil {
 		response.ErrorCode(c, http.StatusInternalServerError, "获取实例列表失败: "+err.Error())
 		return
@@ -878,15 +885,18 @@ func (s *HostService) SyncCloudAccount(c *gin.Context) {
 	}
 	_ = c.ShouldBindJSON(&req)
 
-	synced, err := s.cloudUseCase.SyncCloudAccountHosts(c.Request.Context(), uint(id), req.GroupID, s.hostUseCase)
+	res, err := s.cloudUseCase.SyncCloudAccountHostsDetailed(c.Request.Context(), uint(id), req.GroupID, s.hostUseCase)
 	if err != nil {
 		response.ErrorCode(c, http.StatusInternalServerError, "同步失败: "+err.Error())
 		return
 	}
 
-	response.SuccessWithMessage(c, fmt.Sprintf("同步成功，已同步 %d 台云主机", synced), gin.H{
-		"syncedCount": synced,
-	})
+	msg := fmt.Sprintf("同步完成：共拉取 %d 台，新增 %d 台，更新 %d 台", res.TotalFetched, res.CreatedCount, res.UpdatedCount)
+	if res.FailedCount > 0 {
+		msg = fmt.Sprintf("%s，失败 %d 台", msg, res.FailedCount)
+	}
+
+	response.SuccessWithMessage(c, msg, res)
 }
 
 // SyncAllCloudAccounts 一键同步所有启用的云账号主机
@@ -899,6 +909,11 @@ func (s *HostService) SyncCloudAccount(c *gin.Context) {
 // @Success 200 {object} response.Response "全部同步完成"
 // @Router /api/v1/cloud-accounts/sync-all [post]
 func (s *HostService) SyncAllCloudAccounts(c *gin.Context) {
+	var req struct {
+		GroupID uint `json:"groupId"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
 	accounts, err := s.cloudUseCase.GetAll(c.Request.Context())
 	if err != nil {
 		response.ErrorCode(c, http.StatusInternalServerError, "获取云账号列表失败: "+err.Error())
@@ -906,29 +921,66 @@ func (s *HostService) SyncAllCloudAccounts(c *gin.Context) {
 	}
 
 	totalSynced := 0
+	totalFetched := 0
+	totalCreated := 0
+	totalUpdated := 0
+	totalFailed := 0
 	accountResults := make([]gin.H, 0)
 	for _, acc := range accounts {
-		synced, err := s.cloudUseCase.SyncCloudAccountHosts(c.Request.Context(), acc.ID, 0, s.hostUseCase)
+		if acc.Status == 0 {
+			continue
+		}
+		res, err := s.cloudUseCase.SyncCloudAccountHostsDetailed(c.Request.Context(), acc.ID, req.GroupID, s.hostUseCase)
 		status := "成功"
 		errMsg := ""
+		synced := 0
+		fetched := 0
+		created := 0
+		updated := 0
+		failed := 0
 		if err != nil {
 			status = "失败"
 			errMsg = err.Error()
-		} else {
+		} else if res != nil {
+			synced = res.SyncedCount
+			fetched = res.TotalFetched
+			created = res.CreatedCount
+			updated = res.UpdatedCount
+			failed = res.FailedCount
 			totalSynced += synced
+			totalFetched += fetched
+			totalCreated += created
+			totalUpdated += updated
+			totalFailed += failed
+			if failed > 0 && len(res.Errors) > 0 {
+				errMsg = strings.Join(res.Errors, "; ")
+			}
 		}
 		accountResults = append(accountResults, gin.H{
-			"id":     acc.ID,
-			"name":   acc.Name,
-			"synced": synced,
-			"status": status,
-			"error":  errMsg,
+			"id":      acc.ID,
+			"name":    acc.Name,
+			"synced":  synced,
+			"fetched": fetched,
+			"created": created,
+			"updated": updated,
+			"failed":  failed,
+			"status":  status,
+			"error":   errMsg,
 		})
 	}
 
-	response.SuccessWithMessage(c, fmt.Sprintf("全部云账号同步完成，共抓取入库 %d 台云主机", totalSynced), gin.H{
-		"totalSynced": totalSynced,
-		"accounts":    accountResults,
+	msg := fmt.Sprintf("全量同步完成：共处理 %d 个启用账号，拉取 %d 台，新增 %d 台，更新 %d 台", len(accountResults), totalFetched, totalCreated, totalUpdated)
+	if totalFailed > 0 {
+		msg = fmt.Sprintf("%s，失败 %d 台", msg, totalFailed)
+	}
+
+	response.SuccessWithMessage(c, msg, gin.H{
+		"totalSynced":  totalSynced,
+		"totalFetched": totalFetched,
+		"totalCreated": totalCreated,
+		"totalUpdated": totalUpdated,
+		"totalFailed":  totalFailed,
+		"accounts":     accountResults,
 	})
 }
 

@@ -75,8 +75,10 @@ export const importFromCloud = (data: any) => {
   return request.post('/api/v1/cloud-accounts/import', data)
 }
 
-export const getCloudInstances = (accountId: number, region: string) => {
-  return request.get(`/api/v1/cloud-accounts/${accountId}/instances`, { params: { region } })
+export const getCloudInstances = (accountId: number, region?: string) => {
+  return request.get(`/api/v1/cloud-accounts/${accountId}/instances`, {
+    params: region ? { region } : {}
+  })
 }
 
 export const getCloudRegions = (accountId: number) => {
@@ -158,15 +160,30 @@ export const deleteHostFile = (hostId: number, path: string) => {
 }
 
 // 一键同步云账号主机 (设置 120s 充裕超时)
-export const syncCloudAccount = (id: number) => {
-  return request.post(`/api/v1/cloud-accounts/${id}/sync`, {}, { timeout: 120000 })
+export const syncCloudAccount = (id: number, data?: { groupId?: number }) => {
+  return request.post<{
+    syncedCount: number
+    totalFetched: number
+    createdCount: number
+    updatedCount: number
+    failedCount: number
+    errors?: string[]
+  }>(`/api/v1/cloud-accounts/${id}/sync`, data || {}, { timeout: 120000 })
 }
 
 // 一键全量同步所有云账号主机 (设置 180s 充裕超时)
-export const syncAllCloudAccounts = () => {
-  return request.post<{ totalSynced: number; accounts: any[]; message: string }>(
+export const syncAllCloudAccounts = (data?: { groupId?: number }) => {
+  return request.post<{
+    totalSynced: number
+    totalFetched: number
+    totalCreated: number
+    totalUpdated: number
+    totalFailed: number
+    accounts: any[]
+    message?: string
+  }>(
     '/api/v1/cloud-accounts/sync-all',
-    {},
+    data || {},
     { timeout: 180000 }
   )
 }

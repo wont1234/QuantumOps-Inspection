@@ -132,6 +132,7 @@ func (uc *HostUseCase) Update(ctx context.Context, req *HostRequest) error {
 	host.CloudAccountID = req.CloudAccountID
 	host.SSHUser = req.SSHUser
 	host.IP = req.IP
+	host.EIP = req.EIP
 	host.Port = req.Port
 	host.CredentialID = req.CredentialID
 	host.Tags = req.Tags
@@ -206,7 +207,7 @@ func (uc *HostUseCase) GetByID(ctx context.Context, id uint) (*HostInfoVO, error
 	vo := uc.toInfoVO(host)
 
 	// 加载分组信息
-	if host.GroupID > 0 {
+	if host.GroupID > 0 && uc.groupRepo != nil {
 		group, err := uc.groupRepo.GetByID(ctx, host.GroupID)
 		if err == nil && group != nil {
 			vo.GroupName = group.Name
@@ -214,10 +215,17 @@ func (uc *HostUseCase) GetByID(ctx context.Context, id uint) (*HostInfoVO, error
 	}
 
 	// 加载凭证信息
-	if host.CredentialID > 0 {
+	if host.CredentialID > 0 && uc.credentialRepo != nil {
 		credential, err := uc.credentialRepo.GetByID(ctx, host.CredentialID)
 		if err == nil && credential != nil {
 			vo.Credential = uc.toCredentialVO(credential)
+		}
+	}
+
+	// 加载云账号名称
+	if host.CloudAccountID > 0 && uc.cloudRepo != nil {
+		if cloudAccount, err := uc.cloudRepo.GetByID(ctx, host.CloudAccountID); err == nil && cloudAccount != nil {
+			vo.CloudAccountName = cloudAccount.Name
 		}
 	}
 
@@ -225,7 +233,7 @@ func (uc *HostUseCase) GetByID(ctx context.Context, id uint) (*HostInfoVO, error
 }
 
 // List 分页查询主机列表
-func (uc *HostUseCase) List(ctx context.Context, page, pageSize int, keyword string, groupID *uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus string) ([]*HostInfoVO, int64, error) {
+func (uc *HostUseCase) List(ctx context.Context, page, pageSize int, keyword string, groupID *uint, accessibleHostIDs []uint, status *int, collectMode, agentStatus, hostType string, cloudAccountID *uint) ([]*HostInfoVO, int64, error) {
 	// 如果指定了分组ID，获取所有子孙分组ID
 	var groupIDs []uint
 	if groupID != nil && *groupID > 0 {
@@ -237,17 +245,32 @@ func (uc *HostUseCase) List(ctx context.Context, page, pageSize int, keyword str
 		}
 	}
 
-	hosts, total, err := uc.hostRepo.List(ctx, page, pageSize, keyword, groupIDs, accessibleHostIDs, status, collectMode, agentStatus)
+	hosts, total, err := uc.hostRepo.List(ctx, page, pageSize, keyword, groupIDs, accessibleHostIDs, status, collectMode, agentStatus, hostType, cloudAccountID)
 	if err != nil {
 		return nil, 0, err
+	}
+
+	// 批量构建云账号ID -> 名称映射，避免 N+1 查询
+	cloudAccountNameMap := make(map[uint]string)
+	if uc.cloudRepo != nil {
+		if accounts, accErr := uc.cloudRepo.GetAll(ctx); accErr == nil {
+			for _, acc := range accounts {
+				cloudAccountNameMap[acc.ID] = acc.Name
+			}
+		}
 	}
 
 	var vos []*HostInfoVO
 	for _, host := range hosts {
 		vo := uc.toInfoVO(host)
+		if host.CloudAccountID > 0 {
+			if accName, ok := cloudAccountNameMap[host.CloudAccountID]; ok {
+				vo.CloudAccountName = accName
+			}
+		}
 
 		// 加载分组信息
-		if host.GroupID > 0 {
+		if host.GroupID > 0 && uc.groupRepo != nil {
 			group, err := uc.groupRepo.GetByID(ctx, host.GroupID)
 			if err == nil && group != nil {
 				vo.GroupName = group.Name
@@ -255,7 +278,7 @@ func (uc *HostUseCase) List(ctx context.Context, page, pageSize int, keyword str
 		}
 
 		// 加载凭证信息
-		if host.CredentialID > 0 {
+		if host.CredentialID > 0 && uc.credentialRepo != nil {
 			credential, err := uc.credentialRepo.GetByID(ctx, host.CredentialID)
 			if err == nil && credential != nil {
 				vo.Credential = uc.toCredentialVO(credential)
@@ -344,6 +367,10 @@ func (uc *HostUseCase) toInfoVO(host *Host) *HostInfoVO {
 			cloudProviderText = "AWS"
 		case "huawei":
 			cloudProviderText = "华为云"
+		case "jdcloud":
+			cloudProviderText = "京东云"
+		case "ucloud":
+			cloudProviderText = "UCloud专有云"
 		default:
 			cloudProviderText = host.CloudProvider
 		}
@@ -371,6 +398,7 @@ func (uc *HostUseCase) toInfoVO(host *Host) *HostInfoVO {
 		CloudAccountID:      host.CloudAccountID,
 		SSHUser:             host.SSHUser,
 		IP:                  host.IP,
+		EIP:                 host.EIP,
 		Port:                host.Port,
 		CredentialID:        host.CredentialID,
 		Tags:                tags,
@@ -1134,6 +1162,7 @@ func (uc *CloudAccountUseCase) Update(ctx context.Context, req *CloudAccountRequ
 	if req.SecretKey != "" {
 		account.SecretKey = req.SecretKey
 	}
+	account.BaseURL = req.BaseURL
 	account.Region = req.Region
 	account.Description = req.Description
 	account.Status = req.Status
@@ -1223,10 +1252,15 @@ func (uc *CloudAccountUseCase) GetRegions(ctx context.Context, accountID uint) (
 }
 
 // GetInstances 获取云平台的实例列表
-func (uc *CloudAccountUseCase) GetInstances(ctx context.Context, accountID uint, region string) ([]*CloudInstanceVO, error) {
+func (uc *CloudAccountUseCase) GetInstances(ctx context.Context, accountID uint, region string, hostUseCase *HostUseCase) ([]*CloudInstanceVO, error) {
 	account, err := uc.repo.GetByID(ctx, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("云平台账号不存在")
+	}
+
+	// 非 UCloud 厂商需要明确指定区域
+	if account.Provider != "ucloud" && strings.TrimSpace(region) == "" {
+		return nil, fmt.Errorf("请指定区域")
 	}
 
 	// 根据不同的云厂商调用不同的SDK获取实例列表
@@ -1247,16 +1281,42 @@ func (uc *CloudAccountUseCase) GetInstances(ctx context.Context, accountID uint,
 		return nil, fmt.Errorf("获取云主机列表失败: %w", err)
 	}
 
-	// 转换为VO
+	// 转换为VO并标记是否已导入主机管理
 	var vos []*CloudInstanceVO
 	for _, inst := range instances {
+		imported := false
+		if hostUseCase != nil && hostUseCase.hostRepo != nil {
+			if existing, findErr := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, inst.InstanceID); findErr == nil && existing != nil {
+				imported = true
+			} else if inst.PrivateIP != "" {
+				if existing, findErr := hostUseCase.hostRepo.GetByIP(ctx, inst.PrivateIP); findErr == nil && existing != nil {
+					imported = true
+				}
+			} else if inst.PublicIP != "" {
+				if existing, findErr := hostUseCase.hostRepo.GetByIP(ctx, inst.PublicIP); findErr == nil && existing != nil {
+					imported = true
+				}
+			}
+		}
 		vos = append(vos, &CloudInstanceVO{
-			InstanceID: inst.InstanceID,
-			Name:       inst.Name,
-			PublicIP:   inst.PublicIP,
-			PrivateIP:  inst.PrivateIP,
-			OS:         inst.OS,
-			Status:     inst.Status,
+			InstanceID:  inst.InstanceID,
+			Name:        inst.Name,
+			Hostname:    inst.Hostname,
+			PublicIP:    inst.PublicIP,
+			PrivateIP:   inst.PrivateIP,
+			OS:          inst.OS,
+			Arch:        inst.Arch,
+			Status:      inst.Status,
+			Region:      inst.Region,
+			Zone:        inst.Zone,
+			CPU:         inst.CPU,
+			MemoryMB:    inst.MemoryMB,
+			DiskGB:      inst.DiskGB,
+			Tag:         inst.Tag,
+			ProjectName: inst.ProjectName,
+			MachineType: inst.MachineType,
+			Remark:      inst.Remark,
+			Imported:    imported,
 		})
 	}
 
@@ -1313,8 +1373,10 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 		return fmt.Errorf("云平台账号不存在")
 	}
 
-	// 根据不同的云厂商调用不同的SDK获取实例列表
-	// 这里先实现阿里云的导入
+	if account.Provider != "ucloud" && strings.TrimSpace(req.Region) == "" {
+		return fmt.Errorf("请指定区域")
+	}
+
 	var instances []CloudInstance
 
 	switch account.Provider {
@@ -1332,106 +1394,18 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 		return fmt.Errorf("获取云主机列表失败: %w", err)
 	}
 
-	// 批量导入主机
-	successCount := 0
-	var importErrors []string
-
+	// 过滤出需要导入的实例
+	targetInstances := make([]CloudInstance, 0, len(instances))
 	for _, instance := range instances {
-		// 如果指定了实例ID列表，只导入指定的实例
 		if len(req.InstanceIDs) > 0 && !utils.Contains(req.InstanceIDs, instance.InstanceID) {
 			continue
 		}
-
-		// 确定内部 IP 与 EIP
-		primaryIP := instance.PrivateIP
-		if primaryIP == "" {
-			primaryIP = instance.PublicIP
-		}
-
-		// 检查是否已存在（通过云实例ID）
-		existHost, err := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, instance.InstanceID)
-		if err == nil && existHost != nil {
-			// 主机已存在，更新信息
-			existHost.Type = "cloud"
-			existHost.CloudProvider = account.Provider
-			existHost.CloudAccountID = req.AccountID
-			existHost.GroupID = req.GroupID
-			existHost.Name = instance.Name
-			if instance.PrivateIP != "" {
-				existHost.IP = instance.PrivateIP
-			}
-			if instance.PublicIP != "" {
-				existHost.EIP = instance.PublicIP
-			}
-			resetAgentState(existHost)
-			if err := hostUseCase.hostRepo.Update(ctx, existHost); err != nil {
-				importErrors = append(importErrors, fmt.Sprintf("实例 %s 更新失败: %v", instance.InstanceID, err))
-			} else {
-				successCount++
-			}
-			continue
-		}
-
-		// 如果都没有IP，跳过该实例
-		if primaryIP == "" {
-			importErrors = append(importErrors, fmt.Sprintf("实例 %s (%s) 没有IP地址，跳过", instance.Name, instance.InstanceID))
-			continue
-		}
-
-		// 检查IP是否已被其他主机使用
-		existByIP, _ := hostUseCase.hostRepo.GetByIP(ctx, primaryIP)
-		if existByIP != nil {
-			// IP已被使用，但不是同一个云实例，更新该主机为云主机
-			existByIP.Type = "cloud"
-			existByIP.CloudProvider = account.Provider
-			existByIP.CloudInstanceID = instance.InstanceID
-			existByIP.CloudAccountID = req.AccountID
-			existByIP.GroupID = req.GroupID
-			existByIP.Name = instance.Name
-			if instance.PublicIP != "" {
-				existByIP.EIP = instance.PublicIP
-			}
-			resetAgentState(existByIP)
-			if instance.OS != "" {
-				existByIP.OS = instance.OS
-			}
-			if err := hostUseCase.hostRepo.Update(ctx, existByIP); err != nil {
-				importErrors = append(importErrors, fmt.Sprintf("实例 %s 关联IP失败: %v", instance.InstanceID, err))
-			} else {
-				successCount++
-			}
-			continue
-		}
-
-		// 创建新主机
-		hostReq := &HostRequest{
-			Name:            instance.Name,
-			GroupID:         req.GroupID,
-			Type:            "cloud",
-			CloudProvider:   account.Provider,
-			CloudInstanceID: instance.InstanceID,
-			CloudAccountID:  req.AccountID,
-			SSHUser:         "root", // 默认使用root
-			IP:              primaryIP,
-			EIP:             instance.PublicIP,
-			Port:            22,
-			Description:     fmt.Sprintf("从%s导入", account.Name),
-		}
-
-		host := hostReq.ToModel()
-		host.EIP = instance.PublicIP
-		host.Status = -1 // 初始状态未知
-		host.OS = instance.OS
-
-		if err := hostUseCase.hostRepo.Create(ctx, host); err != nil {
-			importErrors = append(importErrors, fmt.Sprintf("实例 %s 创建失败: %v", instance.InstanceID, err))
-		} else {
-			successCount++
-		}
+		targetInstances = append(targetInstances, instance)
 	}
 
-	if len(importErrors) > 0 {
-		return fmt.Errorf("导入完成，成功 %d 个，失败: %s", successCount, strings.Join(importErrors, "; "))
+	res := uc.upsertCloudInstances(ctx, account, req.GroupID, targetInstances, hostUseCase)
+	if len(res.Errors) > 0 {
+		return fmt.Errorf("导入完成，成功 %d 个，失败 %d 个: %s", res.SyncedCount, res.FailedCount, strings.Join(res.Errors, "; "))
 	}
 
 	return nil
@@ -1439,12 +1413,23 @@ func (uc *CloudAccountUseCase) ImportFromCloud(ctx context.Context, req *CloudIm
 
 // CloudInstance 云主机实例
 type CloudInstance struct {
-	InstanceID string
-	Name       string
-	PublicIP   string
-	PrivateIP  string
-	OS         string
-	Status     string
+	InstanceID  string
+	Name        string
+	Hostname    string
+	PublicIP    string
+	PrivateIP   string
+	OS          string
+	Arch        string
+	Status      string
+	Region      string
+	Zone        string
+	CPU         int
+	MemoryMB    int
+	DiskGB      int
+	Tag         string
+	ProjectName string
+	MachineType string
+	Remark      string
 }
 
 // CloudRegion 云区域
@@ -1582,18 +1567,33 @@ func (uc *CloudAccountUseCase) listAliyunInstances(account *CloudAccount, region
 			var publicIP, privateIP string
 			if len(instance.PublicIpAddress.IpAddress) > 0 {
 				publicIP = instance.PublicIpAddress.IpAddress[0]
+			} else if instance.EipAddress.IpAddress != "" {
+				publicIP = instance.EipAddress.IpAddress
 			}
 			if len(instance.InnerIpAddress.IpAddress) > 0 {
 				privateIP = instance.InnerIpAddress.IpAddress[0]
+			} else if len(instance.VpcAttributes.PrivateIpAddress.IpAddress) > 0 {
+				privateIP = instance.VpcAttributes.PrivateIpAddress.IpAddress[0]
+			}
+			instRegion := instance.RegionId
+			if instRegion == "" {
+				instRegion = region
 			}
 
 			allInstances = append(allInstances, CloudInstance{
-				InstanceID: instance.InstanceId,
-				Name:       instance.InstanceName,
-				PublicIP:   publicIP,
-				PrivateIP:  privateIP,
-				OS:         instance.OSName,
-				Status:     instance.Status,
+				InstanceID:  instance.InstanceId,
+				Name:        instance.InstanceName,
+				Hostname:    instance.HostName,
+				PublicIP:    publicIP,
+				PrivateIP:   privateIP,
+				OS:          instance.OSName,
+				Status:      instance.Status,
+				Region:      instRegion,
+				Zone:        instance.ZoneId,
+				CPU:         instance.Cpu,
+				MemoryMB:    instance.Memory,
+				MachineType: instance.InstanceType,
+				Remark:      instance.Description,
 			})
 		}
 
@@ -1658,7 +1658,7 @@ func (uc *CloudAccountUseCase) listTencentInstances(account *CloudAccount, regio
 				osName = *inst.OsName
 			}
 
-			var instanceID, instanceName, status string
+			var instanceID, instanceName, status, zone, instType string
 			if inst.InstanceId != nil {
 				instanceID = *inst.InstanceId
 			}
@@ -1668,14 +1668,41 @@ func (uc *CloudAccountUseCase) listTencentInstances(account *CloudAccount, regio
 			if inst.InstanceState != nil {
 				status = *inst.InstanceState
 			}
+			if inst.Placement != nil && inst.Placement.Zone != nil {
+				zone = *inst.Placement.Zone
+			}
+			if inst.InstanceType != nil {
+				instType = *inst.InstanceType
+			}
+			var cpuCores, memoryMB, diskGB int
+			if inst.CPU != nil {
+				cpuCores = int(*inst.CPU)
+			}
+			if inst.Memory != nil {
+				memoryMB = int(*inst.Memory) * 1024
+			}
+			if inst.SystemDisk != nil && inst.SystemDisk.DiskSize != nil {
+				diskGB += int(*inst.SystemDisk.DiskSize)
+			}
+			for _, d := range inst.DataDisks {
+				if d != nil && d.DiskSize != nil {
+					diskGB += int(*d.DiskSize)
+				}
+			}
 
 			allInstances = append(allInstances, CloudInstance{
-				InstanceID: instanceID,
-				Name:       instanceName,
-				PublicIP:   publicIP,
-				PrivateIP:  privateIP,
-				OS:         osName,
-				Status:     status,
+				InstanceID:  instanceID,
+				Name:        instanceName,
+				PublicIP:    publicIP,
+				PrivateIP:   privateIP,
+				OS:          osName,
+				Status:      status,
+				Region:      region,
+				Zone:        zone,
+				CPU:         cpuCores,
+				MemoryMB:    memoryMB,
+				DiskGB:      diskGB,
+				MachineType: instType,
 			})
 		}
 
@@ -2215,17 +2242,204 @@ func (uc *CloudAccountUseCase) listUCloudRegions(account *CloudAccount) ([]Cloud
 	return client.GetRegions()
 }
 
-// listUCloudInstances 获取 UCloud 云主机实例列表
+// listUCloudInstances 获取 UCloud 云主机实例列表（自动融合弹性 EIP 与多项目回退）
 func (uc *CloudAccountUseCase) listUCloudInstances(account *CloudAccount, region string) ([]CloudInstance, error) {
 	client := NewUCloudClient(account.BaseURL, account.AccessKey, account.SecretKey)
-	return client.DescribeAllUHosts(region, "")
+	return client.FetchUHostsByRegion(region)
 }
 
-// SyncCloudAccountHosts 增量同步云账号下的所有实例到主机资产表
+// mapCloudInstanceStatus 将云平台实例状态映射为平台主机状态（1:在线 0:离线 -1:未知）
+func mapCloudInstanceStatus(state string) int {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "running", "active", "online":
+		return 1
+	case "stopped", "shutdown", "off", "terminated", "deleted", "stopping":
+		return 0
+	default:
+		return -1
+	}
+}
+
+// mergeCloudHostTags 去重合并云平台业务标签、项目名称与可用区到逗号分隔标签串
+func mergeCloudHostTags(existingTags string, inst CloudInstance) string {
+	var tags []string
+	seen := make(map[string]bool)
+	addTag := func(raw string) {
+		for _, part := range strings.Split(raw, ",") {
+			t := strings.TrimSpace(part)
+			if t == "" || strings.EqualFold(t, "default") {
+				continue
+			}
+			if !seen[t] {
+				seen[t] = true
+				tags = append(tags, t)
+			}
+		}
+	}
+
+	addTag(existingTags)
+	addTag(inst.Tag)
+	addTag(inst.ProjectName)
+	addTag(inst.Zone)
+
+	joined := strings.Join(tags, ",")
+	if len([]rune(joined)) > 500 {
+		joined = string([]rune(joined)[:500])
+	}
+	return joined
+}
+
+// applyCloudInstanceToHost 将云 API 拉取的实例字段统一写入 Host 模型
+func applyCloudInstanceToHost(host *Host, account *CloudAccount, groupID uint, inst CloudInstance) {
+	primaryIP := inst.PrivateIP
+	if primaryIP == "" {
+		primaryIP = inst.PublicIP
+	}
+
+	host.Type = "cloud"
+	host.CloudProvider = account.Provider
+	host.CloudAccountID = account.ID
+	if inst.InstanceID != "" {
+		host.CloudInstanceID = inst.InstanceID
+	}
+	if groupID > 0 {
+		host.GroupID = groupID
+	}
+	if inst.Name != "" {
+		host.Name = inst.Name
+	} else if host.Name == "" {
+		host.Name = inst.InstanceID
+	}
+	if inst.Hostname != "" && host.Hostname == "" {
+		host.Hostname = inst.Hostname
+	}
+	if inst.PrivateIP != "" {
+		host.IP = inst.PrivateIP
+	} else if host.IP == "" && primaryIP != "" {
+		host.IP = primaryIP
+	}
+	if inst.PublicIP != "" {
+		host.EIP = inst.PublicIP
+	}
+	if host.SSHUser == "" {
+		host.SSHUser = "root"
+	}
+	if host.Port == 0 {
+		host.Port = 22
+	}
+	if inst.OS != "" {
+		host.OS = inst.OS
+	}
+	if inst.Arch != "" {
+		host.Arch = inst.Arch
+	}
+	if inst.CPU > 0 {
+		host.CPUCores = inst.CPU
+	}
+	if inst.MemoryMB > 0 {
+		memBytes := uint64(inst.MemoryMB) * 1024 * 1024
+		host.MemoryTotal = memBytes
+		if host.MemoryUsed > 0 && memBytes > 0 {
+			host.MemoryUsage = float64(host.MemoryUsed) / float64(memBytes) * 100
+		}
+	}
+	if inst.DiskGB > 0 {
+		diskBytes := uint64(inst.DiskGB) * 1024 * 1024 * 1024
+		host.DiskTotal = diskBytes
+		if host.DiskUsed > 0 && diskBytes > 0 {
+			host.DiskUsage = float64(host.DiskUsed) / float64(diskBytes) * 100
+		}
+	}
+
+	mappedStatus := mapCloudInstanceStatus(inst.Status)
+	if host.LastSeen == nil {
+		host.Status = mappedStatus
+	} else if mappedStatus == 0 {
+		host.Status = 0
+	}
+
+	host.Tags = mergeCloudHostTags(host.Tags, inst)
+	if strings.TrimSpace(host.Description) == "" {
+		if inst.Remark != "" {
+			host.Description = inst.Remark
+		} else {
+			host.Description = fmt.Sprintf("从云账号 %s 同步", account.Name)
+		}
+	}
+	resetAgentState(host)
+}
+
+// upsertCloudInstances 统一批量入库或恢复更新云主机实例
+func (uc *CloudAccountUseCase) upsertCloudInstances(ctx context.Context, account *CloudAccount, groupID uint, instances []CloudInstance, hostUseCase *HostUseCase) *CloudSyncResult {
+	res := &CloudSyncResult{
+		TotalFetched: len(instances),
+		Errors:       make([]string, 0),
+	}
+
+	for _, inst := range instances {
+		primaryIP := inst.PrivateIP
+		if primaryIP == "" {
+			primaryIP = inst.PublicIP
+		}
+
+		existHost, err := hostUseCase.hostRepo.FindUnscopedByCloudInstanceOrIP(ctx, inst.InstanceID, inst.PrivateIP, inst.PublicIP)
+		if err == nil && existHost != nil {
+			applyCloudInstanceToHost(existHost, account, groupID, inst)
+			if err := hostUseCase.hostRepo.RestoreAndUpdate(ctx, existHost); err != nil {
+				res.FailedCount++
+				res.Errors = append(res.Errors, fmt.Sprintf("实例 %s (%s) 更新失败: %v", inst.Name, inst.InstanceID, err))
+				log.Printf("[SyncCloudAccount] 更新主机失败: InstanceID=%s, err=%v", inst.InstanceID, err)
+				continue
+			}
+			res.UpdatedCount++
+			res.SyncedCount++
+			log.Printf("[SyncCloudAccount] 更新存量主机: ID=%d, Name=%s, 内网=%s, EIP=%s, CPU=%d, 内存=%dMB, 磁盘=%dGB",
+				existHost.ID, existHost.Name, existHost.IP, existHost.EIP, existHost.CPUCores, inst.MemoryMB, inst.DiskGB)
+			continue
+		}
+
+		if primaryIP == "" {
+			res.FailedCount++
+			res.Errors = append(res.Errors, fmt.Sprintf("实例 %s (%s) 无有效IP地址，已跳过", inst.Name, inst.InstanceID))
+			continue
+		}
+
+		newHost := &Host{
+			GroupID: groupID,
+			SSHUser: "root",
+			Port:    22,
+			Status:  -1,
+		}
+		applyCloudInstanceToHost(newHost, account, groupID, inst)
+		if err := hostUseCase.hostRepo.Create(ctx, newHost); err != nil {
+			res.FailedCount++
+			res.Errors = append(res.Errors, fmt.Sprintf("实例 %s (%s) 创建失败: %v", inst.Name, inst.InstanceID, err))
+			log.Printf("[SyncCloudAccount] 新增云主机失败: Name=%s, InstanceID=%s, err=%v", newHost.Name, newHost.CloudInstanceID, err)
+			continue
+		}
+		res.CreatedCount++
+		res.SyncedCount++
+		log.Printf("[SyncCloudAccount] 新增云主机: ID=%d, Name=%s, 内网=%s, EIP=%s, CPU=%d, 内存=%dMB, 磁盘=%dGB",
+			newHost.ID, newHost.Name, newHost.IP, newHost.EIP, newHost.CPUCores, inst.MemoryMB, inst.DiskGB)
+	}
+
+	return res
+}
+
+// SyncCloudAccountHosts 增量同步云账号下的所有实例到主机资产表（兼容旧返回签名）
 func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accountID uint, groupID uint, hostUseCase *HostUseCase) (int, error) {
+	res, err := uc.SyncCloudAccountHostsDetailed(ctx, accountID, groupID, hostUseCase)
+	if err != nil {
+		return 0, err
+	}
+	return res.SyncedCount, nil
+}
+
+// SyncCloudAccountHostsDetailed 增量同步云账号下的所有实例到主机资产表并返回详细统计
+func (uc *CloudAccountUseCase) SyncCloudAccountHostsDetailed(ctx context.Context, accountID uint, groupID uint, hostUseCase *HostUseCase) (*CloudSyncResult, error) {
 	account, err := uc.repo.GetByID(ctx, accountID)
 	if err != nil {
-		return 0, fmt.Errorf("云账号不存在: %w", err)
+		return nil, fmt.Errorf("云账号不存在: %w", err)
 	}
 
 	if account.Provider == "ucloud" {
@@ -2234,103 +2448,55 @@ func (uc *CloudAccountUseCase) SyncCloudAccountHosts(ctx context.Context, accoun
 		instances, err := client.FetchAllUHostsFromCloud()
 		if err != nil {
 			log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 拉取失败: %v", accountID, account.Name, err)
-			return 0, fmt.Errorf("拉取专有云主机失败: %w", err)
+			return nil, fmt.Errorf("拉取专有云主机失败: %w", err)
 		}
 
 		if len(instances) == 0 {
 			log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 接口请求成功，但云平台返回主机实例数为 0", accountID, account.Name)
-			return 0, fmt.Errorf("云网关连通成功，但该账号名下当前未查询到任何云主机（已遍历可用区与项目）")
+			return nil, fmt.Errorf("云网关连通成功，但该账号名下当前未查询到任何云主机（已遍历可用区与项目）")
 		}
 
-		syncedCount := 0
-		for _, instance := range instances {
-			primaryIP := instance.PrivateIP
-			if primaryIP == "" {
-				primaryIP = instance.PublicIP
-			}
-			if primaryIP == "" {
-				continue
-			}
-
-			// 1. 优先按 CloudInstanceID 查找
-			existHost, err := hostUseCase.hostRepo.GetByCloudInstanceID(ctx, instance.InstanceID)
-			// 2. 次选按主内网 IP 或 EIP 查找存量主机
-			if err != nil || existHost == nil {
-				if instance.PrivateIP != "" {
-					existHost, _ = hostUseCase.hostRepo.GetByIP(ctx, instance.PrivateIP)
-				}
-				if existHost == nil && instance.PublicIP != "" {
-					existHost, _ = hostUseCase.hostRepo.GetByIP(ctx, instance.PublicIP)
-				}
-			}
-
-			if existHost != nil {
-				existHost.Type = "cloud"
-				existHost.CloudProvider = account.Provider
-				existHost.CloudAccountID = accountID
-				existHost.CloudInstanceID = instance.InstanceID
-				if groupID > 0 {
-					existHost.GroupID = groupID
-				}
-				if instance.Name != "" {
-					existHost.Name = instance.Name
-				}
-				if instance.PrivateIP != "" {
-					existHost.IP = instance.PrivateIP
-				}
-				if instance.PublicIP != "" {
-					existHost.EIP = instance.PublicIP
-				}
-				if instance.OS != "" {
-					existHost.OS = instance.OS
-				}
-				resetAgentState(existHost)
-				_ = hostUseCase.hostRepo.Update(ctx, existHost)
-				log.Printf("[SyncCloudAccount] 更新存量主机: ID=%d, Name=%s, 内网=%s, EIP=%s", existHost.ID, existHost.Name, existHost.IP, existHost.EIP)
-			} else {
-				newHost := &Host{
-					Name:            instance.Name,
-					GroupID:         groupID,
-					Type:            "cloud",
-					CloudProvider:   account.Provider,
-					CloudInstanceID: instance.InstanceID,
-					CloudAccountID:  accountID,
-					IP:              primaryIP,
-					EIP:             instance.PublicIP,
-					Port:            22,
-					SSHUser:         "root",
-					Status:          1,
-					OS:              instance.OS,
-				}
-				_ = hostUseCase.hostRepo.Create(ctx, newHost)
-				log.Printf("[SyncCloudAccount] 新增云主机: Name=%s, 内网=%s, EIP=%s", newHost.Name, newHost.IP, newHost.EIP)
-			}
-			syncedCount++
-		}
-
-		log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 成功同步入库 %d 台云主机", accountID, account.Name, syncedCount)
-		return syncedCount, nil
+		res := uc.upsertCloudInstances(ctx, account, groupID, instances, hostUseCase)
+		log.Printf("[SyncCloudAccount] 账号 ID=%d (%s) 同步完成: 拉取=%d, 新增=%d, 更新=%d, 失败=%d",
+			accountID, account.Name, res.TotalFetched, res.CreatedCount, res.UpdatedCount, res.FailedCount)
+		return res, nil
 	}
 
 	regions, err := uc.GetRegions(ctx, accountID)
 	if err != nil {
-		return 0, fmt.Errorf("获取云地域列表失败: %w", err)
+		return nil, fmt.Errorf("获取云地域列表失败: %w", err)
 	}
 
-	totalSynced := 0
+	agg := &CloudSyncResult{
+		Errors: make([]string, 0),
+	}
 	for _, reg := range regions {
-		req := &CloudImportRequest{
-			AccountID: accountID,
-			Region:    reg.Value,
-			GroupID:   groupID,
-		}
-		if err := uc.ImportFromCloud(ctx, req, hostUseCase); err != nil {
+		var instances []CloudInstance
+		switch account.Provider {
+		case "aliyun":
+			instances, err = uc.listAliyunInstances(account, reg.Value)
+		case "tencent":
+			instances, err = uc.listTencentInstances(account, reg.Value)
+		default:
 			continue
 		}
-		totalSynced++
+		if err != nil {
+			agg.Errors = append(agg.Errors, fmt.Sprintf("地域 %s 拉取失败: %v", reg.Value, err))
+			continue
+		}
+		if len(instances) == 0 {
+			continue
+		}
+		part := uc.upsertCloudInstances(ctx, account, groupID, instances, hostUseCase)
+		agg.TotalFetched += part.TotalFetched
+		agg.CreatedCount += part.CreatedCount
+		agg.UpdatedCount += part.UpdatedCount
+		agg.FailedCount += part.FailedCount
+		agg.SyncedCount += part.SyncedCount
+		agg.Errors = append(agg.Errors, part.Errors...)
 	}
 
-	return totalSynced, nil
+	return agg, nil
 }
 
 // ImportCloudAccountsFromExcel 从 Excel 批量导入云账号（适配 平台地址、账号、密码、状态、备注、公钥、私钥）

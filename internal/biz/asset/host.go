@@ -101,6 +101,7 @@ type HostInfoVO struct {
 	CloudProviderText   string        `json:"cloudProviderText,omitempty"`
 	CloudInstanceID     string        `json:"cloudInstanceId,omitempty"`
 	CloudAccountID      uint          `json:"cloudAccountId,omitempty"`
+	CloudAccountName    string        `json:"cloudAccountName,omitempty"`
 	SSHUser             string        `json:"sshUser"`
 	IP                  string        `json:"ip"`
 	EIP                 string        `json:"eip,omitempty"`
@@ -162,6 +163,7 @@ func (req *HostRequest) ToModel() *Host {
 		CloudAccountID:  req.CloudAccountID,
 		SSHUser:         req.SSHUser,
 		IP:              req.IP,
+		EIP:             req.EIP,
 		Port:            req.Port,
 		CredentialID:    req.CredentialID,
 		Tags:            req.Tags,
@@ -286,12 +288,34 @@ type CloudImportRequest struct {
 
 // CloudInstanceVO 云主机实例VO（用于前端展示）
 type CloudInstanceVO struct {
-	InstanceID string `json:"instanceId"`
-	Name       string `json:"name"`
-	PublicIP   string `json:"publicIp"`
-	PrivateIP  string `json:"privateIp"`
-	OS         string `json:"os"`
-	Status     string `json:"status"`
+	InstanceID  string `json:"instanceId"`
+	Name        string `json:"name"`
+	Hostname    string `json:"hostname,omitempty"`
+	PublicIP    string `json:"publicIp"`
+	PrivateIP   string `json:"privateIp"`
+	OS          string `json:"os"`
+	Arch        string `json:"arch,omitempty"`
+	Status      string `json:"status"`
+	Region      string `json:"region,omitempty"`
+	Zone        string `json:"zone,omitempty"`
+	CPU         int    `json:"cpu,omitempty"`
+	MemoryMB    int    `json:"memoryMb,omitempty"`
+	DiskGB      int    `json:"diskGb,omitempty"`
+	Tag         string `json:"tag,omitempty"`
+	ProjectName string `json:"projectName,omitempty"`
+	MachineType string `json:"machineType,omitempty"`
+	Remark      string `json:"remark,omitempty"`
+	Imported    bool   `json:"imported"`
+}
+
+// CloudSyncResult 云账号同步主机统计结果
+type CloudSyncResult struct {
+	SyncedCount  int      `json:"syncedCount"`
+	TotalFetched int      `json:"totalFetched"`
+	CreatedCount int      `json:"createdCount"`
+	UpdatedCount int      `json:"updatedCount"`
+	FailedCount  int      `json:"failedCount"`
+	Errors       []string `json:"errors,omitempty"`
 }
 
 // CloudRegionVO 云区域VO

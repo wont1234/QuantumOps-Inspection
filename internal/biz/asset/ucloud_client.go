@@ -165,6 +165,75 @@ func getStringFromMap(m map[string]interface{}, keys ...string) string {
 	return ""
 }
 
+// helper: 尝试从 map 中提取整数（兼容 float64/int/json.Number/string）
+func getIntFromMap(m map[string]interface{}, keys ...string) int {
+	for _, k := range keys {
+		val, exists := m[k]
+		if !exists || val == nil {
+			continue
+		}
+		switch v := val.(type) {
+		case float64:
+			if v > 0 {
+				return int(v)
+			}
+		case float32:
+			if v > 0 {
+				return int(v)
+			}
+		case int:
+			if v > 0 {
+				return v
+			}
+		case int64:
+			if v > 0 {
+				return int(v)
+			}
+		case json.Number:
+			if i, err := v.Int64(); err == nil && i > 0 {
+				return int(i)
+			}
+		case string:
+			trimmed := strings.TrimSpace(v)
+			if trimmed != "" {
+				if i, err := strconv.Atoi(trimmed); err == nil && i > 0 {
+					return i
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// normalizeMemoryMB 规范化云主机内存大小（单位 MB；兼容部分专有云接口以 GB 返回）
+func normalizeMemoryMB(raw int) int {
+	if raw <= 0 {
+		return 0
+	}
+	if raw <= 512 {
+		return raw * 1024
+	}
+	return raw
+}
+
+// extractUHostDiskGB 提取 UHost 磁盘总容量（单位 GB）
+func extractUHostDiskGB(uMap map[string]interface{}) int {
+	totalGB := 0
+	if diskSet := getSliceFromMap(uMap, "DiskSet", "Disks", "DataDisks"); len(diskSet) > 0 {
+		for _, item := range diskSet {
+			dMap, ok := item.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			totalGB += getIntFromMap(dMap, "Size", "DiskSize", "size")
+		}
+	}
+	if totalGB > 0 {
+		return totalGB
+	}
+	return getIntFromMap(uMap, "TotalDiskSpace", "DiskSpace", "Disk", "TotalDiskSize")
+}
+
 // RegionZoneItem 专有云地域与可用区
 type RegionZoneItem struct {
 	Region string
@@ -331,8 +400,24 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 
 			uHostID := getStringFromMap(uMap, "UHostId", "InstanceId", "HostId", "uhost_id")
 			name := getStringFromMap(uMap, "Name", "HostName", "InstanceName", "name")
+			hostname := getStringFromMap(uMap, "HostName", "Hostname", "hostname")
 			state := getStringFromMap(uMap, "State", "Status", "state")
 			osName := getStringFromMap(uMap, "OsName", "OS", "os_name")
+			instRegion := getStringFromMap(uMap, "Region", "RegionId", "region")
+			if instRegion == "" {
+				instRegion = region
+			}
+			instZone := getStringFromMap(uMap, "Zone", "ZoneId", "zone")
+			if instZone == "" {
+				instZone = zone
+			}
+			cpuCores := getIntFromMap(uMap, "CPU", "Cpu", "VCPU", "vcpu", "CpuCores")
+			memoryMB := normalizeMemoryMB(getIntFromMap(uMap, "Memory", "Mem", "MemorySize", "memory"))
+			diskGB := extractUHostDiskGB(uMap)
+			arch := getStringFromMap(uMap, "Arch", "OsArch", "CPUArch", "CPUPlatform")
+			tag := getStringFromMap(uMap, "Tag", "BusinessGroup", "GroupName")
+			machineType := getStringFromMap(uMap, "UHostType", "MachineType", "HostType")
+			remark := getStringFromMap(uMap, "Remark", "Comment", "Description")
 
 			// 收集所有候选 IP
 			var allCandidateIPs []string
@@ -473,12 +558,22 @@ func (c *UCloudClient) DescribeUHostsWithZone(region, zone, projectID string) ([
 
 			if uHostID != "" {
 				allInstances = append(allInstances, CloudInstance{
-					InstanceID: uHostID,
-					Name:       name,
-					PrivateIP:  privateIP,
-					PublicIP:   publicIP,
-					Status:     state,
-					OS:         osName,
+					InstanceID:  uHostID,
+					Name:        name,
+					Hostname:    hostname,
+					PrivateIP:   privateIP,
+					PublicIP:    publicIP,
+					Status:      state,
+					OS:          osName,
+					Arch:        arch,
+					Region:      instRegion,
+					Zone:        instZone,
+					CPU:         cpuCores,
+					MemoryMB:    memoryMB,
+					DiskGB:      diskGB,
+					Tag:         tag,
+					MachineType: machineType,
+					Remark:      remark,
 				})
 			}
 		}
@@ -563,6 +658,77 @@ func (c *UCloudClient) DescribeAllEIPs(region, projectID string) (map[string]str
 	return eipMap, nil
 }
 
+// FetchUHostsByRegion 按指定地域获取云主机列表并融合弹性 EIP（传入空或 "all" 时全量扫描所有地域与项目）
+func (c *UCloudClient) FetchUHostsByRegion(region string) ([]CloudInstance, error) {
+	trimmedRegion := strings.TrimSpace(region)
+	if trimmedRegion == "" || strings.EqualFold(trimmedRegion, "all") {
+		return c.FetchAllUHostsFromCloud()
+	}
+
+	eipMap, _ := c.DescribeAllEIPs(trimmedRegion, "")
+	var allInstances []CloudInstance
+	seenInstanceIDs := make(map[string]bool)
+
+	globalHosts, err := c.DescribeUHostsWithZone(trimmedRegion, "", "")
+	if err == nil && len(globalHosts) > 0 {
+		for _, h := range globalHosts {
+			if !seenInstanceIDs[h.InstanceID] {
+				seenInstanceIDs[h.InstanceID] = true
+				if h.Region == "" {
+					h.Region = trimmedRegion
+				}
+				if h.PublicIP == "" && eipMap[h.InstanceID] != "" {
+					h.PublicIP = eipMap[h.InstanceID]
+				}
+				allInstances = append(allInstances, h)
+			}
+		}
+		return allInstances, nil
+	}
+
+	// 若全局查询为空，按项目列表逐项目遍历拉取
+	projects, projErr := c.GetProjects()
+	if projErr == nil && len(projects) > 0 {
+		var lastProjErr error
+		for _, proj := range projects {
+			pID := proj["projectId"]
+			pName := proj["projectName"]
+			if pID == "" {
+				continue
+			}
+			hosts, pErr := c.DescribeUHostsWithZone(trimmedRegion, "", pID)
+			if pErr != nil {
+				lastProjErr = pErr
+				continue
+			}
+			for _, h := range hosts {
+				if !seenInstanceIDs[h.InstanceID] {
+					seenInstanceIDs[h.InstanceID] = true
+					if h.Region == "" {
+						h.Region = trimmedRegion
+					}
+					if h.ProjectName == "" {
+						h.ProjectName = pName
+					}
+					if h.PublicIP == "" && eipMap[h.InstanceID] != "" {
+						h.PublicIP = eipMap[h.InstanceID]
+					}
+					allInstances = append(allInstances, h)
+				}
+			}
+		}
+		if len(allInstances) == 0 && lastProjErr != nil {
+			return nil, lastProjErr
+		}
+		return allInstances, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+	return allInstances, nil
+}
+
 // FetchAllUHostsFromCloud 全量高效扫描云账号下的所有 UHost 实例并融合弹性 EIP
 func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
 	log.Printf("[UCloud-Sync] >>> 开始极速同步专有云主机: BaseURL=%s, PublicKey=%.8s... <<<", c.BaseURL, c.PublicKey)
@@ -606,6 +772,9 @@ func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
 			for _, h := range globalHosts {
 				if !seenInstanceIDs[h.InstanceID] {
 					seenInstanceIDs[h.InstanceID] = true
+					if h.Region == "" {
+						h.Region = reg
+					}
 					if h.PublicIP == "" && allEipMap[h.InstanceID] != "" {
 						h.PublicIP = allEipMap[h.InstanceID]
 					}
@@ -635,6 +804,12 @@ func (c *UCloudClient) FetchAllUHostsFromCloud() ([]CloudInstance, error) {
 					for _, h := range hosts {
 						if !seenInstanceIDs[h.InstanceID] {
 							seenInstanceIDs[h.InstanceID] = true
+							if h.Region == "" {
+								h.Region = reg
+							}
+							if h.ProjectName == "" {
+								h.ProjectName = pName
+							}
 							if h.PublicIP == "" && allEipMap[h.InstanceID] != "" {
 								h.PublicIP = allEipMap[h.InstanceID]
 							}

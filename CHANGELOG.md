@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.7] - 2026-12-09
+
+### UC 专有云主机导入主机管理全链路打通与 API 规格/双 IP 展示升级
+- **✨ 新增功能 (Features)**：
+  - **UCloud 专有云 API 全量字段解析（`internal/biz/asset/ucloud_client.go`、`host.go`）**：`DescribeUHostInstance` 在双 IP 与弹性 EIP 融合基础上，新增提取 `CPU`、`Memory`（自动兼容 MB/GB）、`DiskSet` 累加/总容量、`Region`/`Zone`、`Arch`、`HostName`、`Tag`/业务组、`ProjectName`、`UHostType` 与 `Remark`；新增 `FetchUHostsByRegion` 统一支持单地域与全地域（`all`）扫描并具备弹性 EIP 融合与项目列表自动回退。
+  - **统一入库/恢复更新与详细同步统计（`internal/biz/asset/host_usecase.go`、`data/asset/host.go`、`service/asset/host.go`）**：新增 `SyncCloudAccountHostsDetailed` 与 `FindUnscopedByCloudInstanceOrIP`/`RestoreAndUpdate`，精确统计拉取数、新增数、更新数、失败数及失败明细；同步/导入自动映射云实例运行状态（`Running`/`Stopped`）、合并去重业务组/项目/可用区标签，并支持曾删除云主机再次同步自动恢复。
+  - **主机管理检索与快速同步升级（`web/src/views/asset/Hosts.vue`、`CloudAccounts.vue`、`web/src/api/host.ts`）**：
+    - 后端主机列表接口新增 `type`（自建/云主机）、`cloudAccountId`（所属云账号）筛选，关键词检索扩展支持 `eip`、`cloud_instance_id`、`hostname` 与 `tags`；
+    - `CloudAccounts.vue` 同步与全量同步弹窗支持选择目标资产分组、展示同步明细并一键跳转「主机管理」；导入预览表格完整展示内网 IP / 弹性 EIP、CPU/内存/磁盘规格、地域/业务组、操作系统、中文状态与「已入库/未导入」标识；
+    - `Hosts.vue` 顶部新增「同步云主机」快捷入口，列表「主机」列独立展示弹性 EIP、「类型」列展示云厂商中文名与所属云账号、「CPU/内存/磁盘」列在未 SSH 采集前清晰标示「云规格」而非 `0%` 进度条，详情与编辑弹窗同步补全 `EIP`、云实例 ID 与云账号信息，并修复内置云主机导入弹窗全选与 `ucloud` 网关配置。
+- **⚡ 优化与修复 (Improvements & Fixes)**：
+  - 修复 `HostUseCase.toInfoVO`、`HostUseCase.Update`、`HostRequest.ToModel` 遗漏 `EIP` 导致数据库已有 EIP 但前端接口不返回的问题；
+  - 修复 `CloudAccountUseCase.Update` 与 `CloudAccounts.vue` 状态切换漏传 `BaseURL` 的问题；
+  - 修复 `HostUseCase.GetByID`/`List` 在 `groupRepo`/`credentialRepo` 为空时潜在的空指针风险，并新增 `ucloud_sync_test.go` 单元测试覆盖。
+
 ## ✨ [v2.3.6] - 2026-12-09
 
 ### 集群节点原生资产 SSH 直连（零集群组件与 Pod 依赖）

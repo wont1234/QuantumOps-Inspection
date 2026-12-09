@@ -38,7 +38,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 ### 🌟 浅色工程工具风格与「Kubernetes Ops Workbench」IDE 工作台（Stratos / 云枢运维平台）
 
 - **单色极简品牌与工程工具风设计体系**：采用参考 VS Code Light / JetBrains 新 UI / Linear 的低噪浅色中性面板（`#FAFAFA` / `#F4F4F5` / `#FFFFFF`）、1px 细分隔线、6px 锐利圆角与 2px 选中指示条，全站无外部 CDN 依赖，完全兼容离线 / 内网与 Linux ARM64 部署。
-- **五栏可拖拽 Kubernetes Ops Workbench IDE（v2.3.5 持续优化）**：集成了 `48px` Activity Bar、可收起并支持鼠标拖拽调宽的资源导航树（集群/命名空间/工作负载/Pod/节点）、支持 `Pod 概览 / 日志 / 终端 / YAML` **独立分屏对比**的多标签工作区（支持最多 3 个终端会话保活与批量关标签）、底部 `Problems / Events / Logs` 诊断抽屉（日志支持「仅看匹配」与「上次崩溃日志 `previous`」）、右侧上下文属性 `Inspector`（含环境变量脱敏、卷挂载、启动命令与负载联动）、布局持久化、`Ctrl/Cmd+K` 全局资源跳转及真实 `15s/30s` 自动刷新；CloudTTY 节点终端全面改用原生 `client-go/dynamic` 直查，无需在后端宿主机额外安装 `kubectl`。
+- **五栏可拖拽 Kubernetes Ops Workbench IDE（v2.3.6 零组件原生 SSH 升级）**：集成了 `48px` Activity Bar、可收起并支持鼠标拖拽调宽的资源导航树（集群/命名空间/工作负载/Pod/节点）、支持 `Pod 概览 / 日志 / 终端 / YAML` **独立分屏对比**的多标签工作区（支持最多 3 个终端会话保活与批量关标签）、底部 `Problems / Events / Logs` 诊断抽屉（日志支持「仅看匹配」与「上次崩溃日志 `previous`」）、右侧上下文属性 `Inspector`（含环境变量脱敏、卷挂载、启动命令、负载联动及**节点原生资产 SSH 一键直连与快速纳管**）、布局持久化、`Ctrl/Cmd+K` 全局资源跳转及真实 `15s/30s` 自动刷新，零集群组件/临时 Pod 依赖。
 - **严谨六态与只读保护**：全量保留 loading 骨架屏/无闪烁刷新、empty/filtered、error 分类重试、partial 集群提示、stale 过期提醒与 readonly 写操作拦截。
 
 ### 🔌 插件化架构

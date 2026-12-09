@@ -5,10 +5,13 @@
       <div class="header-content">
         <div class="header-top">
           <el-button class="back-btn" @click="goBack" :icon="ArrowLeft">返回列表</el-button>
-          <el-button class="black-button" @click="refreshData">
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <el-button @click="sshDialogOpen = true" :icon="Monitor">SSH 直连主机</el-button>
+            <el-button class="black-button" @click="refreshData">
+              <el-icon><Refresh /></el-icon>
+              刷新
+            </el-button>
+          </div>
         </div>
         <div class="node-name-section">
           <h1 class="node-title">
@@ -471,6 +474,14 @@
         </el-table>
       </div>
     </div>
+
+    <NodeSSHDialog
+      v-model="sshDialogOpen"
+      :node-name="nodeName"
+      :node-ip="nodeInfo.internalIP || ''"
+      :external-ip="nodeInfo.externalIP || ''"
+      :cluster-name="clusterName"
+    />
   </div>
 </template>
 
@@ -499,6 +510,7 @@ import {
 } from '@element-plus/icons-vue'
 import { getNodeMetrics, getNodes, type NodeInfo, type NodeMetricsInfo } from '@/api/kubernetes'
 import axios from 'axios'
+import NodeSSHDialog from '@/components/k8s/NodeSSHDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -508,6 +520,7 @@ const nodeName = route.params.nodeName as string
 const clusterName = ref(route.query.clusterName as string || '')
 
 const loading = ref(false)
+const sshDialogOpen = ref(false)
 const podsLoading = ref(false)
 const eventsLoading = ref(false)
 

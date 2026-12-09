@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.6] - 2026-12-09
+
+### 集群节点原生资产 SSH 直连（零集群组件与 Pod 依赖）
+- **新增原生节点 SSH 直连组件（`web/src/components/k8s/NodeSSHDialog.vue`）**：点击节点 SSH 终端时，按节点 `InternalIP` / `ExternalIP` / 节点名称自动检索平台资产库已有主机：
+  - **已纳管且已绑凭证**：立即在内置 `xterm.js` 画布通过原生 `/api/v1/asset/terminal/:id` 建立 Go SSH 终端会话，完整复用主机 RBAC 权限管控与 `asciinema` 操作录像审计，并支持一键跳转独立全屏终端（`?hostId=...`）；
+  - **已纳管但缺凭证**：提供面板内快速绑定已有 SSH 凭证或直接输入密码并加密纳管；
+  - **尚未录入资产管理**：提供一键录入主机表单（预填节点名、IP、端口、分组与 SSH 凭证/密码），创建后立即直连 SSH，全流程不在 K8s 集群内安装任何组件或创建临时 Pod。
+- **全端 K8s 节点入口统一接通**：
+  - `Nodes.vue`：移除强依赖 CloudTTY CRD 的弹窗及无用状态探测请求，将操作菜单切换为「SSH 终端」直连并将顶部按钮替换为「Web 终端」；
+  - `NodeDetail.vue`：顶部操作区新增「SSH 直连主机」按钮；
+  - `WorkbenchInspector.vue` & `K8sWorkbenchShell.vue`：在五栏 IDE 工作台右侧节点 Inspector 中新增「SSH 直连」按钮；
+  - `Terminal.vue`：新增 `?hostId=` 查询参数自动建连支持。
+
 ## 🐛 [v2.3.5] - 2026-12-08
 
 ### 移除 CloudTTY 本机 `kubectl` 依赖并透出真实连接诊断

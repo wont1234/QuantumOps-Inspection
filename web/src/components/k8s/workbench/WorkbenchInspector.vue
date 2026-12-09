@@ -70,9 +70,18 @@
           </UiButton>
         </div>
 
-        <div v-else-if="resource.kind === 'node'" class="pt-1">
-          <UiButton variant="outline" size="sm" @click="$emit('open-node-detail', resource.data)">
-            <span>打开节点详情页</span>
+        <div v-else-if="resource.kind === 'node'" class="pt-1 grid grid-cols-2 gap-1.5">
+          <UiButton
+            variant="outline"
+            size="sm"
+            class="w-full"
+            :readonly="readonly"
+            @click="$emit('open-node-ssh', resource.data)"
+          >
+            SSH 直连
+          </UiButton>
+          <UiButton variant="outline" size="sm" class="w-full" @click="$emit('open-node-detail', resource.data)">
+            <span>节点详情</span>
             <ArrowUpRight class="w-3.5 h-3.5" />
           </UiButton>
         </div>
@@ -171,6 +180,7 @@ defineEmits<{
   (e: 'collapse'): void
   (e: 'open-pod-tab', pod: PodInfo, kind: WorkspaceTabKind): void
   (e: 'delete-pod', pod: PodInfo): void
+  (e: 'open-node-ssh', node: NodeInfo): void
   (e: 'open-node-detail', node: NodeInfo): void
   (e: 'filter-workload-pods', workload: WorkloadInfo): void
   (e: 'open-workload-page', workload: WorkloadInfo): void

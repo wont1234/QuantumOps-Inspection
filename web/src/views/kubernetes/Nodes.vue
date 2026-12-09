@@ -167,110 +167,22 @@
         </el-select>
 
         <el-button
-          type="warning"
-          :icon="cloudttyInstalled ? Monitor : Download"
-          :loading="cloudttyLoading"
-          @click="handleCloudTTY"
-          class="cloudtty-action-btn"
+          :icon="Monitor"
+          @click="router.push('/terminal')"
         >
-          {{ cloudttyInstalled ? '打开 CloudTTY' : '部署 CloudTTY' }}
+          Web 终端
         </el-button>
       </div>
     </div>
 
-    <!-- CloudTTY 部署对话框 -->
-    <el-dialog
-      v-model="cloudttyDialogVisible"
-      title="部署 CloudTTY"
-      width="70%"
-      :close-on-click-modal="false"
-    >
-      <div class="cloudtty-dialog-content">
-        <el-alert
-          title="CloudTTY 是一个 Kubernetes Web Terminal 解决方案"
-          type="info"
-          :closable="false"
-          show-icon
-          style="margin-bottom: 20px"
-        >
-          <template #default>
-            <p>CloudTTY 可以提供更强大的节点 Shell 功能，支持：</p>
-            <ul style="margin: 10px 0; padding-left: 20px">
-              <li>完整的终端模拟</li>
-              <li>文件上传/下载</li>
-              <li>多标签页支持</li>
-              <li>会话审计和录制</li>
-            </ul>
-          </template>
-        </el-alert>
-
-        <div v-if="cloudttyDeploying" class="deploy-status">
-          <el-progress :percentage="deployProgress" :status="deployStatus" />
-          <p style="margin-top: 10px; text-align: center">{{ deployMessage }}</p>
-        </div>
-
-        <div v-else class="deploy-methods">
-          <h4>部署步骤：</h4>
-          <el-steps direction="vertical" :active="1" class="deploy-steps">
-            <el-step title="复制下方命令" />
-            <el-step title="在控制台执行命令" />
-            <el-step title="等待部署完成（约2-3分钟）" />
-            <el-step title="点击已完成部署按钮刷新状态" />
-          </el-steps>
-
-          <h4 style="margin-top: 20px">部署命令：</h4>
-          <div class="code-block-wrapper">
-            <div class="code-line-numbers">
-              <div v-for="line in cloudttyCommandLines" :key="line" class="code-line-number">{{ line }}</div>
-            </div>
-            <textarea
-              readonly
-              :value="cloudttyCommands"
-              class="code-textarea"
-            ></textarea>
-          </div>
-          <el-button
-            type="primary"
-            @click="copyCommands"
-            style="margin-top: 10px"
-          >
-            复制命令
-          </el-button>
-        </div>
-      </div>
-
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="cloudttyDialogVisible = false">关闭</el-button>
-          <el-button
-            type="success"
-            @click="handleDeployComplete"
-          >
-            我已完成部署
-          </el-button>
-        </span>
-      </template>
-    </el-dialog>
-
-    <!-- CloudTTY 终端对话框 -->
-    <el-dialog
-      v-model="cloudttyTerminalVisible"
-      :title="`Shell - ${selectedNode?.name || ''}`"
-      width="70%"
-      :close-on-click-modal="false"
-      @close="handleCloseCloudTTY"
-      class="cloudtty-terminal-dialog"
-    >
-      <div class="cloudtty-terminal-wrapper" @click="focusCloudTTYIframe">
-        <iframe
-          v-if="cloudttyTerminalVisible"
-          id="cloudtty-iframe"
-          class="cloudtty-iframe"
-          frameborder="0"
-          allow="clipboard-read; clipboard-write"
-        ></iframe>
-      </div>
-    </el-dialog>
+    <!-- 原生资产 SSH 直连节点终端弹窗 -->
+    <NodeSSHDialog
+      v-model="nodeSSHOperatingVisible"
+      :node-name="sshTargetNode?.name || ''"
+      :node-ip="sshTargetNode?.internalIP || ''"
+      :external-ip="sshTargetNode?.externalIP || ''"
+      :cluster-name="currentClusterLabel"
+    />
 
     <!-- 批量操作栏 -->
     <div v-if="selectedNodes.length > 0" class="batch-actions-bar">
@@ -523,7 +435,7 @@
               <el-dropdown-menu class="action-dropdown-menu">
                 <el-dropdown-item command="shell">
                   <el-icon><Monitor /></el-icon>
-                  <span>Shell</span>
+                  <span>SSH 终端</span>
                 </el-dropdown-item>
                 <el-dropdown-item command="monitor">
                   <el-icon><DataAnalysis /></el-icon>
@@ -1283,6 +1195,7 @@ import {
   exportAllClustersNodes
 } from '@/api/kubernetes'
 import { getWebSocketUrl } from '@/utils/websocket'
+import NodeSSHDialog from '@/components/k8s/NodeSSHDialog.vue'
 
 const loading = ref(false)
 const exportingAll = ref(false)
@@ -1341,6 +1254,12 @@ const router = useRouter()
 const clusterList = ref<Cluster[]>([])
 const selectedClusterId = ref<number>()
 const nodeList = ref<NodeInfo[]>([])
+const nodeSSHOperatingVisible = ref(false)
+const sshTargetNode = ref<NodeInfo | null>(null)
+const currentClusterLabel = computed(() => {
+  const c = clusterList.value.find((item) => item.id === selectedClusterId.value)
+  return c?.alias || c?.name || ''
+})
 
 // 批量操作相关
 const nodeTableRef = ref()
@@ -2656,84 +2575,11 @@ const handleYamlScroll = (e: Event) => {
   }
 }
 
-// 打开 Shell 终端
-const handleShell = async () => {
+// 打开原生资产 SSH 终端
+const handleShell = () => {
   if (!selectedNode.value) return
-
-  try {
-    const token = localStorage.getItem('token')
-
-    // 先获取CloudTTY的Service信息
-    const serviceResponse = await axios.get(
-      `/api/v1/plugins/kubernetes/cloudtty/service`,
-      {
-        params: {
-          clusterId: selectedClusterId.value
-        },
-        headers: { Authorization: `Bearer ${token}` }
-      }
-    )
-
-    if (serviceResponse.data.code !== 0) {
-      ElMessage.error(serviceResponse.data.message || 'CloudTTY服务未找到，请先部署CloudTTY')
-      return
-    }
-
-    const service = serviceResponse.data.data
-    if (!service) {
-      ElMessage.error(serviceResponse.data.message || 'CloudTTY服务信息不完整，请检查CloudTTY是否正确部署')
-      return
-    }
-    const nodeIp = service.nodeIP || selectedNode.value.internalIP
-    const port = service.port || 30000
-    const rawPath = service.path || '/'
-    const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`
-
-    // 构建CloudTTY访问地址
-    // CloudTTY NodePort 模式下，直接访问服务地址即可
-    const cloudttyUrl = `http://${nodeIp}:${port}${normalizedPath}`
-
-    // 打开 CloudTTY 终端对话框
-    cloudttyTerminalVisible.value = true
-
-    nextTick(() => {
-      const iframe = document.getElementById('cloudtty-iframe') as HTMLIFrameElement
-      if (iframe) {
-        iframe.src = cloudttyUrl
-        // 添加焦点处理，确保 iframe 可以接收键盘输入
-        iframe.addEventListener('load', () => {
-          try {
-            iframe.contentWindow?.focus()
-          } catch (e) {
-            // 无法设置 iframe 焦点
-          }
-        })
-      }
-    })
-  } catch (error: any) {
-    ElMessage.error('无法连接到CloudTTY服务: ' + (error.response?.data?.message || error.message))
-  }
-}
-
-// 关闭 CloudTTY 终端
-const handleCloseCloudTTY = () => {
-  const iframe = document.getElementById('cloudtty-iframe') as HTMLIFrameElement
-  if (iframe) {
-    iframe.src = '' // 清空iframe以停止加载
-  }
-  cloudttyTerminalVisible.value = false
-}
-
-// 聚焦 CloudTTY iframe
-const focusCloudTTYIframe = () => {
-  const iframe = document.getElementById('cloudtty-iframe') as HTMLIFrameElement
-  if (iframe && iframe.contentWindow) {
-    try {
-      iframe.contentWindow.focus()
-    } catch (e) {
-      // 无法聚焦 iframe
-    }
-  }
+  sshTargetNode.value = selectedNode.value
+  nodeSSHOperatingVisible.value = true
 }
 
 // Shell 终端初始化
@@ -3237,7 +3083,6 @@ const getBatchResultSummary = () => {
 
 onMounted(() => {
   loadClusters()
-  checkCloudTTY()
   window.addEventListener('resize', resizeMonitorDialogCharts)
 })
 

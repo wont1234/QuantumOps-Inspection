@@ -142,14 +142,16 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { Collection, Search, Monitor, Folder } from '@element-plus/icons-vue'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
 import 'xterm/css/xterm.css'
-import { getHostList } from '@/api/host'
+import { getHost, getHostList } from '@/api/host'
 import { getGroupTree } from '@/api/assetGroup'
 import { getWebSocketUrl } from '@/utils/websocket'
 
+const route = useRoute()
 const treeRef = ref()
 const searchKeyword = ref('')
 const activeTab = ref('1')
@@ -608,6 +610,22 @@ onMounted(async () => {
         }
       }
     } catch (e) {
+    }
+  }
+
+  // 支持从 K8s 节点直连跳转 ?hostId=... 自动打开终端
+  const queryHostId = Number(route.query.hostId || 0)
+  if (queryHostId > 0) {
+    let targetHost = allHosts.value.find((h: any) => Number(h.id) === queryHostId)
+    if (!targetHost) {
+      try {
+        targetHost = await getHost(queryHostId)
+      } catch {
+        targetHost = null
+      }
+    }
+    if (targetHost) {
+      openTerminal(targetHost)
     }
   }
 })

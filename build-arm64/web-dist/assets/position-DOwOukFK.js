@@ -1,1 +1,0 @@
-import{l as t}from"./index-DXmELEXq.js";const e=s=>t.get("/api/v1/positions",{params:s}),n=s=>t.post("/api/v1/positions",s),r=(s,o)=>t.put(`/api/v1/positions/${s}`,o),p=s=>t.delete(`/api/v1/positions/${s}`),a=(s,o)=>t.get(`/api/v1/positions/${s}/users`,{params:o}),u=(s,o)=>t.post(`/api/v1/positions/${s}/users`,{userIds:o});export{a,u as b,n as c,p as d,e as g,r as u};

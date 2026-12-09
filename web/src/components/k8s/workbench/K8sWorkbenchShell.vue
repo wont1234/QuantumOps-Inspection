@@ -426,11 +426,21 @@
         @collapse="showInspector = false"
         @open-pod-tab="openPodKindTab"
         @delete-pod="promptDeleteSpecificPod"
+        @open-node-ssh="openNodeSSHTerminal"
         @open-node-detail="goNodeDetailPage"
         @filter-workload-pods="handleFilterWorkloadPods"
         @open-workload-page="handleOpenWorkloadPage"
       />
     </template>
+
+    <!-- Native Asset SSH Direct Connect for Nodes -->
+    <NodeSSHDialog
+      v-model="nodeSSHOpen"
+      :node-name="nodeSSHTarget?.name || ''"
+      :node-ip="nodeSSHTarget?.internalIP || ''"
+      :external-ip="nodeSSHTarget?.externalIP || ''"
+      :cluster-name="currentCluster?.alias || currentCluster?.name || ''"
+    />
 
     <!-- Ctrl/Cmd+K Command Palette -->
     <UiCommandPalette
@@ -496,6 +506,7 @@ import UiCommandPalette, { type CommandItem } from '@/components/ui/UiCommandPal
 import UiDangerConfirm from '@/components/ui/UiDangerConfirm.vue'
 import UiKbd from '@/components/ui/UiKbd.vue'
 import LogViewer from '@/components/k8s/LogViewer.vue'
+import NodeSSHDialog from '@/components/k8s/NodeSSHDialog.vue'
 import PodTerminal from '@/components/k8s/PodTerminal.vue'
 import YamlViewer from '@/components/k8s/YamlViewer.vue'
 import {
@@ -1467,6 +1478,14 @@ const handleSelectProblem = (item: ProblemItem) => {
     const node = nodes.value.find((n) => n.name === item.name)
     if (node) handleSelectNode(node)
   }
+}
+
+const nodeSSHOpen = ref(false)
+const nodeSSHTarget = shallowRef<NodeInfo | null>(null)
+
+const openNodeSSHTerminal = (node: NodeInfo) => {
+  nodeSSHTarget.value = node
+  nodeSSHOpen.value = true
 }
 
 const goNodeDetailPage = (node: NodeInfo) => {

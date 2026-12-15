@@ -157,6 +157,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 | 🔔 节点离线主动推送 | **新增**：后台 30 秒自动探测节点状态翻转，WebSocket 实时强提醒桌面弹窗（常驻不消失，需手动关闭） |
 | 📋 离线历史溯源与导出 | **新增**：秒级记录离线开始、恢复时间、持续时长与根因分析（DiskPressure/MemoryPressure/KubeletLost 等），支持按需一键导出 CSV 报表 |
 | 🌐 域名与网络拨测 | SSL 证书有效期倒计时、HTTP 状态码、网络延迟与 DNS 耗时探测 |
+| 🔌 中间件连通性测试 | **新增**：由后端直连 Redis（Cluster/Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch 与通用 TCP 端口，按步骤展示 TCP、认证、握手、读写与拓扑的真实连接情况并给出根因判定；支持内部地址→外部 VIP:Port 映射、测试目标加密保存与测试历史溯源 |
 | 🚨 故障与告警引擎 | 多数据源 PromQL/SQL 自定义规则评估、P0~P3 告警分级、多通道推送与排班路由 |
 
 #### 📈 Nginx 日志分析
@@ -188,6 +189,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.8] (2026-12-15)**: 新增「中间件连通性测试」（监控中心），由后端直连 Redis（Cluster/Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch 与通用 TCP 端口，按步骤展示 TCP、认证、握手、读写与拓扑的真实连接情况并给出根因判定；支持内部地址→外部 VIP:Port 映射、测试目标加密保存与测试历史溯源。
 - **[v2.3.7] (2026-12-09)**: 打通 UC（UCloud 专有云）云主机同步/导入主机管理全链路并完善 API 字段解析与前端展示（修复 `toInfoVO` 遗漏 `EIP` 与 `BaseURL` 更新问题，完整解析 CPU/内存/磁盘/可用区/业务组/项目标签，支持主机管理按云账号/类型/EIP 检索与「云规格」清晰展示）。
 - **[v2.3.3] (2026-12-04)**: 根治 2,000+ Pod 场景 Chrome 内存飙升 1GB+ 与切集群假死（`ResourceTable` 分页与去 `TransitionGroup`、关闭表格徽章 GPU 脉冲、`shallowRef`、`keep-alive max=3`、资源树渐进加载显示全量 Pod），同步修复并排终端 WebSocket/Bash 连接、HTTP `blob:` 导出告警及容器 CPU/内存真实配额指标。
 - **[v2.3.2] (2026-12-04)**: 升级 `UiTooltip` 为 `Teleport` + 视口防碰撞定位，解决侧边栏提示左截断与 K8s 工作台长节点名撞字/窄屏裁切问题；按 Grafana / Datadog 风格重构监控总览（48px 控制条、4 列可下钻 KPI、P0/P1/P2 趋势胶囊与紧凑节点状态矩阵）。

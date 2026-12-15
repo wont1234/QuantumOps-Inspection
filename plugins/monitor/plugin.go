@@ -117,6 +117,8 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 		&model.InspectionSchedule{},
 		&model.InspectionReport{},
 		&model.NodeOfflineEvent{},
+		&model.MiddlewareTarget{},
+		&model.MiddlewareTestHistory{},
 	}
 
 	// 自动迁移所有插件相关的表
@@ -768,24 +770,31 @@ func (p *Plugin) GetMenus() []plugin.MenuConfig {
 			ParentPath: "/monitor",
 		},
 		{
+			Name:       "中间件连通性",
+			Path:       "/monitor/middleware-test",
+			Icon:       "Connection",
+			Sort:       6,
+			ParentPath: "/monitor",
+		},
+		{
 			Name:       "通知对象",
 			Path:       "/monitor/notice-objects",
 			Icon:       "Message",
-			Sort:       6,
+			Sort:       7,
 			ParentPath: "/monitor",
 		},
 		{
 			Name:       "通知模板",
 			Path:       "/monitor/notice-templates",
 			Icon:       "DocumentCopy",
-			Sort:       7,
+			Sort:       8,
 			ParentPath: "/monitor",
 		},
 		{
 			Name:       "值班表",
 			Path:       "/monitor/duty-tables",
 			Icon:       "Calendar",
-			Sort:       8,
+			Sort:       9,
 			ParentPath: "/monitor",
 		},
 	}

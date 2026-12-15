@@ -1,0 +1,134 @@
+package mwprobe
+
+import (
+	"net"
+	"strings"
+	"sync"
+)
+
+// Remapper 负责把服务端通告的内部地址改写成外部可访问地址。
+//
+// Traefik 四层暴露（IngressRouteTCP）场景下，Redis Cluster / Kafka / RocketMQ
+// 会把 Pod IP:Port 或内部 Service 地址回传给客户端，客户端二次连接必然失败。
+// 匹配顺序：精确 ip:port → 仅 host → 未命中则原样返回并标记 miss。
+type Remapper struct {
+	exact map[string]string
+	host  map[string]string
+	mu    sync.Mutex
+	miss  []string
+	hit   map[string]string
+}
+
+// NewRemapper 按映射表构造 Remapper。
+func NewRemapper(maps []AddrMap) *Remapper {
+	r := &Remapper{
+		exact: map[string]string{},
+		host:  map[string]string{},
+		hit:   map[string]string{},
+	}
+	for _, m := range maps {
+		internal := strings.TrimSpace(m.Internal)
+		external := strings.TrimSpace(m.External)
+		if internal == "" || external == "" {
+			continue
+		}
+		if _, _, err := net.SplitHostPort(internal); err == nil {
+			r.exact[normalizeAddr(internal)] = external
+			continue
+		}
+		r.host[strings.ToLower(internal)] = external
+	}
+	return r
+}
+
+// Rewrite 返回改写后的地址。第二个返回值表示是否命中映射。
+func (r *Remapper) Rewrite(addr string) (string, bool) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" || r == nil {
+		return addr, false
+	}
+	normalized := normalizeAddr(addr)
+	if external, ok := r.exact[normalized]; ok {
+		r.record(normalized, external)
+		return external, true
+	}
+
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		host, port = addr, ""
+	}
+	external, ok := r.host[strings.ToLower(strings.TrimSpace(host))]
+	if !ok {
+		r.recordMiss(normalized)
+		return addr, false
+	}
+	// 仅 host 映射：替换主机，保留原端口
+	rewritten := external
+	if extHost, extPort, err := net.SplitHostPort(external); err == nil {
+		if port == "" {
+			rewritten = extHost
+		} else if extPort == port {
+			rewritten = net.JoinHostPort(extHost, port)
+		} else {
+			rewritten = net.JoinHostPort(extHost, extPort)
+		}
+	}
+	r.record(normalized, rewritten)
+	return rewritten, true
+}
+
+func (r *Remapper) record(internal, external string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.hit[internal] = external
+}
+
+func (r *Remapper) recordMiss(addr string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, existing := range r.miss {
+		if existing == addr {
+			return
+		}
+	}
+	r.miss = append(r.miss, addr)
+}
+
+// Misses 返回未命中映射的内部地址列表。
+func (r *Remapper) Misses() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]string, len(r.miss))
+	copy(out, r.miss)
+	return out
+}
+
+// Hits 返回已命中的映射记录（内部地址 → 外部地址）。
+func (r *Remapper) Hits() map[string]string {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[string]string, len(r.hit))
+	for k, v := range r.hit {
+		out[k] = v
+	}
+	return out
+}
+
+// HasMiss 是否存在未命中的内部地址。
+func (r *Remapper) HasMiss() bool {
+	return len(r.Misses()) > 0
+}
+
+func normalizeAddr(addr string) string {
+	addr = strings.TrimSpace(addr)
+	if host, port, err := net.SplitHostPort(addr); err == nil {
+		return net.JoinHostPort(strings.ToLower(strings.TrimSpace(host)), strings.TrimSpace(port))
+	}
+	return strings.ToLower(addr)
+}

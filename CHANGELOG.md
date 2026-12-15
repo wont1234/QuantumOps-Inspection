@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.8] - 2026-12-15
+
+### 中间件连通性测试（P0：Redis / MySQL / PostgreSQL / Kingbase / Elasticsearch / 通用 TCP）
+- **✨ 新增功能 (Features)**：
+  - **协议级真实连接探测引擎（`plugins/monitor/mwprobe/`）**：由部署后的 OpsHub 后端进程直连中间件，把一次测试拆成 TCP 建连、认证、协议握手、地址发现、读取、写入、拓扑、清理等可观测步骤（`Stage`），逐阶段给出状态、耗时、服务端字段、原始错误与修复建议，并内置根因判定规则（`TCP_UNREACHABLE`、`SENTINEL_OK_DATA_PORT_BLOCKED`、`REMAP_MISS`、`AUTH_FAILED`、`HANDSHAKE_FAILED`、`WRITE_DENIED`、`CLEANUP_FAILED` 等），无需在目标机安装任何外部命令或 Python 依赖；
+  - **P0 探测器**：
+    - Redis 支持单节点 / Cluster / Sentinel 三种模式，Sentinel 模式分别探测哨兵端口与数据端口以定位"哨兵通但数据端口被拦截"，Cluster 模式读取 `CLUSTER SLOTS` 拓扑；
+    - MySQL、PostgreSQL、Kingbase（复用 PostgreSQL 协议，默认端口 54321）、Elasticsearch（REST 只读探测集群健康）均只执行只读查询；
+    - 通用 TCP 支持多端点并发探测（上限 16）与失败重试；
+  - **内部地址 → 外部 VIP:Port 映射（`mwprobe/remap.go`）**：针对 Traefik 四层暴露场景下 Redis Cluster / Sentinel 回传内部 Pod IP:Port 导致二次连接失败的问题，提供精确 `IP:Port` 与仅主机两级匹配，在 go-redis `Dialer` 内改写实际连接目标，未命中映射时在步骤中标记 `remapMiss` 并提示补全映射表；
+  - **测试目标管理与安全（`plugins/monitor/model/middleware_probe.go`、`plugins/monitor/server/middleware_probe_handler.go`）**：新增 `monitor_mw_targets` 与 `monitor_mw_test_histories` 两张表，口令沿用平台既有 AES-256-GCM 加密存储，列表统一脱敏、更新时保留原密文；写操作默认关闭，开启后由前端二次确认并拒绝只读账号，Redis 测试键带 TTL 并在 `cleanup` 步骤校验删除结果；接口自动纳入平台操作审计与敏感字段脱敏；
+  - **前端页面（`web/src/plugins/monitor/components/MiddlewareConnectTest.vue`、`MwStageList.vue`、`MwAddrMapEditor.vue`、`web/src/api/monitor-middleware-probe.ts`）**：沿用即时拨测的浅色工程工具风格，提供类型切换、连接参数、类型专属高级参数、地址映射表、写操作开关、根因卡片、分步骤时间线、已保存目标管理与测试历史。
+- **⚡ 优化与修复 (Improvements & Fixes)**：
+  - 新增纯 Go 依赖 `github.com/jackc/pgx/v5`（PostgreSQL / Kingbase 连接），满足 `CGO_ENABLED=0` 的 ARM64 交叉编译约束；
+  - 补充 `plugins/monitor/mwprobe` 单元测试，覆盖地址重映射三级匹配、目标归一化、根因判定规则、阶段 JSON 序列化、口令加解密、端口补全与 TCP 探测正反用例。
+
 ## ✨ [v2.3.7] - 2026-12-09
 
 ### UC 专有云主机导入主机管理全链路打通与 API 规格/双 IP 展示升级

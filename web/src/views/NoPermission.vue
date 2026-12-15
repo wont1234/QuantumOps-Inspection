@@ -70,9 +70,9 @@ const userRoleName = computed(() => {
   return roles.map((r: any) => r.name).join(', ')
 })
 
-const handleLogout = () => {
-  userStore.logout()
-  router.push('/login')
+const handleLogout = async () => {
+  await userStore.logout()
+  if (!userStore.isLogin) await router.replace('/login')
 }
 
 const handleRefresh = () => {

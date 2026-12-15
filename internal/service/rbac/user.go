@@ -330,6 +330,13 @@ func (s *UserService) Login(c *gin.Context) {
 	})
 }
 
+// Logout 结束当前浏览器的 SSO 会话。
+func (s *UserService) Logout(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("opshub_session", "", -1, "/", "", c.Request.TLS != nil, true)
+	response.Success(c, nil)
+}
+
 // recordLoginLog 记录登录日志
 func (s *UserService) recordLoginLog(username, loginType, loginStatus, ip, userAgent, failReason string, userID uint) {
 	if s.loginLogUseCase == nil {

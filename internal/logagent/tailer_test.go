@@ -35,6 +35,7 @@ func newTestTailer(t *testing.T, pattern, stateDir string, sink EventSink) *Tail
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(tailer.closeAll)
 	return tailer
 }
 

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"encoding/json"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -26,6 +27,33 @@ func TestGetRequestParamsRedactsNestedArraysCaseInsensitively(t *testing.T) {
 	}
 	if decoded[0]["Password"] != "******" {
 		t.Fatalf("Password was not redacted: %#v", decoded[0])
+	}
+}
+
+func TestAuditSamplePreservesLargeRequestBody(t *testing.T) {
+	payload := `{"data":"` + strings.Repeat("a", maxAuditBody) + `"}`
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/test", strings.NewReader(payload))
+	c.Request.Header.Set("Content-Type", "application/json")
+	sample := sampleAuditBody(c.Request)
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil || string(body) != payload {
+		t.Fatal("audit sampling modified the request body")
+	}
+	if sample.Len() != maxAuditBody+1 || getRequestParams(c, sample.Bytes()) != "" {
+		t.Fatal("oversize request body must be omitted from the audit record")
+	}
+}
+
+func TestInvalidQueryAndMalformedBodyDoNotExposeCredentials(t *testing.T) {
+	query := filterSensitiveQuery("keyword=error&token=credential&broken=%")
+	if strings.Contains(query, "credential") || !strings.Contains(query, "keyword=error") {
+		t.Fatalf("unexpected sanitized query: %s", query)
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/test", nil)
+	if params := getRequestParams(c, []byte(`{"password":"credential"`)); params != "" {
+		t.Fatalf("invalid JSON in audit record: %s", params)
 	}
 }
 

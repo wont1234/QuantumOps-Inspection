@@ -300,12 +300,15 @@ export function registerPluginRoutes() {
 }
 
 // MFA检查缓存
-let mfaCheckCache: { enforced: boolean; enabled: boolean; timestamp: number } | null = null
+let mfaCheckCache: { token: string; enforced: boolean; enabled: boolean; timestamp: number } | null = null
 const MFA_CACHE_DURATION = 5 * 60 * 1000 // 5分钟缓存
 
 // 更新MFA缓存状态（供外部调用）
 export function updateMFACache(enabled: boolean, enforced: boolean = false) {
+  const token = localStorage.getItem('token')
+  if (!token) return
   mfaCheckCache = {
+    token,
     enforced,
     enabled,
     timestamp: Date.now()
@@ -356,7 +359,7 @@ router.beforeEach(async (to, _from, next) => {
     try {
       // 检查缓存是否有效
       const now = Date.now()
-      if (mfaCheckCache && (now - mfaCheckCache.timestamp) < MFA_CACHE_DURATION) {
+      if (mfaCheckCache?.token === token && (now - mfaCheckCache.timestamp) < MFA_CACHE_DURATION) {
         // 使用缓存数据
         if (mfaCheckCache.enforced && !mfaCheckCache.enabled) {
           localStorage.setItem('mfa_setup_required', 'true')
@@ -372,11 +375,16 @@ router.beforeEach(async (to, _from, next) => {
           getSecurityConfig(),
           getMFAStatus()
         ])
+        if (localStorage.getItem('token') !== token) {
+          next(false)
+          return
+        }
         const securityConfig = securityConfigResult as any
         const mfaStatus = mfaStatusResult as any
 
         // 更新缓存
         mfaCheckCache = {
+          token,
           enforced: securityConfig.mfaEnforced,
           enabled: mfaStatus.isEnabled,
           timestamp: now

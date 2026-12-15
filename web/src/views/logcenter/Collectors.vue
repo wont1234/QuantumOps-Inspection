@@ -307,7 +307,7 @@ const runTest = async () => {
   testing.value = true
   try {
     await testLogIngest({ message: `QuantumOps 采集链路测试 ${new Date().toLocaleString()}`, level: 'INFO' })
-    ElMessage.success('测试日志已写入 ClickHouse，可前往日志查询查看')
+    ElMessage.success('日志网关已确认接收测试记录')
     await loadStatus(true)
   } finally {
     testing.value = false

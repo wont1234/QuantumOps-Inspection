@@ -23,6 +23,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"mime"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -41,13 +43,7 @@ func AuditLogOperation(db *gorm.DB) gin.HandlerFunc {
 		// 开始时间
 		start := time.Now()
 
-		// 读取请求体（因为可能需要记录参数）
-		var bodyBytes []byte
-		if c.Request.Body != nil && c.Request.Method != "GET" {
-			bodyBytes, _ = io.ReadAll(c.Request.Body)
-			// 重新设置请求体，以便后续处理器可以读取
-			c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-		}
+		bodySample := sampleAuditBody(c.Request)
 
 		// 使用响应写入器包装器来捕获响应状态码
 		writer := &responseWriter{
@@ -75,7 +71,7 @@ func AuditLogOperation(db *gorm.DB) gin.HandlerFunc {
 		module, action, description := getOperationInfo(path, c.Request.Method)
 
 		// 获取请求参数
-		params := getRequestParams(c, bodyBytes)
+		params := getRequestParams(c, bodySample.Bytes())
 
 		// 构建操作日志
 		log := &audit.SysOperationLog{
@@ -110,6 +106,32 @@ func AuditLogOperation(db *gorm.DB) gin.HandlerFunc {
 			}
 		}()
 	}
+}
+
+const maxAuditBody = 16 << 10
+
+type auditBodySample struct{ bytes.Buffer }
+
+func (s *auditBodySample) Write(p []byte) (int, error) {
+	n := min(len(p), maxAuditBody+1-s.Len())
+	_, _ = s.Buffer.Write(p[:n])
+	return len(p), nil
+}
+
+type auditedRequestBody struct {
+	io.Reader
+	io.Closer
+}
+
+func sampleAuditBody(request *http.Request) *auditBodySample {
+	sample := &auditBodySample{}
+	contentType, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if request.Body != nil && request.Method != http.MethodGet &&
+		(contentType == "application/json" || strings.HasSuffix(contentType, "+json")) {
+		body := request.Body
+		request.Body = auditedRequestBody{Reader: io.TeeReader(body, sample), Closer: body}
+	}
+	return sample
 }
 
 // shouldSkipLog 判断是否跳过记录日志
@@ -411,15 +433,17 @@ func getRequestParams(c *gin.Context, bodyBytes []byte) string {
 	}
 
 	// 对于POST/PUT/DELETE请求，记录请求体（但过滤敏感信息）
-	if len(bodyBytes) > 0 {
+	if len(bodyBytes) > 0 && len(bodyBytes) <= maxAuditBody {
 		var params interface{}
 		if err := json.Unmarshal(bodyBytes, &params); err == nil {
-			filterSensitiveValue(params)
-			if filtered, err := json.Marshal(params); err == nil {
-				return string(filtered)
+			switch params.(type) {
+			case map[string]interface{}, []interface{}:
+				filterSensitiveValue(params)
+				if filtered, err := json.Marshal(params); err == nil {
+					return string(filtered)
+				}
 			}
 		}
-		return string(bodyBytes)
 	}
 
 	return ""
@@ -448,10 +472,7 @@ func filterSensitiveValue(value interface{}) {
 }
 
 func filterSensitiveQuery(raw string) string {
-	values, err := url.ParseQuery(raw)
-	if err != nil {
-		return raw
-	}
+	values, _ := url.ParseQuery(raw)
 	for key := range values {
 		if isSensitiveAuditField(key) {
 			values[key] = []string{"******"}
@@ -468,6 +489,7 @@ func isSensitiveAuditField(field string) bool {
 	exact := map[string]struct{}{
 		"password": {}, "passwd": {}, "pwd": {}, "secret": {}, "token": {}, "key": {},
 		"authorization": {}, "cookie": {}, "credential": {}, "privatekey": {}, "apikey": {}, "accesskey": {},
+		"code": {}, "state": {}, "otp": {}, "mfacode": {},
 	}
 	if _, ok := exact[normalized]; ok {
 		return true

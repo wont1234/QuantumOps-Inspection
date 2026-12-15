@@ -189,6 +189,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.11] (2026-12-15)** — 全平台审查补齐管理接口鉴权，修复日志脱敏、SSO 退出、节点 SSH 参数、日志采集测试与 Windows 日志轮转。使用域名或反向代理时，可通过 `server.frontend_url`、`server.external_url` 或 `OPSHUB_PUBLIC_HOST` 明确设置通知链接地址。
 - **[v2.3.10] (2026-12-15)** — 修复中间件写入确认过期、历史与状态不同步、SQL 错误丢失和 TLS/Elasticsearch 结果误判。Kubernetes 发现过滤无法一一对应的 Pod 映射和混合协议路由。
 - **[v2.3.9] (2026-12-15)** — 中间件连通性新增 Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB 和 Kubernetes 发现，修复 Redis Cluster TLS、Sentinel 密码加密与多地址回退。Kafka 和 RocketMQ 写入验证使用已有专用 Topic，消息按服务端保留策略清理。
 - **[v2.3.8] (2026-12-15)** — 新增 Redis、MySQL、PostgreSQL、Kingbase、Elasticsearch 与通用 TCP 的连通性探测。

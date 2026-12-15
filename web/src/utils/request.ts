@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
 
 const request = axios.create({
@@ -27,6 +28,20 @@ const isSilentErrorRequest = (config: any) => {
 
 // Token过期跳转标志，防止重复跳转
 let isRedirecting = false
+
+function expireCurrentSession(config?: InternalAxiosRequestConfig) {
+  const token = localStorage.getItem('token')
+  if (!token || config?.headers.get('Authorization') !== `Bearer ${token}` || isRedirecting) return
+  isRedirecting = true
+  ElMessage.error('登录已过期，请重新登录')
+  localStorage.removeItem('token')
+  localStorage.removeItem('userInfo')
+  localStorage.removeItem('mfa_setup_required')
+  window.setTimeout(() => {
+    isRedirecting = false
+    if (!localStorage.getItem('token')) window.location.href = '/login'
+  }, 1000)
+}
 
 // 请求拦截器
 request.interceptors.request.use(
@@ -69,17 +84,7 @@ request.interceptors.response.use(
         res.message.includes('未登录') ||
         res.message.includes('登录已过期')
       )) {
-        // 避免重复跳转
-        if (!isRedirecting) {
-          isRedirecting = true
-          ElMessage.error('登录已过期，请重新登录')
-          localStorage.removeItem('token')
-          localStorage.removeItem('mfa_setup_required')
-          // 延迟跳转，让用户看到提示
-          setTimeout(() => {
-            window.location.href = '/login'
-          }, 1000)
-        }
+        expireCurrentSession(response.config)
         return Promise.reject({
           code: res.code,
           message: res.message || '请求失败',
@@ -109,13 +114,8 @@ request.interceptors.response.use(
     // 401 - 未登录，跳转到登录页（排除登录和MFA相关接口）
     if (status === 401) {
       // 只在非登录、非MFA请求时自动跳转到登录页
-      if (!url.includes('/login') && !url.includes('/auth/mfa') && !isRedirecting) {
-        isRedirecting = true
-        ElMessage.error('登录已过期，请重新登录')
-        localStorage.removeItem('token')
-        setTimeout(() => {
-          window.location.href = '/login'
-        }, 1000)
+      if (!url.includes('/login') && !url.includes('/auth/mfa')) {
+        expireCurrentSession(error.config)
       } else if (url.includes('/login')) {
         // 登录接口的401错误,返回错误信息给调用方处理
         const errorMsg = error.response?.data?.message || '用户名或密码错误'
@@ -146,4 +146,14 @@ request.interceptors.response.use(
   }
 )
 
-export default request
+// 响应拦截器解包业务数据，下载接口也直接返回 Blob 或文本。
+interface PayloadClient {
+  <T = any, R = T, D = any>(config: AxiosRequestConfig<D>): Promise<R>
+  request<T = any, R = T, D = any>(config: AxiosRequestConfig<D>): Promise<R>
+  get<T = any, R = T, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>
+  delete<T = any, R = T, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>
+  post<T = any, R = T, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R>
+  put<T = any, R = T, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R>
+}
+
+export default request as unknown as PayloadClient

@@ -67,6 +67,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 	public := r.Group("/api/v1/public")
 	{
 		public.POST("/login", s.userService.Login)
+		public.POST("/logout", s.userService.Logout)
 		// MFA登录路由
 		auth := public.Group("/auth/mfa")
 		{
@@ -91,7 +92,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		auth.PUT("/profile/password", s.userService.ChangePassword)
 
 		// 用户管理
-		users := auth.Group("/users")
+		users := auth.Group("/users", s.authMiddleware.RequireAdminForWrite())
 		{
 			users.GET("", s.userService.ListUsers)
 			users.GET("/:id", s.userService.GetUser)
@@ -105,7 +106,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		}
 
 		// 角色管理
-		roles := auth.Group("/roles")
+		roles := auth.Group("/roles", s.authMiddleware.RequireAdminForWrite())
 		{
 			roles.GET("", s.roleService.ListRoles)
 			roles.GET("/all", s.roleService.GetAllRoles)
@@ -117,7 +118,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		}
 
 		// 部门管理
-		departments := auth.Group("/departments")
+		departments := auth.Group("/departments", s.authMiddleware.RequireAdminForWrite())
 		{
 			departments.GET("/tree", s.departmentService.GetDepartmentTree)
 			departments.GET("/parent-options", s.departmentService.GetParentOptions)
@@ -128,7 +129,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		}
 
 		// 菜单管理
-		menus := auth.Group("/menus")
+		menus := auth.Group("/menus", s.authMiddleware.RequireAdminForWrite())
 		{
 			menus.GET("/tree", s.menuService.GetMenuTree)
 			menus.GET("/user", s.menuService.GetUserMenu)
@@ -139,7 +140,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		}
 
 		// 岗位管理
-		positions := auth.Group("/positions")
+		positions := auth.Group("/positions", s.authMiddleware.RequireAdminForWrite())
 		{
 			positions.GET("", s.positionService.ListPositions)
 			positions.GET("/:id", s.positionService.GetPosition)
@@ -152,14 +153,14 @@ func (s *HTTPServer) RegisterRoutes(r *gin.Engine) {
 		}
 
 		// 资产权限管理
-		assetPermissions := auth.Group("/asset-permissions")
+		auth.GET("/asset-permissions/user/host", s.assetPermissionService.GetUserHostPermissions)
+		assetPermissions := auth.Group("/asset-permissions", s.authMiddleware.RequireAdmin())
 		{
 			assetPermissions.GET("", s.assetPermissionService.ListAssetPermissions)
 			assetPermissions.POST("", s.assetPermissionService.CreateAssetPermission)
 			// 具体路由必须放在通用 /:id 路由之前
 			assetPermissions.GET("/role/:roleId", s.assetPermissionService.GetAssetPermissionsByRole)
 			assetPermissions.GET("/group/:assetGroupId", s.assetPermissionService.GetAssetPermissionsByGroup)
-			assetPermissions.GET("/user/host", s.assetPermissionService.GetUserHostPermissions)
 			// 通用 /:id 路由必须放在最后
 			assetPermissions.GET("/:id", s.assetPermissionService.GetAssetPermissionDetail)
 			assetPermissions.PUT("/:id", s.assetPermissionService.UpdateAssetPermission)

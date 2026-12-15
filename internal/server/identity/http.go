@@ -32,15 +32,15 @@ import (
 
 // HTTPServer 身份认证HTTP服务
 type HTTPServer struct {
-	sourceService      *svcIdentity.IdentitySourceService
-	appService         *svcIdentity.SSOApplicationService
-	portalService      *svcIdentity.PortalService
-	credentialService  *svcIdentity.CredentialService
-	permissionService  *svcIdentity.PermissionService
-	authLogService     *svcIdentity.AuthLogService
-	ldapService        *svcIdentity.LDAPService
-	oauth2Service      *svcIdentity.OAuth2ServerService
-	userRepo           rbac.UserRepo
+	sourceService     *svcIdentity.IdentitySourceService
+	appService        *svcIdentity.SSOApplicationService
+	portalService     *svcIdentity.PortalService
+	credentialService *svcIdentity.CredentialService
+	permissionService *svcIdentity.PermissionService
+	authLogService    *svcIdentity.AuthLogService
+	ldapService       *svcIdentity.LDAPService
+	oauth2Service     *svcIdentity.OAuth2ServerService
+	userRepo          rbac.UserRepo
 }
 
 // NewIdentityServices 创建身份认证相关服务
@@ -109,24 +109,24 @@ func NewIdentityServices(db *gorm.DB, cfg *conf.Config) (*HTTPServer, error) {
 	var ldapService *svcIdentity.LDAPService
 
 	return &HTTPServer{
-		sourceService:      sourceService,
-		appService:         appService,
-		portalService:      portalService,
-		credentialService:  credentialService,
-		permissionService:  permissionService,
-		authLogService:     authLogService,
-		ldapService:        ldapService,
-		oauth2Service:      oauth2Service,
-		userRepo:           userRepo,
+		sourceService:     sourceService,
+		appService:        appService,
+		portalService:     portalService,
+		credentialService: credentialService,
+		permissionService: permissionService,
+		authLogService:    authLogService,
+		ldapService:       ldapService,
+		oauth2Service:     oauth2Service,
+		userRepo:          userRepo,
 	}, nil
 }
 
 // RegisterRoutes 注册路由
-func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup) {
+func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup, requireAdmin gin.HandlerFunc) {
 	identity := router.Group("/identity")
 	{
 		// 身份源管理
-		sources := identity.Group("/sources")
+		sources := identity.Group("/sources", requireAdmin)
 		{
 			sources.GET("", s.sourceService.ListSources)
 			sources.GET("/enabled", s.sourceService.GetEnabledSources)
@@ -137,7 +137,7 @@ func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup) {
 		}
 
 		// 应用管理
-		apps := identity.Group("/apps")
+		apps := identity.Group("/apps", requireAdmin)
 		{
 			apps.GET("", s.appService.ListApps)
 			apps.GET("/templates", s.appService.GetTemplates)
@@ -158,7 +158,7 @@ func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup) {
 		}
 
 		// 凭证管理
-		credentials := identity.Group("/credentials")
+		credentials := identity.Group("/credentials", requireAdmin)
 		{
 			credentials.GET("", s.credentialService.ListCredentials)
 			credentials.POST("", s.credentialService.CreateCredential)
@@ -167,7 +167,7 @@ func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup) {
 		}
 
 		// 访问策略
-		permissions := identity.Group("/permissions")
+		permissions := identity.Group("/permissions", requireAdmin)
 		{
 			permissions.GET("", s.permissionService.ListPermissions)
 			permissions.POST("", s.permissionService.CreatePermission)
@@ -177,7 +177,7 @@ func (s *HTTPServer) RegisterRoutes(router *gin.RouterGroup) {
 		}
 
 		// 认证日志
-		logs := identity.Group("/logs")
+		logs := identity.Group("/logs", requireAdmin)
 		{
 			logs.GET("", s.authLogService.ListLogs)
 			logs.GET("/stats", s.authLogService.GetStats)

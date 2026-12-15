@@ -10,7 +10,7 @@
         :class="phase === 'terminal' ? 'max-w-[1060px] h-[82vh]' : 'max-w-[560px]'"
         role="dialog"
         aria-modal="true"
-        :aria-label="`SSH 直连节点 ${nodeName || nodeIP}`"
+        :aria-label="`SSH 直连节点 ${nodeName || nodeIp}`"
       >
         <!-- Modal Header -->
         <header class="h-11 px-4 border-b border-zinc-200 bg-[#FAFAFA] flex items-center justify-between gap-3 shrink-0">
@@ -19,13 +19,13 @@
               <TerminalIcon class="w-3.5 h-3.5" />
             </span>
             <span class="text-xs font-semibold text-zinc-900 truncate">
-              原生 SSH 直连 · {{ nodeName || nodeIP || '集群节点' }}
+              原生 SSH 直连 · {{ nodeName || nodeIp || '集群节点' }}
             </span>
             <span
-              v-if="nodeIP"
+              v-if="nodeIp"
               class="font-mono text-[11px] px-1.5 py-0.5 rounded-[4px] bg-white border border-zinc-200 text-zinc-600 shrink-0"
             >
-              {{ nodeIP }}
+              {{ nodeIp }}
             </span>
             <span
               v-if="clusterName"
@@ -62,7 +62,7 @@
           <div>
             <p class="text-xs font-semibold text-zinc-900 m-0">正在匹配资产管理主机记录...</p>
             <p class="text-[11.5px] text-zinc-500 mt-1 mb-0">
-              按节点 IP（{{ nodeIP || '-' }}）或名称（{{ nodeName || '-' }}）检索 SSH 纳管主机的凭证与权限，零集群组件依赖。
+              按节点 IP（{{ nodeIp || '-' }}）或名称（{{ nodeName || '-' }}）检索 SSH 纳管主机的凭证与权限，零集群组件依赖。
             </p>
           </div>
         </div>
@@ -234,7 +234,7 @@
           <div class="rounded-[6px] border border-zinc-200 bg-[#FAFAFA] px-3.5 py-2.5 text-xs text-zinc-700 leading-relaxed">
             不在 K8s 集群中部署任何 Agent 或特权 Pod。资产管理中暂未找到
             <code class="font-mono font-semibold px-1 py-0.5 rounded bg-white border border-zinc-200 mx-0.5">
-              {{ nodeIP || nodeName }}
+              {{ nodeIp || nodeName }}
             </code>
             ，纳管后即可通过平台原生 SSH 直连（受 RBAC 与录像审计管控）。
           </div>
@@ -420,12 +420,12 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     nodeName: string
-    nodeIP: string
-    externalIP?: string
+    nodeIp: string
+    externalIp?: string
     clusterName?: string
   }>(),
   {
-    externalIP: '',
+    externalIp: '',
     clusterName: ''
   }
 )
@@ -488,8 +488,8 @@ const flattenGroupTree = (nodes: unknown[], depth = 0): AssetGroupOption[] => {
 }
 
 const pickExactHost = (list: AssetHostRecord[]): AssetHostRecord | null => {
-  const ip = props.nodeIP.trim()
-  const ext = props.externalIP.trim()
+  const ip = (props.nodeIp || '').trim()
+  const ext = props.externalIp.trim()
   const name = props.nodeName.trim()
   if (ip) {
     const byIp = list.find((h) => h.ip === ip)
@@ -640,9 +640,8 @@ const loadAssetOptions = async () => {
   if (credRes.status === 'fulfilled' && Array.isArray(credRes.value)) {
     credentials.value = credRes.value as AssetCredentialRecord[]
     authMode.value = credentials.value.length > 0 ? 'credential' : 'password'
-    if (credentials.value.length > 0 && !form.credentialId) {
-      form.credentialId = credentials.value[0].id
-    }
+    const defaultCredential = credentials.value[0]
+    if (defaultCredential && !form.credentialId) form.credentialId = defaultCredential.id
   } else {
     credentials.value = []
     authMode.value = 'password'
@@ -668,8 +667,8 @@ const startFlow = async () => {
   submitError.value = ''
   matchedHost.value = null
 
-  form.name = props.nodeName || (props.nodeIP ? `k8s-node-${props.nodeIP}` : '')
-  form.ip = props.nodeIP || props.externalIP || ''
+  form.name = props.nodeName || (props.nodeIp ? `k8s-node-${props.nodeIp}` : '')
+  form.ip = props.nodeIp || props.externalIp || ''
   form.sshUser = 'root'
   form.port = 22
   form.groupId = 0
@@ -678,8 +677,8 @@ const startFlow = async () => {
 
   try {
     let found: AssetHostRecord | null = null
-    if (props.nodeIP.trim()) {
-      const res = (await getHostList({ page: 1, pageSize: 50, keyword: props.nodeIP.trim() })) as {
+    if (props.nodeIp?.trim()) {
+      const res = (await getHostList({ page: 1, pageSize: 50, keyword: props.nodeIp.trim() })) as {
         list?: AssetHostRecord[]
       }
       if (seq !== flowSeq) return

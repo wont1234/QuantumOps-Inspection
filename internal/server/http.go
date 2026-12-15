@@ -79,7 +79,6 @@ func NewHTTPServer(conf *conf.Config, svc *service.Service, db *gorm.DB) *HTTPSe
 	router.Use(middleware.Logger())
 	router.Use(middleware.Recovery())
 	router.Use(middleware.CORS())
-	router.Use(captureExternalURL())
 	router.Use(middleware.AuditLogOperation(db))
 
 	// 创建插件管理器
@@ -235,7 +234,7 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 		aiopsHTTPServer.RegisterRoutes(v1)
 
 		if identityServer != nil {
-			identityServer.RegisterRoutes(v1)
+			identityServer.RegisterRoutes(v1, authMiddleware.RequireAdmin())
 			identityServer.RegisterOAuth2Routes(router, authMiddleware.AuthRequired, authMiddleware.OptionalAuth)
 		}
 
@@ -245,7 +244,7 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 
 		// 系统配置路由
 		systemHTTPServer := systemserver.NewHTTPServer(configService)
-		systemHTTPServer.RegisterRoutes(v1, public)
+		systemHTTPServer.RegisterRoutes(v1, public, authMiddleware.RequireAdmin())
 
 		// MFA 路由
 		mfaHTTPServer.RegisterRoutes(v1)
@@ -268,10 +267,11 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 		pluginInfoGroup.GET("", s.listPlugins)
 		pluginInfoGroup.GET("/:name", s.getPlugin)
 		pluginInfoGroup.GET("/:name/menus", s.getPluginMenus)
-		pluginInfoGroup.POST("/:name/enable", s.enablePlugin)
-		pluginInfoGroup.POST("/:name/disable", s.disablePlugin)
-		pluginInfoGroup.POST("/upload", s.uploadSrv.UploadPlugin)
-		pluginInfoGroup.DELETE("/:name/uninstall", s.uploadSrv.UninstallPlugin)
+		requireAdmin := authMiddleware.RequireAdmin()
+		pluginInfoGroup.POST("/:name/enable", requireAdmin, s.enablePlugin)
+		pluginInfoGroup.POST("/:name/disable", requireAdmin, s.disablePlugin)
+		pluginInfoGroup.POST("/upload", requireAdmin, s.uploadSrv.UploadPlugin)
+		pluginInfoGroup.DELETE("/:name/uninstall", requireAdmin, s.uploadSrv.UninstallPlugin)
 	}
 
 	// 前端静态文件服务（后面会用到）

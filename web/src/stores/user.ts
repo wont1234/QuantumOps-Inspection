@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login, register, getProfile } from '@/api/auth'
+import { login, logout, register, getProfile } from '@/api/auth'
 import type { LoginParams, RegisterParams } from '@/api/auth'
 
 interface UserState {
@@ -50,7 +50,9 @@ export const useUserStore = defineStore('user', {
 
     // 获取用户信息
     async getProfile() {
+      const token = localStorage.getItem('token')
       const res = await getProfile()
+      if (localStorage.getItem('token') !== token) return res
       this.userInfo = res
       localStorage.setItem('userInfo', JSON.stringify(res))
       // 更新时间戳，确保头像等资源能刷新
@@ -59,12 +61,21 @@ export const useUserStore = defineStore('user', {
     },
 
     // 退出登录
-    logout() {
-      this.token = ''
-      this.userInfo = null
-      localStorage.removeItem('token')
-      localStorage.removeItem('userInfo')
-      localStorage.removeItem('mfa_setup_required')
+    async logout() {
+      const token = localStorage.getItem('token')
+      try {
+        await logout()
+      } catch {
+        // 请求层提示远端退出失败，仍然清理本地会话。
+      } finally {
+        if (localStorage.getItem('token') === token) {
+          this.token = ''
+          this.userInfo = null
+          localStorage.removeItem('token')
+          localStorage.removeItem('userInfo')
+          localStorage.removeItem('mfa_setup_required')
+        }
+      }
     },
 
     // 更新头像

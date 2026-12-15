@@ -501,11 +501,8 @@ const handleUpdatePassword = async () => {
         await changePassword(passwordForm.oldPassword, passwordForm.newPassword)
         ElMessage.success('密码修改成功，请重新登录')
         handleResetPassword()
-        // 延迟后跳转到登录页
-        setTimeout(() => {
-          userStore.logout()
-          window.location.href = '/login'
-        }, 1500)
+        await userStore.logout()
+        if (!userStore.isLogin) window.location.href = '/login'
       } catch (error: any) {
         const errorMsg = error.response?.data?.message || error.message || '修改密码失败'
         ElMessage.error(errorMsg)

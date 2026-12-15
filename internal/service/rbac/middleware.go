@@ -264,35 +264,45 @@ func (m *AuthMiddleware) RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID := GetUserID(c)
 		if userID == 0 {
-			response.ErrorCode(c, http.StatusUnauthorized, "未登录")
-			c.Abort()
+			c.AbortWithStatusJSON(http.StatusUnauthorized, response.Response{Code: http.StatusUnauthorized, Message: "未登录"})
 			return
 		}
 
 		// 获取用户角色
 		roles, err := m.authService.roleUseCase.GetByUserID(c.Request.Context(), userID)
 		if err != nil {
-			response.ErrorCode(c, http.StatusInternalServerError, "获取用户角色失败")
-			c.Abort()
+			c.AbortWithStatusJSON(http.StatusInternalServerError, response.Response{Code: http.StatusInternalServerError, Message: "获取用户角色失败"})
 			return
 		}
 
 		// 检查是否有admin角色
 		hasAdminRole := false
 		for _, role := range roles {
-			if role.Code == "admin" {
+			if role != nil && role.Code == "admin" && role.Status == 1 {
 				hasAdminRole = true
 				break
 			}
 		}
 
 		if !hasAdminRole {
-			response.ErrorCode(c, http.StatusForbidden, "权限不足：此操作仅限管理员执行")
-			c.Abort()
+			c.AbortWithStatusJSON(http.StatusForbidden, response.Response{Code: http.StatusForbidden, Message: "权限不足：此操作仅限管理员执行"})
 			return
 		}
 
 		c.Next()
+	}
+}
+
+// RequireAdminForWrite 对管理资源保留已登录用户的查询入口，并单独校验修改权限。
+func (m *AuthMiddleware) RequireAdminForWrite() gin.HandlerFunc {
+	requireAdmin := m.RequireAdmin()
+	return func(c *gin.Context) {
+		switch c.Request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			c.Next()
+		default:
+			requireAdmin(c)
+		}
 	}
 }
 

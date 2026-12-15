@@ -43,7 +43,11 @@ func TestBuildKubernetesCollectorResourcesIncludesRuntimeMountsAndRBAC(t *testin
 }
 
 func TestCollectorEntrypointScriptSyntax(t *testing.T) {
-	command := exec.Command("sh", "-n")
+	shell, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("需要 POSIX sh 来校验 Linux 入口脚本")
+	}
+	command := exec.Command(shell, "-n")
 	command.Stdin = strings.NewReader(collectorEntrypointScript())
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("invalid collector entrypoint: %v: %s", err, output)

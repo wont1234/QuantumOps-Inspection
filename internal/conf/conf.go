@@ -25,7 +25,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/spf13/viper"
@@ -109,7 +108,6 @@ type LogConfig struct {
 }
 
 var globalConfig *Config
-var observedFrontendURL atomic.Value
 
 // Load 加载配置
 func Load(configPath string) (*Config, error) {
@@ -147,21 +145,6 @@ func Get() *Config {
 	return globalConfig
 }
 
-func RecordObservedFrontendURL(rawURL string) {
-	rawURL = normalizeBaseURL(rawURL)
-	if rawURL == "" {
-		return
-	}
-	observedFrontendURL.Store(rawURL)
-}
-
-func GetObservedFrontendURL() string {
-	if value, ok := observedFrontendURL.Load().(string); ok {
-		return value
-	}
-	return ""
-}
-
 func GetNotificationFrontendURL() string {
 	if globalConfig != nil {
 		if frontendURL := normalizeBaseURL(globalConfig.Server.FrontendURL); frontendURL != "" {
@@ -170,9 +153,6 @@ func GetNotificationFrontendURL() string {
 		if externalURL := normalizeBaseURL(globalConfig.Server.ExternalURL); externalURL != "" {
 			return externalURL
 		}
-	}
-	if observedURL := GetObservedFrontendURL(); observedURL != "" {
-		return observedURL
 	}
 	return autoDetectedFrontendURL()
 }

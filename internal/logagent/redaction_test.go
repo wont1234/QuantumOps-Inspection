@@ -76,6 +76,7 @@ func TestTailerRedactsBeforeWAL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(tailer.closeAll)
 	if err := tailer.ScanOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}

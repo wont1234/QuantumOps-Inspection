@@ -40,23 +40,23 @@ func NewHTTPServer(configService *systemservice.ConfigService) *HTTPServer {
 }
 
 // RegisterRoutes 注册路由
-func (s *HTTPServer) RegisterRoutes(auth *gin.RouterGroup, public *gin.RouterGroup) {
+func (s *HTTPServer) RegisterRoutes(auth *gin.RouterGroup, public *gin.RouterGroup, requireAdmin gin.HandlerFunc) {
 	// 需要认证的路由
 	system := auth.Group("/system")
 	{
 		config := system.Group("/config")
 		{
-			config.GET("", s.configService.GetAllConfig)
+			config.GET("", requireAdmin, s.configService.GetAllConfig)
 			config.GET("/basic", s.configService.GetBasicConfig)
-			config.PUT("/basic", s.configService.SaveBasicConfig)
+			config.PUT("/basic", requireAdmin, s.configService.SaveBasicConfig)
 			config.GET("/security", s.configService.GetSecurityConfig)
-			config.PUT("/security", s.configService.SaveSecurityConfig)
-			config.POST("/logo", s.configService.UploadLogo)
+			config.PUT("/security", requireAdmin, s.configService.SaveSecurityConfig)
+			config.POST("/logo", requireAdmin, s.configService.UploadLogo)
 
 			// LDAP 配置
-			config.GET("/ldap", s.configService.GetLDAPConfig)
-			config.PUT("/ldap", s.configService.SaveLDAPConfig)
-			config.POST("/ldap/test", s.configService.TestLDAPConnection)
+			config.GET("/ldap", requireAdmin, s.configService.GetLDAPConfig)
+			config.PUT("/ldap", requireAdmin, s.configService.SaveLDAPConfig)
+			config.POST("/ldap/test", requireAdmin, s.configService.TestLDAPConnection)
 		}
 	}
 

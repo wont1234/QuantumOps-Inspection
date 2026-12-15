@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/ydcloud-dy/opshub/internal/loggingest"
 	"github.com/ydcloud-dy/opshub/pkg/response"
 	logmodel "github.com/ydcloud-dy/opshub/plugins/logcenter/model"
@@ -112,7 +114,57 @@ func (h *Handler) GetIngestStatus(c *gin.Context) {
 }
 
 func (h *Handler) TestIngest(c *gin.Context) {
-	response.Success(c, gin.H{"status": "ok", "message": "Ingest test endpoint"})
+	var input struct {
+		Message string `json:"message" binding:"max=4096"`
+		Level   string `json:"level" binding:"max=16"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil && !errors.Is(err, io.EOF) {
+		response.ErrorCode(c, http.StatusBadRequest, "测试日志参数无效")
+		return
+	}
+	token := firstNonEmpty(os.Getenv("OPSHUB_LOG_INGEST_TEST_TOKEN"), os.Getenv("OPSHUB_LOG_AGENT_INGEST_TOKEN"), os.Getenv("OPSHUB_LOG_INGEST_TOKEN"))
+	if token == "" {
+		response.ErrorCode(c, http.StatusServiceUnavailable, "未配置日志测试写入凭证")
+		return
+	}
+	gatewayURL := strings.TrimRight(firstNonEmpty(os.Getenv("OPSHUB_LOG_GATEWAY_STATUS_URL"), "http://127.0.0.1:9880"), "/")
+	batchID := uuid.NewString()
+	now := time.Now().UnixNano()
+	batch := loggingest.LogBatch{
+		BatchID: batchID, AgentID: "opshub-ingest-probe", SourceType: "probe",
+		AssetType: "platform", AssetID: 1, Service: "opshub", SequenceStart: 1, SequenceEnd: 1,
+		Records: []loggingest.LogRecord{{
+			Sequence: 1, TimestampUnixNano: now, ObservedTimestampUnixNano: now,
+			Body:         firstNonEmpty(input.Message, "OpsHub 日志链路测试"),
+			SeverityText: strings.ToUpper(firstNonEmpty(input.Level, "INFO")), RetentionDays: 1,
+			Attributes: map[string]string{"opshub.synthetic": "true"},
+		}},
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	body, _ := json.Marshal(batch)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, gatewayURL+"/api/v1/logs/batches", bytes.NewReader(body))
+	if err != nil || (req.URL.Scheme != "http" && req.URL.Scheme != "https") || req.URL.User != nil {
+		response.ErrorCode(c, http.StatusServiceUnavailable, "日志网关地址配置无效")
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		response.ErrorCode(c, http.StatusBadGateway, "无法连接日志网关")
+		return
+	}
+	defer resp.Body.Close()
+	var ack loggingest.IngestAck
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices ||
+		json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&ack) != nil ||
+		ack.ErrorCode != "" || ack.BatchID != batchID || ack.AcceptedRecords != 1 || ack.AcceptedSequence != 1 {
+		response.ErrorCode(c, http.StatusBadGateway, "日志网关未确认接收测试记录")
+		return
+	}
+	response.Success(c, ack)
 }
 
 func (h *Handler) loadIngestStorageStatus(ctx context.Context) ingestStorageResult {
@@ -269,8 +321,6 @@ func collectorImageReadiness(image string) ingestReadinessCheck {
 	return check
 }
 
-
-
 func fetchIngestComponent(ctx context.Context, endpoint, name string) ingestComponentResult {
 	result := ingestComponentResult{Reachable: true, ComponentStatus: loggingest.ComponentStatus{Name: name, Status: "failed"}}
 
@@ -324,9 +374,6 @@ func summarizeIngestReadiness(checks []ingestReadinessCheck) ingestReadinessSumm
 	}
 	return summary
 }
-
-
-
 
 func findIngestReadinessCheck(checks []ingestReadinessCheck, id string) (ingestReadinessCheck, bool) {
 	for _, check := range checks {

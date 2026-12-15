@@ -1033,7 +1033,8 @@ watch(
 
 const closeTab = (path: string) => {
   const idx = visitedTabs.value.findIndex(t => t.path === path)
-  if (idx === -1 || visitedTabs.value[idx].affix) return
+  const tab = visitedTabs.value[idx]
+  if (!tab || tab.affix) return
   const wasActive = route.path === path
   visitedTabs.value.splice(idx, 1)
   if (wasActive) {
@@ -1056,10 +1057,12 @@ const handleUserCommand = (command: string) => {
   }
 }
 
-const handleLogout = () => {
-  import('@/router').then(({ clearMFAFlag }) => clearMFAFlag())
-  userStore.logout()
-  router.push('/login')
+const handleLogout = async () => {
+  await userStore.logout()
+  if (userStore.isLogin) return
+  const { clearMFAFlag } = await import('@/router')
+  clearMFAFlag()
+  await router.replace('/login')
 }
 
 onMounted(async () => {

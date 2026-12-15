@@ -20,6 +20,8 @@
 package middleware
 
 import (
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +35,7 @@ func Logger() gin.HandlerFunc {
 		// 开始时间
 		start := time.Now()
 		path := c.Request.URL.Path
-		query := c.Request.URL.RawQuery
+		query := filterSensitiveQuery(c.Request.URL.RawQuery)
 
 		// 处理请求
 		c.Next()
@@ -59,11 +61,12 @@ func Logger() gin.HandlerFunc {
 
 // Recovery 恢复中间件
 func Recovery() gin.HandlerFunc {
-	return gin.CustomRecovery(func(c *gin.Context, recovered interface{}) {
+	return gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered interface{}) {
 		logger.Error("Panic recovered",
-			zap.Any("error", recovered),
+			zap.String("panic_type", fmt.Sprintf("%T", recovered)),
 			zap.String("path", c.Request.URL.Path),
 			zap.String("method", c.Request.Method),
+			zap.Stack("stack"),
 		)
 
 		c.JSON(500, gin.H{
@@ -77,7 +80,6 @@ func Recovery() gin.HandlerFunc {
 func CORS() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, accept, origin, Cache-Control, X-Requested-With")
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS, GET, PUT, DELETE, PATCH")
 

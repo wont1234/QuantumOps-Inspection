@@ -25,6 +25,8 @@ export const login = (params: LoginParams) => {
   return request.post<any, LoginResponse>('/api/v1/public/login', params)
 }
 
+export const logout = () => request.post('/api/v1/public/logout', undefined, { timeout: 5000 })
+
 // 注册
 export const register = (params: RegisterParams) => {
   return request.post('/api/v1/public/register', params)

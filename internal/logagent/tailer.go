@@ -156,7 +156,7 @@ func (tailer *Tailer) ScanOnce(ctx context.Context) error {
 }
 
 func (tailer *Tailer) openTrackedFile(source *sourceRuntime, path string, info os.FileInfo, identity FileIdentity) (*trackedFile, error) {
-	file, err := os.Open(path)
+	file, err := openTailFile(path)
 	if err != nil {
 		return nil, err
 	}

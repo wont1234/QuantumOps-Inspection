@@ -8,6 +8,7 @@ package mwprobe
 import (
 	"context"
 	"net"
+	"net/netip"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,6 +46,7 @@ const (
 	RootReadFailed            = "READ_FAILED"
 	RootDiscoveryFailed       = "DISCOVERY_FAILED"
 	RootWriteDenied           = "WRITE_DENIED"
+	RootWriteFailed           = "WRITE_FAILED"
 	RootCleanupFailed         = "CLEANUP_FAILED"
 	RootPartialEndpoint       = "PARTIAL_ENDPOINT_UNREACHABLE"
 	RootInternalError         = "INTERNAL_ERROR"
@@ -114,6 +116,16 @@ type Report struct {
 	Stages        []Stage `json:"stages"`
 	TotalMS       int64   `json:"totalMs"`
 	CleanupStatus string  `json:"cleanupStatus"`
+	HistorySaved  bool    `json:"historySaved,omitempty"`
+}
+
+func (r Report) HasWarnings() bool {
+	for _, stage := range r.Stages {
+		if stage.Status == StatusWarn || stage.Key == StageKeyCleanup && stage.Status == StatusFail {
+			return true
+		}
+	}
+	return false
 }
 
 // Prober 是某一类中间件的探测器。
@@ -187,11 +199,17 @@ func NormalizeTarget(t *Target) string {
 	if len(t.Addrs) > 64 || len(t.AddrMap) > 256 {
 		return "最多支持 64 个连接地址和 256 条地址映射"
 	}
+	mappings := make(map[string]string, len(t.AddrMap))
 	for _, mapping := range t.AddrMap {
-		if !validEndpoint(strings.TrimSpace(mapping.Internal), false) ||
-			!validEndpoint(strings.TrimSpace(mapping.External), true) {
+		internal, external := strings.TrimSpace(mapping.Internal), strings.TrimSpace(mapping.External)
+		if !validEndpoint(internal, false) || !validEndpoint(external, true) {
 			return "地址映射须使用主机名或 IP，外部地址必须包含数字端口"
 		}
+		internal = normalizeAddr(internal)
+		if existing, ok := mappings[internal]; ok && existing != normalizeAddr(external) {
+			return "同一个内部地址只能映射到一个外部端点"
+		}
+		mappings[internal] = normalizeAddr(external)
 	}
 	if t.Timeout <= 0 {
 		t.Timeout = 8 * time.Second
@@ -202,24 +220,77 @@ func NormalizeTarget(t *Target) string {
 	if t.Params == nil {
 		t.Params = map[string]string{}
 	}
+	if t.AllowWrite {
+		switch t.Type {
+		case "redis":
+		case "kafka", "rocketmq":
+			if t.Param("topic") == "" || t.Type == "rocketmq" && t.Param("topic") == "TBW102" {
+				return "写入验证需要指定已存在的专用测试 Topic"
+			}
+		default:
+			return "该中间件类型仅支持只读测试"
+		}
+	}
+	if t.Type == "redis" {
+		mode := strings.ToLower(t.Param("mode"))
+		switch mode {
+		case "sentinel":
+			if t.Param("masterName") == "" {
+				return "Sentinel 模式必须填写主库名"
+			}
+		case "", "standalone", "cluster":
+		default:
+			return "Redis 模式必须为 standalone、cluster 或 sentinel"
+		}
+		if db := t.Param("db"); db != "" {
+			index, err := strconv.Atoi(db)
+			if err != nil || index < 0 || mode == "cluster" && index != 0 {
+				return "Redis DB 必须为非负整数，Cluster 模式仅支持 DB 0"
+			}
+		}
+	}
 	return ""
 }
 
 func validEndpoint(addr string, requirePort bool) bool {
+	if addr == "" || strings.ContainsAny(addr, "/\\?#@, \t\r\n") {
+		return false
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err == nil {
 		n, portErr := strconv.ParseUint(port, 10, 16)
-		return portErr == nil && n > 0 && validEndpoint(host, false) && !strings.ContainsAny(host, "[]")
+		return portErr == nil && n > 0 && validProbeHost(host)
 	}
-	if requirePort || addr == "" || strings.ContainsAny(addr, "/\\?#@ \t\r\n") {
+	if requirePort {
 		return false
 	}
-	addr = strings.TrimPrefix(strings.TrimSuffix(addr, "]"), "[")
-	if strings.Contains(addr, ":") {
-		ip, _, _ := strings.Cut(addr, "%")
-		return net.ParseIP(ip) != nil
+	if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") {
+		ip, err := netip.ParseAddr(addr[1 : len(addr)-1])
+		return err == nil && ip.Is6()
 	}
-	return !strings.ContainsAny(addr, "[]%")
+	return validProbeHost(addr)
+}
+
+func validProbeHost(host string) bool {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return !strings.ContainsAny(ip.Zone(), "[]%")
+	}
+	host = strings.TrimSuffix(host, ".")
+	if len(host) == 0 || len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, char := range label {
+			if (char < 'a' || char > 'z') && (char < 'A' || char > 'Z') &&
+				(char < '0' || char > '9') && char != '-' && char != '_' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Run 执行一次探测并返回完整报告。
@@ -272,8 +343,7 @@ func diagnose(report *Report) {
 	tcpFail := map[string]bool{}
 	tcpReachable := false
 	remapMiss := false
-	readOK := false
-	writeFailed := false
+	var failedWrite *Stage
 	cleanupFailed := false
 	failedNonCleanup := false
 
@@ -291,11 +361,9 @@ func diagnose(report *Report) {
 			if v, ok := s.Fields["remapMiss"].(bool); ok && v {
 				remapMiss = true
 			}
-		case s.Key == StageKeyRead:
-			readOK = readOK || s.Status == StatusOK
 		case s.Key == StageKeyWrite:
 			if s.Status == StatusFail {
-				writeFailed = true
+				failedWrite = &s
 			}
 		case s.Key == StageKeyCleanup:
 			if s.Status == StatusFail {
@@ -344,9 +412,12 @@ func diagnose(report *Report) {
 	case firstFailedStage(stages, StageKeyHandshake) != nil:
 		report.RootCode = RootHandshakeFailed
 		report.RootCause = "协议握手失败，请核对端口是否为对应中间件协议、是否启用了 TLS"
-	case writeFailed && readOK:
+	case failedWrite != nil && isWriteDenied(failedWrite.Err):
 		report.RootCode = RootWriteDenied
-		report.RootCause = "读操作正常但写操作被拒绝，请核对账号权限或 ACL"
+		report.RootCause = "服务端拒绝写入，请核对账号权限、ACL 与主从角色"
+	case failedWrite != nil:
+		report.RootCode = RootWriteFailed
+		report.RootCause = "未确认写入成功，请查看写入阶段的服务端响应"
 	case firstFailedStage(stages, StageKeyRead) != nil:
 		report.RootCode = RootReadFailed
 		report.RootCause = "连接建立成功但读取失败，请核对库名、Topic 或权限"
@@ -357,6 +428,13 @@ func diagnose(report *Report) {
 		report.RootCode = RootInternalError
 		report.RootCause = "探测过程中出现异常，详见失败阶段"
 	}
+}
+
+func isWriteDenied(message string) bool {
+	message = strings.ToLower(message)
+	return strings.Contains(message, "noperm") || strings.Contains(message, "readonly") ||
+		strings.Contains(message, "authorization failed") || strings.Contains(message, "access denied") ||
+		strings.Contains(message, "not authorized") || message == "rocketmq 响应码 16"
 }
 
 func firstFailedStage(stages []Stage, key string) *Stage {

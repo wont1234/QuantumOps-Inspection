@@ -41,6 +41,7 @@ export interface MwReport {
   stages: MwStage[]
   totalMs: number
   cleanupStatus: string
+  historySaved?: boolean
 }
 
 export interface MwProbePayload {
@@ -89,6 +90,7 @@ export interface MwTarget {
   description?: string
   createdAt?: string
   updatedAt?: string
+  probeRevision?: string
 }
 
 export interface MwTestHistory {
@@ -114,7 +116,7 @@ export const runMiddlewareProbe = (data: MwProbePayload) => {
 }
 
 export const getMiddlewareTargets = (params?: { type?: string; keyword?: string }) => {
-  return request.get('/api/v1/plugins/monitor/middleware-targets', { params })
+  return request.get<unknown, MwTarget[]>('/api/v1/plugins/monitor/middleware-targets', { params })
 }
 
 export const createMiddlewareTarget = (data: MwProbePayload & { description?: string }) => {
@@ -129,8 +131,8 @@ export const deleteMiddlewareTarget = (id: number) => {
   return request.delete(`/api/v1/plugins/monitor/middleware-targets/${id}`)
 }
 
-export const testMiddlewareTarget = (id: number) => {
-  return request.post<unknown, MwReport>(`/api/v1/plugins/monitor/middleware-targets/${id}/test`, undefined, { timeout: 70000 })
+export const testMiddlewareTarget = (id: number, confirmation?: { confirmWrite: true; probeRevision: string }) => {
+  return request.post<unknown, MwReport>(`/api/v1/plugins/monitor/middleware-targets/${id}/test`, confirmation, { timeout: 70000 })
 }
 
 export interface MwDiscoveredTarget {
@@ -158,5 +160,5 @@ export const discoverMiddlewareTargets = (clusterId: number, namespace: string) 
 }
 
 export const getMiddlewareTargetHistories = (id: number, params?: { limit?: number }) => {
-  return request.get(`/api/v1/plugins/monitor/middleware-targets/${id}/histories`, { params })
+  return request.get<unknown, MwTestHistory[]>(`/api/v1/plugins/monitor/middleware-targets/${id}/histories`, { params })
 }

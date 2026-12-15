@@ -139,12 +139,21 @@ func TestDiagnoseWriteDenied(t *testing.T) {
 	report := Report{Stages: []Stage{
 		{Key: StageKeyTCP, Name: "TCP", Status: StatusOK},
 		{Key: StageKeyRead, Name: "读取", Status: StatusOK},
-		{Key: StageKeyWrite, Name: "写入", Status: StatusFail},
+		{Key: StageKeyWrite, Name: "写入", Status: StatusFail, Err: "NOPERM this user has no permissions"},
 	}}
 	diagnose(&report)
 
 	if report.RootCode != RootWriteDenied {
 		t.Fatalf("根因代码不符: %s", report.RootCode)
+	}
+}
+
+func TestDiagnoseWriteTimeoutIsNotACLDenial(t *testing.T) {
+	report := Report{Stages: []Stage{{Key: StageKeyRead, Status: StatusOK},
+		{Key: StageKeyWrite, Status: StatusFail, Err: "context deadline exceeded"}}}
+	diagnose(&report)
+	if report.RootCode != RootWriteFailed {
+		t.Fatalf("写入超时的根因不正确: %+v", report)
 	}
 }
 
@@ -203,10 +212,10 @@ func TestEncryptDecryptSecret(t *testing.T) {
 
 func TestEnsurePort(t *testing.T) {
 	cases := map[string]string{
-		"10.0.0.1":        "10.0.0.1:6379",
-		"10.0.0.1:6380":   "10.0.0.1:6380",
-		"::1":             "[::1]:6379",
-		" redis.local ":   "redis.local:6379",
+		"10.0.0.1":      "10.0.0.1:6379",
+		"10.0.0.1:6380": "10.0.0.1:6380",
+		"::1":           "[::1]:6379",
+		" redis.local ": "redis.local:6379",
 	}
 	for input, expected := range cases {
 		if got := ensurePort(input, "6379"); got != expected {

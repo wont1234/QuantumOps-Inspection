@@ -51,7 +51,7 @@ func TestDiscoverSentinelRoutes(t *testing.T) {
 
 func TestSavedSentinelPasswordIsMasked(t *testing.T) {
 	payload := &mwTargetPayload{Name: "cache", Type: "redis", Addrs: []string{"192.0.2.1:26379"},
-		Params: map[string]string{"mode": "sentinel", "sentinelPassword": "legacy"}}
+		Params: map[string]string{"mode": "sentinel", "masterName": "mymaster", "sentinelPassword": "legacy"}}
 	saved, err := buildMiddlewareTargetModel(payload)
 	if err != nil {
 		t.Fatal(err)
@@ -64,5 +64,17 @@ func TestSavedSentinelPasswordIsMasked(t *testing.T) {
 	maskMiddlewareTarget(saved)
 	if saved.Secret != mwprobe.MaskedSecret || saved.Params != `{"mode":"sentinel"}` {
 		t.Fatal("旧版目标列表可泄露明文")
+	}
+}
+
+func TestDiscoveryOmitsPodMappingsForSharedService(t *testing.T) {
+	slice := discoveryObject(t, `{
+		"ports":[{"name":"kafka","port":9092}],
+		"endpoints":[{"addresses":["10.42.0.7"]},{"addresses":["10.42.0.8"]},
+			{"addresses":["10.42.0.9"],"conditions":{"ready":false}}]
+	}`)
+	addrs, ambiguous := middlewareInternalAddresses("apps", "bus", "9092", "kafka", unstructured.Unstructured{}, []unstructured.Unstructured{slice})
+	if !ambiguous || slices.Contains(addrs, "10.42.0.7:9092") || !slices.Contains(addrs, "bus.apps.svc:9092") {
+		t.Fatalf("共享 Service 应保留 Service 映射，省略逐 Pod 映射: %v", addrs)
 	}
 }

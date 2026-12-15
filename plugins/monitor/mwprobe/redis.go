@@ -201,6 +201,10 @@ func (p *RedisProber) probeSentinel(ctx context.Context, t Target, c *collector,
 		return Report{}
 	}
 	masterAddr := net.JoinHostPort(masterParts[0], masterParts[1])
+	if !validEndpoint(masterAddr, true) {
+		c.fail(StageKeyDiscovery, "哨兵解析", "哨兵返回了无效的主库地址", nil, "请检查 Sentinel 的地址通告配置", nil)
+		return Report{}
+	}
 	c.add(Stage{
 		Key: StageKeyDiscovery, Name: "哨兵解析", Status: StatusOK, DurationMS: duration,
 		Detail: fmt.Sprintf("主库地址 %s", masterAddr),
@@ -313,7 +317,7 @@ func (p *RedisProber) maybeWrite(ctx context.Context, t Target, c *collector, cl
 		if err != nil || got != value {
 			c.fail(StageKeyRead, "写入回读", "写入后回读不一致", err,
 				"请确认集群读写分离配置与连接的目标节点",
-				map[string]any{"key": key, "expected": value, "actual": got})
+				map[string]any{"key": key})
 		} else {
 			c.add(Stage{
 				Key: StageKeyRead, Name: "写入回读", Status: StatusOK, DurationMS: readDuration,

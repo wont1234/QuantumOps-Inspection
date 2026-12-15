@@ -3,7 +3,9 @@ package mwprobe
 import (
 	"context"
 	"net"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -86,7 +88,7 @@ func NewRemapper(maps []AddrMap) *Remapper {
 			r.exact[normalizeAddr(internal)] = external
 			continue
 		}
-		r.host[strings.ToLower(internal)] = external
+		r.host[normalizeHost(internal)] = external
 	}
 	return r
 }
@@ -107,7 +109,7 @@ func (r *Remapper) Rewrite(addr string) (string, bool) {
 	if err != nil {
 		host, port = addr, ""
 	}
-	external, ok := r.host[strings.ToLower(strings.TrimSpace(host))]
+	external, ok := r.host[normalizeHost(host)]
 	if !ok {
 		r.recordMiss(normalized)
 		return addr, false
@@ -178,7 +180,18 @@ func (r *Remapper) HasMiss() bool {
 func normalizeAddr(addr string) string {
 	addr = strings.TrimSpace(addr)
 	if host, port, err := net.SplitHostPort(addr); err == nil {
-		return net.JoinHostPort(strings.ToLower(strings.TrimSpace(host)), strings.TrimSpace(port))
+		if number, err := strconv.ParseUint(port, 10, 16); err == nil {
+			port = strconv.FormatUint(number, 10)
+		}
+		return net.JoinHostPort(normalizeHost(host), port)
 	}
-	return strings.ToLower(addr)
+	return normalizeHost(addr)
+}
+
+func normalizeHost(host string) string {
+	host = strings.TrimSpace(host)
+	if ip, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")); err == nil {
+		return ip.String()
+	}
+	return strings.TrimSuffix(strings.ToLower(host), ".")
 }

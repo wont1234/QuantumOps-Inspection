@@ -64,6 +64,10 @@ func TestRocketMQFastJSONBrokerIDs(t *testing.T) {
 
 func TestElasticsearchProbeUsesReachableEndpoint(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/_cluster/health" {
+			_, _ = w.Write([]byte(`{"status":"green","cluster_name":"test"}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"version":{"number":"8.0"},"cluster_name":"test"}`))
 	}))
 	defer server.Close()
@@ -72,5 +76,40 @@ func TestElasticsearchProbeUsesReachableEndpoint(t *testing.T) {
 		TLS: true, TLSInsecure: true, Timeout: 3 * time.Second})
 	if !report.Success || report.Stages[0].Status != StatusWarn {
 		t.Fatalf("应在首地址不可达时探测第二个地址: %+v", report)
+	}
+}
+
+func TestElasticsearchRejectsGenericJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer server.Close()
+	report := Run(t.Context(), Target{Type: "elasticsearch", Addrs: []string{strings.TrimPrefix(server.URL, "http://")}})
+	if report.Success || report.RootCode != RootHandshakeFailed {
+		t.Fatalf("普通 JSON 不应被判为 ES 握手成功: %+v", report)
+	}
+}
+
+func TestTCPSeparatesPortReachabilityFromTLSFailure(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer server.Close()
+	target := Target{Type: "tcp", TLS: true, Addrs: []string{strings.TrimPrefix(server.URL, "https://")}, Timeout: 3 * time.Second}
+	report := Run(t.Context(), target)
+	if report.Success || report.RootCode != RootHandshakeFailed || report.Stages[0].Status != StatusOK {
+		t.Fatalf("TLS 证书错误不应被判为 TCP 不通: %+v", report)
+	}
+}
+
+func TestPostgresProbeIgnoresProcessCredentials(t *testing.T) {
+	t.Setenv("PGUSER", "platform-user")
+	t.Setenv("PGPASSWORD", "platform-password")
+	t.Setenv("PGSSLMODE", "prefer")
+	cfg, err := postgresProbeConfig(Target{Type: "postgresql", TLS: true}, "192.0.2.1:5432", "postgres")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.User != "postgres" || cfg.Password != "" || cfg.TLSConfig == nil ||
+		cfg.TLSConfig.InsecureSkipVerify || cfg.TLSConfig.ServerName != "192.0.2.1" || len(cfg.Fallbacks) != 0 {
+		t.Fatal("探测配置继承了进程凭证或 TLS 降级选项")
 	}
 }

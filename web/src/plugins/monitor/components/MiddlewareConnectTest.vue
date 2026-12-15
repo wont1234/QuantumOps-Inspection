@@ -13,7 +13,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <el-button @click="resetForm">
+        <el-button :disabled="probeBusy || saving" @click="resetForm">
           <el-icon><RefreshLeft /></el-icon>
           重置
         </el-button>
@@ -27,6 +27,7 @@
           :key="item.value"
           type="button"
           class="protocol-tab"
+          :disabled="probeBusy || saving"
           :class="{ active: form.type === item.value }"
           @click="selectType(item.value)"
         >
@@ -49,7 +50,7 @@
         <div class="form-grid">
           <label>
             <span>{{ form.type === 'rocketmq' ? 'AccessKey' : '用户名' }}</span>
-            <el-input v-model="form.username" placeholder="无认证可留空" clearable />
+            <el-input v-model="form.username" :placeholder="usernamePlaceholder" clearable />
           </label>
           <label>
             <span>{{ form.type === 'rocketmq' ? 'SecretKey' : '密码' }}</span>
@@ -74,7 +75,7 @@
             <span>跳过证书校验</span>
             <el-switch v-model="form.tlsInsecure" />
           </label>
-          <label v-if="form.tls && ['redis', 'kafka', 'rocketmq', 'zookeeper', 'rabbitmq', 'mongodb', 'elasticsearch', 'tcp'].includes(form.type)">
+          <label v-if="form.tls">
             <span>TLS 服务名（可选）</span>
             <el-input v-model.trim="form.params.tlsServerName" placeholder="证书中的 DNS 名" clearable />
           </label>
@@ -109,16 +110,16 @@
         </el-collapse>
 
         <div class="action-row">
-          <el-button type="primary" size="large" :disabled="testingId != null" :loading="running" @click="handleRun">
+          <el-button type="primary" size="large" :disabled="probeBusy || saving" :loading="running" @click="handleRun">
             <el-icon><VideoPlay /></el-icon>
             开始测试
           </el-button>
-          <el-button size="large" :loading="saving" @click="handleSave">
+          <el-button size="large" :disabled="probeBusy || saving" :loading="saving" @click="handleSave">
             <el-icon><DocumentAdd /></el-icon>
             保存为目标
           </el-button>
-          <el-button size="large" @click="discoveryOpen = true">从 Kubernetes 发现</el-button>
-          <el-button size="large" @click="loadTargets">
+          <el-button size="large" :disabled="probeBusy || saving" @click="discoveryOpen = true">从 Kubernetes 发现</el-button>
+          <el-button size="large" :loading="loadingTargets" @click="loadTargets">
             <el-icon><Refresh /></el-icon>
             刷新目标列表
           </el-button>
@@ -186,8 +187,8 @@
         <el-table-column label="地址" prop="addrs" min-width="220" show-overflow-tooltip />
         <el-table-column label="上次结果" width="110" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.lastResult" :type="row.lastResult === 'normal' ? 'success' : 'danger'" effect="light">
-              {{ row.lastResult === 'normal' ? '正常' : '异常' }}
+            <el-tag v-if="row.lastResult" :type="targetStatus(row.lastResult).type" effect="light">
+              {{ targetStatus(row.lastResult).label }}
             </el-tag>
             <span v-else>-</span>
           </template>
@@ -195,34 +196,42 @@
         <el-table-column label="上次测试时间" width="180">
           <template #default="{ row }">{{ row.lastTestAt ? formatDateTime(row.lastTestAt) : '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="240" align="center">
+        <el-table-column label="操作" width="285" align="center">
           <template #default="{ row }">
-            <el-button size="small" type="primary" plain :disabled="running || (testingId != null && testingId !== row.id)"
+            <el-button size="small" type="primary" plain :disabled="probeBusy || saving || deletingIds.has(row.id)"
               :loading="testingId === row.id" @click="handleTestTarget(row)">
               测试
             </el-button>
-            <el-button size="small" plain @click="applyTarget(row)">载入</el-button>
-            <el-button size="small" type="danger" plain @click="handleDeleteTarget(row)">删除</el-button>
+            <el-button size="small" plain @click="loadHistories(row)">历史</el-button>
+            <el-button size="small" plain :disabled="probeBusy || saving" @click="applyTarget(row)">载入</el-button>
+            <el-button size="small" type="danger" plain :disabled="testingId === row.id || deletingIds.has(row.id)"
+              @click="handleDeleteTarget(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
     </div>
 
-    <div v-if="histories.length" class="result-section">
+    <div v-if="historyTarget" class="result-section">
       <div class="section-header">
         <div>
           <h3 class="section-title">测试历史</h3>
-          <p class="section-subtitle">{{ historyTargetName }}</p>
+          <p class="section-subtitle">{{ historyTarget.name }}</p>
         </div>
       </div>
-      <el-table :data="histories" class="modern-table" :header-cell-style="tableHeaderStyle" empty-text="暂无历史">
+      <el-table :data="histories" v-loading="loadingHistory" class="modern-table" :header-cell-style="tableHeaderStyle" empty-text="暂无历史">
+        <el-table-column type="expand">
+          <template #default="{ row }">
+            <MwStageList v-if="row.parsedStages.length" :stages="row.parsedStages" />
+            <p v-else class="result-empty">该记录暂无步骤明细</p>
+          </template>
+        </el-table-column>
         <el-table-column label="时间" width="180">
           <template #default="{ row }">{{ formatDateTime(row.checkedAt) }}</template>
         </el-table-column>
         <el-table-column label="结果" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.success ? 'success' : 'danger'" effect="light">
-              {{ row.success ? '成功' : '失败' }}
+            <el-tag :type="row.success ? (row.hasWarnings ? 'warning' : 'success') : 'danger'" effect="light">
+              {{ row.success ? (row.hasWarnings ? '有告警' : '成功') : '失败' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -255,6 +264,7 @@ import {
   type MwDiscoveredTarget,
   type MwProbePayload,
   type MwReport,
+  type MwStage,
   type MwTarget,
   type MwTestHistory
 } from '@/api/monitor-middleware-probe'
@@ -353,14 +363,20 @@ const writeSupportedTypes: MiddlewareType[] = ['redis', 'kafka', 'rocketmq']
 const running = ref(false)
 const saving = ref(false)
 const loadingTargets = ref(false)
+let targetsRequest = 0
 const testingId = ref<number>()
+const probeBusy = computed(() => running.value || testingId.value != null)
+const deletingIds = reactive(new Set<number>())
 const report = ref<MwReport>()
 const targets = ref<MwTarget[]>([])
-const histories = ref<MwTestHistory[]>([])
-const historyTargetName = ref('')
+const histories = ref<Array<MwTestHistory & { parsedStages: MwStage[]; hasWarnings: boolean }>>([])
+const historyTarget = ref<{ id: number; name: string }>()
+const loadingHistory = ref(false)
+let historyRequest = 0
 const discoveryOpen = ref(false)
 const discoveredSource = ref<{ target: MwDiscoveredTarget; clusterId: number }>()
 const runAt = ref('')
+const resultTarget = ref('')
 
 const form = reactive({
   type: 'redis' as MiddlewareType,
@@ -387,13 +403,18 @@ const secretLabel = computed(() => {
   return ''
 })
 const supportsWrite = computed(() => writeSupportedTypes.includes(form.type))
+const usernamePlaceholder = computed(() => {
+  if (form.type === 'postgresql') return '默认 postgres'
+  if (form.type === 'kingbase') return '默认 system'
+  return '无认证可留空'
+})
 const hasWarnings = computed(() => report.value?.stages.some(stage => stage.status === 'warn' || stage.status === 'fail'))
 const failedStageCount = computed(() => report.value?.stages.filter(item => item.status === 'fail').length || 0)
 const resultSummaryText = computed(() => {
   if (!report.value) {
     return '最近一次测试结果会显示在这里'
   }
-  return `${formatDateTime(runAt.value)} · 共 ${report.value.stages.length} 个步骤`
+  return `${resultTarget.value} · ${formatDateTime(runAt.value)} · 共 ${report.value.stages.length} 个步骤`
 })
 
 const getAddrPlaceholder = (type: MiddlewareType) => {
@@ -421,6 +442,12 @@ const cleanupLabel = (status: string) => {
     skipped: '无需清理'
   }
   return map[status] || '-'
+}
+
+function targetStatus(status: string): { type: 'success' | 'warning' | 'danger'; label: string } {
+  if (status === 'normal') return { type: 'success', label: '正常' }
+  if (status === 'warning') return { type: 'warning', label: '有告警' }
+  return { type: 'danger', label: '异常' }
 }
 
 const formatDateTime = (value: string) => {
@@ -463,8 +490,7 @@ const resetForm = () => {
     testKeyPrefix: ''
   })
   report.value = undefined
-  histories.value = []
-  historyTargetName.value = ''
+  clearHistory()
   discoveredSource.value = undefined
 }
 
@@ -481,18 +507,23 @@ const buildPayload = (): MwProbePayload => ({
   password: form.password,
   secret: secretLabel.value ? form.secret : undefined,
   tls: form.tls,
-  tlsInsecure: form.tlsInsecure,
+  tlsInsecure: form.tls && form.tlsInsecure,
   timeoutSeconds: form.timeoutSeconds,
   params: { ...form.params },
-  addrMap: form.addrMap.filter(item => item.internal.trim() && item.external.trim()),
+  addrMap: form.addrMap.filter(item => item.internal.trim() || item.external.trim()).map(item => ({ ...item })),
   allowWrite: supportsWrite.value && form.allowWrite,
   testKeyPrefix: form.testKeyPrefix
 })
 
-async function confirmWrite(type: MiddlewareType) {
+function describeTarget(name: string, addrs: string[]) {
+  const first = addrs[0]
+  return first ? `${name} · ${first}${addrs.length > 1 ? ` 等 ${addrs.length} 个入口` : ''}` : name
+}
+
+async function confirmWrite(type: MiddlewareType, target: string, topic?: string) {
   const message = type === 'redis'
-    ? '将写入临时 Redis 键、回读并校验删除。确认继续？'
-    : '将向指定的测试 Topic 写入一条消息。消息按服务端保留策略清理。确认继续？'
+    ? `目标 ${target}。将写入临时 Redis 键、回读并校验删除。确认继续？`
+    : `目标 ${target}${topic ? `，Topic ${topic}` : ''}。将写入一条测试消息，由服务端保留策略清理。确认继续？`
   try {
     await ElMessageBox.confirm(message, '写入确认', { type: 'warning', confirmButtonText: '确认写入', cancelButtonText: '取消' })
     return true
@@ -502,48 +533,51 @@ async function confirmWrite(type: MiddlewareType) {
 }
 
 const handleRun = async () => {
-  if (!parseAddrs().length) {
+  if (probeBusy.value || saving.value) return
+  const payload = buildPayload()
+  if (!payload.addrs.length) {
     ElMessage.warning('请至少填写一个连接地址')
     return
   }
-  if (form.allowWrite && !(await confirmWrite(form.type))) return
-
+  const label = describeTarget(payload.type, payload.addrs)
   running.value = true
   try {
-    report.value = await runMiddlewareProbe(buildPayload())
+    if (payload.allowWrite && !(await confirmWrite(payload.type, label, payload.params?.topic))) return
+    report.value = undefined
+    const result = await runMiddlewareProbe(payload)
+    resultTarget.value = label
     runAt.value = new Date().toISOString()
+    report.value = result
   } finally {
     running.value = false
   }
 }
 
 const handleSave = async () => {
-  if (!parseAddrs().length) {
+  if (saving.value || probeBusy.value) return
+  const payload = buildPayload()
+  if (!payload.addrs.length) {
     ElMessage.warning('请至少填写一个连接地址')
     return
   }
-  let name = ''
-  try {
-    const result = await ElMessageBox.prompt('请输入目标名称', '保存为测试目标', {
-      confirmButtonText: '保存',
-      cancelButtonText: '取消',
-      inputValue: discoveredSource.value?.target.name,
-      inputPlaceholder: '例如 生产 Redis 集群'
-    })
-    name = result.value?.trim() || ''
-  } catch {
-    return
-  }
-  if (!name) {
-    ElMessage.warning('目标名称不能为空')
-    return
-  }
-
+  const source = discoveredSource.value
   saving.value = true
   try {
-    const source = discoveredSource.value
+    let name: string
+    try {
+      const result = await ElMessageBox.prompt('请输入目标名称', '保存为测试目标', {
+        confirmButtonText: '保存',
+        cancelButtonText: '取消',
+        inputValue: source?.target.name,
+        inputPlaceholder: '例如 生产 Redis 集群',
+        inputValidator: value => Boolean(value?.trim()) || '目标名称不能为空'
+      })
+      name = result.value.trim()
+    } catch {
+      return
+    }
     await createMiddlewareTarget({
-      ...buildPayload(), name, source: source ? 'crd' : undefined,
+      ...payload, name, source: source ? 'crd' : undefined,
       clusterId: source?.clusterId, namespace: source?.target.namespace, instanceName: source?.target.name
     })
     ElMessage.success('保存成功')
@@ -554,11 +588,13 @@ const handleSave = async () => {
 }
 
 const loadTargets = async () => {
+  const request = ++targetsRequest
   loadingTargets.value = true
   try {
-    targets.value = (await getMiddlewareTargets()) as unknown as MwTarget[]
+    const rows = await getMiddlewareTargets()
+    if (request === targetsRequest) targets.value = rows
   } finally {
-    loadingTargets.value = false
+    if (request === targetsRequest) loadingTargets.value = false
   }
 }
 
@@ -577,7 +613,8 @@ const applyTarget = (row: MwTarget) => {
   form.params = {}
   if (row.params) {
     try {
-      form.params = JSON.parse(row.params)
+      const value = JSON.parse(row.params)
+      if (value && typeof value === 'object' && !Array.isArray(value)) form.params = value
     } catch {
       form.params = {}
     }
@@ -585,7 +622,8 @@ const applyTarget = (row: MwTarget) => {
   form.addrMap = []
   if (row.addrMap) {
     try {
-      form.addrMap = JSON.parse(row.addrMap)
+      const value = JSON.parse(row.addrMap)
+      if (Array.isArray(value)) form.addrMap = value.filter(item => item && typeof item.internal === 'string' && typeof item.external === 'string')
     } catch {
       form.addrMap = []
     }
@@ -605,42 +643,92 @@ function applyDiscoveredTarget(target: MwDiscoveredTarget, clusterId: number) {
 }
 
 const handleTestTarget = async (row: MwTarget) => {
-  if (!row.id) {
-    return
-  }
-  if (row.allowWrite && !(await confirmWrite(row.type))) return
-  testingId.value = row.id
+  const id = row.id
+  if (!id || probeBusy.value || saving.value || deletingIds.has(id)) return
+  const label = describeTarget(row.name, row.addrs.split('\n'))
+  testingId.value = id
   try {
-    report.value = await testMiddlewareTarget(row.id)
+    let confirmation: { confirmWrite: true; probeRevision: string } | undefined
+    if (row.allowWrite) {
+      if (!row.probeRevision) {
+        ElMessage.warning('目标版本缺失，请刷新列表后重试')
+        return
+      }
+      if (!(await confirmWrite(row.type, label))) return
+      confirmation = { confirmWrite: true, probeRevision: row.probeRevision }
+    }
+    report.value = undefined
+    const result = await testMiddlewareTarget(id, confirmation)
+    resultTarget.value = label
     runAt.value = new Date().toISOString()
-    historyTargetName.value = row.name
-    await loadHistories(row.id)
+    report.value = result
+    if (result.historySaved && historyTarget.value?.id === id) await loadHistories(row)
     await loadTargets()
   } finally {
     testingId.value = undefined
   }
 }
 
-const loadHistories = async (id: number) => {
-  histories.value = (await getMiddlewareTargetHistories(id, { limit: 20 })) as unknown as MwTestHistory[]
+function clearHistory() {
+  historyRequest++
+  historyTarget.value = undefined
+  histories.value = []
+  loadingHistory.value = false
+}
+
+function historyStages(raw?: string): MwStage[] {
+  if (!raw) return []
+  try {
+    const stages = JSON.parse(raw)
+    return Array.isArray(stages) ? stages.filter(stage => stage && typeof stage.key === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const loadHistories = async (row: MwTarget) => {
+  if (!row.id) return
+  const request = ++historyRequest
+  historyTarget.value = { id: row.id, name: row.name }
+  histories.value = []
+  loadingHistory.value = true
+  try {
+    const records = await getMiddlewareTargetHistories(row.id, { limit: 50 })
+    if (request !== historyRequest) return
+    histories.value = records.map(record => {
+      const parsedStages = historyStages(record.stages)
+      return {
+        ...record,
+        parsedStages,
+        hasWarnings: record.cleanupStatus === 'failed' || parsedStages.some(stage => stage.status === 'warn')
+      }
+    })
+  } finally {
+    if (request === historyRequest) loadingHistory.value = false
+  }
 }
 
 const handleDeleteTarget = async (row: MwTarget) => {
-  if (!row.id) {
-    return
-  }
+  const id = row.id
+  if (!id || testingId.value === id || deletingIds.has(id)) return
+  deletingIds.add(id)
   try {
-    await ElMessageBox.confirm(`确认删除测试目标「${row.name}」及其历史记录？`, '删除确认', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消'
-    })
-  } catch {
-    return
+    try {
+      await ElMessageBox.confirm(`确认删除测试目标「${row.name}」及其历史记录？`, '删除确认', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      })
+    } catch {
+      return
+    }
+    await deleteMiddlewareTarget(id)
+    if (historyTarget.value?.id === id) clearHistory()
+    ElMessage.success('删除成功')
+    await loadTargets()
+  } finally {
+    deletingIds.delete(id)
   }
-  await deleteMiddlewareTarget(row.id)
-  ElMessage.success('删除成功')
-  await loadTargets()
 }
 
 onMounted(() => {

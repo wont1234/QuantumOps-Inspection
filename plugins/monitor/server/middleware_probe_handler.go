@@ -1,8 +1,12 @@
 package server
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"strconv"
 	"strings"
@@ -11,6 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/ydcloud-dy/opshub/plugins/monitor/model"
 	"github.com/ydcloud-dy/opshub/plugins/monitor/mwprobe"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // mwProbeRunRequest 即时测试请求体。
@@ -210,14 +216,33 @@ func (h *DataSourceHandler) UpdateMiddlewareTarget(c *gin.Context) {
 		updates["secret"] = encrypted
 	}
 
-	if err := h.db.Model(&model.MiddlewareTarget{}).Where("id = ?", id).Updates(updates).Error; err != nil {
-		c.JSON(500, gin.H{"code": 500, "message": "更新测试目标失败", "error": err.Error()})
-		return
-	}
-
 	var result model.MiddlewareTarget
-	if err := h.db.First(&result, id).Error; err != nil {
-		c.JSON(500, gin.H{"code": 500, "message": "获取测试目标失败", "error": err.Error()})
+	err = h.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockMiddlewareTarget(tx, id, &result); err != nil {
+			return err
+		}
+		if !sameProbeConfig(result, existing) {
+			return errMiddlewareTargetChanged
+		}
+		if !sameProbeSettings(existing, *updated) || payload.Password != mwprobe.MaskedSecret || payload.Secret != mwprobe.MaskedSecret {
+			updates["last_result"] = ""
+			updates["last_test_at"] = nil
+			updates["last_error"] = ""
+		}
+		if err := tx.Model(&result).Updates(updates).Error; err != nil {
+			return err
+		}
+		return tx.First(&result, id).Error
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(404, gin.H{"code": 404, "message": "测试目标不存在"})
+		case errors.Is(err, errMiddlewareTargetChanged):
+			c.JSON(409, gin.H{"code": 409, "message": "测试目标已被更新，请刷新后重试"})
+		default:
+			c.JSON(500, gin.H{"code": 500, "message": "更新测试目标失败"})
+		}
 		return
 	}
 	maskMiddlewareTarget(&result)
@@ -230,11 +255,24 @@ func (h *DataSourceHandler) DeleteMiddlewareTarget(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.db.Delete(&model.MiddlewareTarget{}, id).Error; err != nil {
-		c.JSON(500, gin.H{"code": 500, "message": "删除测试目标失败", "error": err.Error()})
+	err := h.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		var target model.MiddlewareTarget
+		if err := lockMiddlewareTarget(tx, id, &target); err != nil {
+			return err
+		}
+		if err := tx.Where("target_id = ?", id).Delete(&model.MiddlewareTestHistory{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&target).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(404, gin.H{"code": 404, "message": "测试目标不存在"})
 		return
 	}
-	_ = h.db.Where("target_id = ?", id).Delete(&model.MiddlewareTestHistory{}).Error
+	if err != nil {
+		c.JSON(500, gin.H{"code": 500, "message": "删除测试目标失败"})
+		return
+	}
 	c.JSON(200, gin.H{"code": 0, "message": "删除成功"})
 }
 
@@ -242,6 +280,11 @@ func (h *DataSourceHandler) DeleteMiddlewareTarget(c *gin.Context) {
 func (h *DataSourceHandler) TestMiddlewareTarget(c *gin.Context) {
 	id, ok := parseUintParam(c, "id")
 	if !ok {
+		return
+	}
+	var request middlewareTestConfirmation
+	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(400, gin.H{"code": 400, "message": "请求参数错误"})
 		return
 	}
 	var saved model.MiddlewareTarget
@@ -259,20 +302,21 @@ func (h *DataSourceHandler) TestMiddlewareTarget(c *gin.Context) {
 		c.JSON(403, gin.H{"code": 403, "message": "当前账号为只读账号，不允许执行写操作探测"})
 		return
 	}
+	if !request.permits(saved) {
+		c.JSON(409, gin.H{"code": 409, "message": "目标已开启写入，请刷新列表并确认本次写入"})
+		return
+	}
 
 	report := mwprobe.Run(c.Request.Context(), *target)
-	h.recordMiddlewareHistory(c, &saved, target, &report)
-
-	now := time.Now()
-	result := "normal"
-	if !report.Success {
-		result = "abnormal"
+	if err := h.recordMiddlewareHistory(c, saved, target, &report); err != nil {
+		message := "探测已完成，测试历史保存失败"
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			message = "探测期间目标已删除，测试历史未保存"
+		}
+		report.Stages = append(report.Stages, mwprobe.Stage{Key: "history", Name: "保存测试历史", Status: mwprobe.StatusWarn, Detail: message})
+	} else {
+		report.HistorySaved = true
 	}
-	_ = h.db.Model(&model.MiddlewareTarget{}).Where("id = ?", id).Updates(map[string]any{
-		"last_result":  result,
-		"last_test_at": &now,
-		"last_error":   report.RootCause,
-	}).Error
 
 	c.JSON(200, gin.H{"code": 0, "message": "测试完成", "data": report})
 }
@@ -343,7 +387,7 @@ func buildMiddlewareTargetModel(payload *mwTargetPayload) (*model.MiddlewareTarg
 	}
 	payload.Params = maps.Clone(payload.Params)
 	delete(payload.Params, "sentinelPassword")
-	target := mwprobe.Target{Type: typ, Addrs: payload.Addrs, AddrMap: payload.AddrMap}
+	target := mwprobe.Target{Type: typ, Addrs: payload.Addrs, AddrMap: payload.AddrMap, Params: payload.Params, AllowWrite: payload.AllowWrite}
 	if reason := mwprobe.NormalizeTarget(&target); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -428,19 +472,21 @@ func mwTargetFromModel(saved *model.MiddlewareTarget) (*mwprobe.Target, error) {
 
 	if strings.TrimSpace(saved.Params) != "" {
 		params := map[string]string{}
-		if err := json.Unmarshal([]byte(saved.Params), &params); err == nil {
-			if password := params["sentinelPassword"]; target.Type == "redis" && password != "" && password != mwprobe.MaskedSecret {
-				target.Secret = password
-			}
-			delete(params, "sentinelPassword")
-			target.Params = params
+		if err := json.Unmarshal([]byte(saved.Params), &params); err != nil {
+			return nil, fmt.Errorf("目标高级参数损坏")
 		}
+		if password := params["sentinelPassword"]; target.Type == "redis" && password != "" && password != mwprobe.MaskedSecret {
+			target.Secret = password
+		}
+		delete(params, "sentinelPassword")
+		target.Params = params
 	}
 	if strings.TrimSpace(saved.AddrMap) != "" {
 		addrMap := []mwprobe.AddrMap{}
-		if err := json.Unmarshal([]byte(saved.AddrMap), &addrMap); err == nil {
-			target.AddrMap = addrMap
+		if err := json.Unmarshal([]byte(saved.AddrMap), &addrMap); err != nil {
+			return nil, fmt.Errorf("目标地址映射损坏")
 		}
+		target.AddrMap = addrMap
 	}
 
 	if reason := mwprobe.NormalizeTarget(target); reason != "" {
@@ -449,11 +495,46 @@ func mwTargetFromModel(saved *model.MiddlewareTarget) (*mwprobe.Target, error) {
 	return target, nil
 }
 
-// recordMiddlewareHistory 写入测试历史并裁剪旧记录。
-func (h *DataSourceHandler) recordMiddlewareHistory(c *gin.Context, saved *model.MiddlewareTarget, target *mwprobe.Target, report *mwprobe.Report) {
-	stagesJSON := "[]"
-	if raw, err := json.Marshal(report.Stages); err == nil {
-		stagesJSON = string(raw)
+var errMiddlewareTargetChanged = errors.New("middleware target changed")
+
+type middlewareTestConfirmation struct {
+	ConfirmWrite  bool   `json:"confirmWrite"`
+	ProbeRevision string `json:"probeRevision"`
+}
+
+func (confirmation middlewareTestConfirmation) permits(saved model.MiddlewareTarget) bool {
+	return !saved.AllowWrite || confirmation.ConfirmWrite && confirmation.ProbeRevision == middlewareProbeRevision(saved)
+}
+
+// middlewareProbeRevision 覆盖执行测试所用的连接配置，口令以存储中的密文参与计算。
+func middlewareProbeRevision(target model.MiddlewareTarget) string {
+	config, _ := json.Marshal([]any{
+		target.ID, target.Type, target.Addrs, target.Username, target.Password, target.Secret, target.TLS,
+		target.TLSInsecure, target.TimeoutSecond, withoutSentinelPassword(target.Params), target.AddrMap, target.AllowWrite, target.TestKeyPrefix,
+	})
+	return fmt.Sprintf("%x", sha256.Sum256(config))
+}
+
+func lockMiddlewareTarget(tx *gorm.DB, id uint, target *model.MiddlewareTarget) error {
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(target, id).Error
+}
+
+func sameProbeConfig(a, b model.MiddlewareTarget) bool {
+	return sameProbeSettings(a, b) && a.Password == b.Password && a.Secret == b.Secret
+}
+
+func sameProbeSettings(a, b model.MiddlewareTarget) bool {
+	return a.Type == b.Type && a.Addrs == b.Addrs && a.Username == b.Username &&
+		a.TLS == b.TLS && a.TLSInsecure == b.TLSInsecure &&
+		a.TimeoutSecond == b.TimeoutSecond && a.Params == b.Params && a.AddrMap == b.AddrMap &&
+		a.AllowWrite == b.AllowWrite && a.TestKeyPrefix == b.TestKeyPrefix
+}
+
+// recordMiddlewareHistory 在同一事务中写入历史、更新摘要和裁剪旧记录。
+func (h *DataSourceHandler) recordMiddlewareHistory(c *gin.Context, saved model.MiddlewareTarget, target *mwprobe.Target, report *mwprobe.Report) error {
+	stagesJSON, err := json.Marshal(report.Stages)
+	if err != nil {
+		return err
 	}
 	history := model.MiddlewareTestHistory{
 		TargetID:      saved.ID,
@@ -466,27 +547,50 @@ func (h *DataSourceHandler) recordMiddlewareHistory(c *gin.Context, saved *model
 		FailedStage:   report.FailedStage,
 		StageCount:    len(report.Stages),
 		DurationMS:    report.TotalMS,
-		Stages:        stagesJSON,
+		Stages:        string(stagesJSON),
 		CleanupStatus: report.CleanupStatus,
 		Operator:      c.GetString("username"),
-		CheckedAt:     time.Now(),
 	}
-	_ = h.db.Create(&history).Error
-
-	// 每个目标只保留最近 50 条
-	var keepIDs []uint
-	if err := h.db.Model(&model.MiddlewareTestHistory{}).
-		Where("target_id = ?", saved.ID).
-		Order("id DESC").
-		Limit(50).
-		Pluck("id", &keepIDs).Error; err == nil && len(keepIDs) == 50 {
-		_ = h.db.Where("target_id = ? AND id NOT IN ?", saved.ID, keepIDs).
-			Delete(&model.MiddlewareTestHistory{}).Error
-	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 5*time.Second)
+	defer cancel()
+	return h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var current model.MiddlewareTarget
+		if err := lockMiddlewareTarget(tx, saved.ID, &current); err != nil {
+			return err
+		}
+		history.CheckedAt = time.Now()
+		if err := tx.Create(&history).Error; err != nil {
+			return err
+		}
+		if sameProbeConfig(current, saved) {
+			result := "normal"
+			if !report.Success {
+				result = "abnormal"
+			} else if report.HasWarnings() {
+				result = "warning"
+			}
+			err := tx.Model(&current).UpdateColumns(map[string]any{
+				"last_result": result, "last_test_at": history.CheckedAt, "last_error": report.RootCause,
+			}).Error
+			if err != nil {
+				return err
+			}
+		}
+		var oldestKept model.MiddlewareTestHistory
+		query := tx.Select("id").Where("target_id = ?", saved.ID).Order("id DESC").Offset(49).Take(&oldestKept)
+		if errors.Is(query.Error, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if query.Error != nil {
+			return query.Error
+		}
+		return tx.Where("target_id = ? AND id < ?", saved.ID, oldestKept.ID).Delete(&model.MiddlewareTestHistory{}).Error
+	})
 }
 
 // maskMiddlewareTarget 列表展示时把口令替换成脱敏值。
 func maskMiddlewareTarget(target *model.MiddlewareTarget) {
+	target.ProbeRevision = middlewareProbeRevision(*target)
 	if params := withoutSentinelPassword(target.Params); params != target.Params {
 		target.Params = params
 		target.Secret = mwprobe.MaskedSecret

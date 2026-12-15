@@ -3,8 +3,9 @@ package mwprobe
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/url"
-	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -49,12 +50,15 @@ func probePostgresLike(ctx context.Context, t Target, c *collector, defaultPort,
 	if dbName == "" {
 		dbName = "postgres"
 	}
-	dsn := buildPostgresDSN(t, addr, dbName)
+	config, err := postgresProbeConfig(t, addr, dbName)
+	if err != nil {
+		c.fail(StageKeyHandshake, "协议配置", "初始化数据库连接配置失败", nil, "请核对主机、库名和后端运行环境", nil)
+		return Report{}
+	}
 
 	var conn *pgx.Conn
-	var err error
 	connectDuration := timed(func() {
-		conn, err = pgx.Connect(ctx, dsn)
+		conn, err = pgx.ConnectConfig(ctx, config)
 	})
 	if err != nil {
 		if isSQLAuthError(err) {
@@ -66,7 +70,11 @@ func probePostgresLike(ctx context.Context, t Target, c *collector, defaultPort,
 			map[string]any{"addr": addr, "database": dbName})
 		return Report{}
 	}
-	defer func() { _ = conn.Close(ctx) }()
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		_ = conn.Close(closeCtx)
+	}()
 
 	c.add(Stage{
 		Key: StageKeyHandshake, Name: "协议握手与认证", Status: StatusOK, DurationMS: connectDuration,
@@ -80,15 +88,16 @@ func probePostgresLike(ctx context.Context, t Target, c *collector, defaultPort,
 	query := `SELECT now()::text,
 	                 COALESCE(inet_client_addr()::text, ''),
 	                 COALESCE(inet_server_addr()::text, ''),
-	                 inet_server_port(),
+	                 COALESCE(inet_server_port(), 0),
 	                 version(),
 	                 current_database()`
 	readDuration := timed(func() {
 		row := conn.QueryRow(ctx, query)
-		_ = row.Scan(&now, &clientAddr, &serverAddr, &serverPort, &version, &currentDB)
+		err = row.Scan(&now, &clientAddr, &serverAddr, &serverPort, &version, &currentDB)
 	})
-	if version == "" {
-		c.fail(StageKeyRead, "读取服务端信息", "查询服务端信息失败", err, "请确认账号是否具备基本查询权限", nil)
+	if err != nil {
+		c.add(Stage{Key: StageKeyRead, Name: "读取服务端信息", Status: StatusFail, DurationMS: readDuration,
+			Detail: "查询服务端信息失败", Err: err.Error(), Hint: "请确认账号是否具备基本查询权限"})
 		return Report{}
 	}
 
@@ -110,38 +119,48 @@ func probePostgresLike(ctx context.Context, t Target, c *collector, defaultPort,
 	return Report{CleanupStatus: CleanupSkipped}
 }
 
-// buildPostgresDSN 构造 pgx 连接串。
+func postgresProbeConfig(t Target, addr, dbName string) (*pgx.ConnConfig, error) {
+	config, err := pgx.ParseConfig(buildPostgresDSN(t, addr, dbName))
+	if err != nil {
+		return nil, err
+	}
+	config.Password = t.Password
+	config.TLSConfig = tlsConfig(t)
+	if config.TLSConfig != nil && config.TLSConfig.ServerName == "" {
+		config.TLSConfig.ServerName, _, _ = net.SplitHostPort(addr)
+	}
+	config.Fallbacks = nil
+	config.RuntimeParams = map[string]string{"application_name": "opshub-probe"}
+	if name := t.Param("applicationName"); name != "" {
+		config.RuntimeParams["application_name"] = name
+	}
+	return config, nil
+}
+
+// buildPostgresDSN 固定解析时的连接参数。实际密码和 TLS 由探测配置显式设置。
 func buildPostgresDSN(t Target, addr, dbName string) string {
+	username := t.Username
+	if username == "" {
+		username = "postgres"
+		if t.Type == "kingbase" {
+			username = "system"
+		}
+	}
 	u := url.URL{
 		Scheme: "postgres",
 		Host:   addr,
 		Path:   "/" + dbName,
-	}
-	if t.Username != "" {
-		if t.Password != "" {
-			u.User = url.UserPassword(t.Username, t.Password)
-		} else {
-			u.User = url.User(t.Username)
-		}
+		// 解析期间提供占位值，阻止驱动替探测目标从 .pgpass 或环境变量选用口令。
+		User: url.UserPassword(username, "opshub-probe-placeholder"),
 	}
 	query := url.Values{}
-	if t.TLS {
-		if t.TLSInsecure {
-			query.Set("sslmode", "require")
-		} else {
-			query.Set("sslmode", "verify-full")
-		}
-	} else {
-		query.Set("sslmode", "disable")
-	}
+	query.Set("sslmode", "disable")
+	query.Set("target_session_attrs", "any")
 	timeoutSeconds := int(t.Timeout.Seconds())
 	if timeoutSeconds <= 0 {
 		timeoutSeconds = 8
 	}
 	query.Set("connect_timeout", fmt.Sprintf("%d", timeoutSeconds))
-	if applicationName := strings.TrimSpace(t.Param("applicationName")); applicationName != "" {
-		query.Set("application_name", applicationName)
-	}
 	u.RawQuery = query.Encode()
 	return u.String()
 }

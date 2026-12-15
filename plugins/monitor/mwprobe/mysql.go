@@ -3,6 +3,7 @@ package mwprobe
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -42,15 +43,16 @@ func (p *MySQLProber) Probe(ctx context.Context, t Target, emit func(Stage)) Rep
 	cfg.Timeout = t.Timeout
 	cfg.ReadTimeout = t.Timeout
 	cfg.WriteTimeout = t.Timeout
-	cfg.TLSConfig = mysqlTLSName(t)
+	cfg.TLS = tlsConfig(t)
 	cfg.ParseTime = false
 	cfg.Params = map[string]string{"charset": "utf8mb4"}
 
-	db, err := sql.Open("mysql", cfg.FormatDSN())
+	connector, err := mysql.NewConnector(cfg)
 	if err != nil {
 		c.fail(StageKeyHandshake, "协议握手", "构造连接串失败", err, "请核对地址、端口与库名", nil)
 		return Report{}
 	}
+	db := sql.OpenDB(connector)
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(2)
 	db.SetConnMaxLifetime(time.Minute)
@@ -78,19 +80,15 @@ func (p *MySQLProber) Probe(ctx context.Context, t Target, emit func(Stage)) Rep
 	})
 
 	query := "SELECT NOW(), @@hostname, @@port, @@version, @@server_uuid"
-	readDuration := timed(func() {
-		row := db.QueryRowContext(ctx, query)
-		_ = row.Scan(&now, &hostname, &port, &version, &serverUUID)
-	})
-	if version == "" {
-		// server_uuid 在 MariaDB 上不存在，重试一次不含该字段的查询
-		readDuration = timed(func() {
-			row := db.QueryRowContext(ctx, "SELECT NOW(), @@hostname, @@port, @@version")
-			_ = row.Scan(&now, &hostname, &port, &version)
-		})
+	readStarted := time.Now()
+	err = db.QueryRowContext(ctx, query).Scan(&now, &hostname, &port, &version, &serverUUID)
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1193 {
+		// MariaDB 等变体可能没有 server_uuid，只在确认为未知系统变量时回退。
+		err = db.QueryRowContext(ctx, "SELECT NOW(), @@hostname, @@port, @@version").Scan(&now, &hostname, &port, &version)
 	}
-	if version == "" {
-		c.fail(StageKeyRead, "读取服务端信息", "查询服务端信息失败", err, "请确认账号是否具备基本查询权限", nil)
+	if err != nil {
+		c.result(readStarted, StageKeyRead, "读取服务端信息", "查询服务端信息失败", err, "请确认账号是否具备基本查询权限", nil)
 		return Report{}
 	}
 
@@ -104,23 +102,12 @@ func (p *MySQLProber) Probe(ctx context.Context, t Target, emit func(Stage)) Rep
 		fields["serverUuid"] = serverUUID
 	}
 	c.add(Stage{
-		Key: StageKeyRead, Name: "读取服务端信息", Status: StatusOK, DurationMS: readDuration,
+		Key: StageKeyRead, Name: "读取服务端信息", Status: StatusOK, DurationMS: elapsedMS(readStarted),
 		Detail: fmt.Sprintf("服务端版本 %s，主机 %s:%d", version, hostname, port),
 		Fields: fields,
 	})
 	c.skip(StageKeyWrite, "写入验证", "SQL 探测仅执行只读查询", "如需验证写入请在业务侧验证")
 	return Report{CleanupStatus: CleanupSkipped}
-}
-
-// mysqlTLSName 返回 go-sql-driver 使用的 TLS 配置名。
-func mysqlTLSName(t Target) string {
-	if !t.TLS {
-		return ""
-	}
-	if t.TLSInsecure {
-		return "skip-verify"
-	}
-	return "true"
 }
 
 func isSQLAuthError(err error) bool {

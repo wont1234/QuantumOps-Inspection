@@ -143,12 +143,12 @@ func discoverMiddleware(ctx context.Context, client dynamic.Interface, namespace
 		if instance.Type == "rocketmq" {
 			applyRocketAdvertisedAddresses(instance, objects[i])
 		}
-		if len(instance.Addrs) == 0 {
+		if len(instance.Addrs) == 0 && instance.Note == "" {
 			instance.Addrs = advertisedMiddlewareSeeds(*instance, objects[i])
 		}
 		slices.Sort(instance.Addrs)
 		instance.Addrs = slices.Compact(instance.Addrs)
-		if len(instance.Addrs) == 0 {
+		if len(instance.Addrs) == 0 && instance.Note == "" {
 			instance.Note = "未识别到外部入口，请填写可由平台后端访问的地址"
 		}
 	}
@@ -289,11 +289,14 @@ func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, e
 		mapping  mwprobe.AddrMap
 	}
 	var mappings []mappingCandidate
+	plainRoutes := make(map[int]bool)
+	tlsRoutes := make(map[int]bool)
 	for _, route := range routes {
 		ingressClass := route.GetAnnotations()["kubernetes.io/ingress.class"]
 		if ingressClass != "" && ingressClass != "traefik" {
 			continue
 		}
+		_, tlsEnabled, _ := unstructured.NestedMap(route.Object, "spec", "tls")
 		entryPoints, _, _ := unstructured.NestedStringSlice(route.Object, "spec", "entryPoints")
 		rules, _, _ := unstructured.NestedSlice(route.Object, "spec", "routes")
 		for _, element := range rules {
@@ -330,14 +333,20 @@ func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, e
 					continue
 				}
 				external := net.JoinHostPort(vip, match[1])
+				if tlsEnabled {
+					tlsRoutes[index] = true
+				} else {
+					plainRoutes[index] = true
+				}
 				if seed {
 					instance.Addrs = append(instance.Addrs, external)
-					if routeTLS, _, _ := unstructured.NestedMap(route.Object, "spec", "tls"); routeTLS != nil {
-						instance.TLS = true
-					}
 				}
 				if mapping {
-					for _, internal := range middlewareInternalAddresses(ns, service, port, portName, svc, sliceIndex[key]) {
+					internals, ambiguous := middlewareInternalAddresses(ns, service, port, portName, svc, sliceIndex[key])
+					if ambiguous {
+						instance.Note = "部分 Service 指向多个后端，已省略无法一一对应的 Pod 地址映射"
+					}
+					for _, internal := range internals {
 						mappings = append(mappings, mappingCandidate{index, mwprobe.AddrMap{Internal: internal, External: external, Remark: service}})
 					}
 				}
@@ -359,6 +368,16 @@ func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, e
 			instances[candidate.instance].AddrMap = append(instances[candidate.instance].AddrMap, candidate.mapping)
 			delete(seen, key)
 		}
+	}
+	for i := range instances {
+		instance := &instances[i]
+		if plainRoutes[i] && tlsRoutes[i] {
+			instance.Addrs = []string{}
+			instance.AddrMap = []mwprobe.AddrMap{}
+			instance.Note = "发现同时使用明文和 TLS 的路由，请按实际协议手动选择入口与映射"
+			continue
+		}
+		instance.TLS = tlsRoutes[i]
 	}
 }
 
@@ -410,7 +429,7 @@ func middlewarePortRole(instance discoveredMiddleware, port string) (seed, mappi
 	return port != "" && slices.Contains(strings.Fields(ports[instance.Type]), port), false
 }
 
-func middlewareInternalAddresses(namespace, service, port, portName string, svc unstructured.Unstructured, endpointSlices []unstructured.Unstructured) []string {
+func middlewareInternalAddresses(namespace, service, port, portName string, svc unstructured.Unstructured, endpointSlices []unstructured.Unstructured) ([]string, bool) {
 	var addrs []string
 	for _, host := range []string{service, service + "." + namespace, service + "." + namespace + ".svc", service + "." + namespace + ".svc.cluster.local"} {
 		addrs = append(addrs, net.JoinHostPort(host, port))
@@ -424,6 +443,8 @@ func middlewareInternalAddresses(namespace, service, port, portName string, svc 
 			addrs = append(addrs, net.JoinHostPort(ip, port))
 		}
 	}
+	endpointAddrs := make(map[string]bool)
+	backends := make(map[string]bool)
 	for _, slice := range endpointSlices {
 		ports, _, _ := unstructured.NestedSlice(slice.Object, "ports")
 		endpoints, _, _ := unstructured.NestedSlice(slice.Object, "endpoints")
@@ -436,15 +457,32 @@ func middlewareInternalAddresses(namespace, service, port, portName string, svc 
 			}
 			for _, item := range endpoints {
 				endpoint, _ := item.(map[string]any)
+				if ready, found, _ := unstructured.NestedBool(endpoint, "conditions", "ready"); found && !ready {
+					continue
+				}
+				if terminating, _, _ := unstructured.NestedBool(endpoint, "conditions", "terminating"); terminating {
+					continue
+				}
+				backend, _, _ := unstructured.NestedString(endpoint, "targetRef", "uid")
 				addresses, _, _ := unstructured.NestedStringSlice(endpoint, "addresses")
 				for _, address := range addresses {
 					if net.ParseIP(address) != nil {
-						addrs = append(addrs, net.JoinHostPort(address, strconv.FormatInt(target, 10)))
+						endpointAddrs[net.JoinHostPort(address, strconv.FormatInt(target, 10))] = true
+						if backend == "" {
+							backends[address] = true
+						} else {
+							backends[backend] = true
+						}
 					}
 				}
 			}
 		}
 	}
+	if len(backends) <= 1 {
+		for addr := range endpointAddrs {
+			addrs = append(addrs, addr)
+		}
+	}
 	slices.Sort(addrs)
-	return slices.Compact(addrs)
+	return slices.Compact(addrs), len(backends) > 1
 }

@@ -24,6 +24,14 @@ type tcpResult struct {
 	Err        error
 }
 
+type tlsHandshakeError struct {
+	error
+	local, remote string
+}
+
+func (err tlsHandshakeError) Error() string { return "TLS 握手失败: " + err.error.Error() }
+func (err tlsHandshakeError) Unwrap() error { return err.error }
+
 // tlsConfig 依据目标构造 TLS 配置。
 func tlsConfig(t Target) *tls.Config {
 	if !t.TLS {
@@ -57,7 +65,7 @@ func dialAddr(ctx context.Context, addr string, timeout time.Duration, tlsCfg *t
 		tlsConn := tls.Client(conn, cfg)
 		if err := tlsConn.HandshakeContext(ctx); err != nil {
 			_ = conn.Close()
-			return nil, fmt.Errorf("TLS 握手失败: %w", err)
+			return nil, tlsHandshakeError{error: err, local: conn.LocalAddr().String(), remote: conn.RemoteAddr().String()}
 		}
 		return tlsConn, nil
 	}
@@ -91,18 +99,33 @@ func probeTCPBatch(ctx context.Context, addrs []string, timeout time.Duration, r
 		wg.Add(1)
 		go func(idx int, target string) {
 			defer wg.Done()
-			sem <- struct{}{}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				results[idx] = tcpResult{Addr: target, Err: ctx.Err()}
+				return
+			}
 			defer func() { <-sem }()
 
 			result := tcpResult{Addr: target}
 			started := time.Now()
 			var lastErr error
 			for attempt := 0; attempt <= retries; attempt++ {
-				attemptTimeout := timeout
-				if attempt > 0 {
-					// 指数退避：重试时放宽超时
-					attemptTimeout = timeout * time.Duration(attempt+1)
+				if err := ctx.Err(); err != nil {
+					lastErr = err
+					break
 				}
+				remaining := timeout - time.Since(started)
+				if deadline, ok := ctx.Deadline(); ok {
+					remaining = min(remaining, time.Until(deadline))
+				}
+				if remaining <= 0 {
+					if lastErr == nil {
+						lastErr = context.DeadlineExceeded
+					}
+					break
+				}
+				attemptTimeout := remaining / time.Duration(retries+1-attempt)
 				conn, err := dialAddr(ctx, target, attemptTimeout, tlsCfg)
 				if err == nil {
 					result.Success = true
@@ -117,6 +140,9 @@ func probeTCPBatch(ctx context.Context, addrs []string, timeout time.Duration, r
 					break
 				}
 				lastErr = err
+				if _, tlsFailed := err.(tlsHandshakeError); tlsFailed {
+					break
+				}
 			}
 			result.DurationMS = time.Since(started).Milliseconds()
 			result.Err = lastErr

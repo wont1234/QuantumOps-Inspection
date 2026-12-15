@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -14,42 +15,42 @@ import (
 
 // mwProbeRunRequest 即时测试请求体。
 type mwProbeRunRequest struct {
-	Name           string             `json:"name"`
-	Type           string             `json:"type"`
-	Addrs          []string           `json:"addrs"`
-	Username       string             `json:"username"`
-	Password       string             `json:"password"`
-	Secret         string             `json:"secret"`
-	TLS            bool               `json:"tls"`
-	TLSInsecure    bool               `json:"tlsInsecure"`
-	TimeoutSeconds int                `json:"timeoutSeconds"`
-	Params         map[string]string  `json:"params"`
-	AddrMap        []mwprobe.AddrMap  `json:"addrMap"`
-	AllowWrite     bool               `json:"allowWrite"`
-	TestKeyPrefix  string             `json:"testKeyPrefix"`
-	TargetID       uint               `json:"targetId"`
+	Name           string            `json:"name"`
+	Type           string            `json:"type"`
+	Addrs          []string          `json:"addrs"`
+	Username       string            `json:"username"`
+	Password       string            `json:"password"`
+	Secret         string            `json:"secret"`
+	TLS            bool              `json:"tls"`
+	TLSInsecure    bool              `json:"tlsInsecure"`
+	TimeoutSeconds int               `json:"timeoutSeconds"`
+	Params         map[string]string `json:"params"`
+	AddrMap        []mwprobe.AddrMap `json:"addrMap"`
+	AllowWrite     bool              `json:"allowWrite"`
+	TestKeyPrefix  string            `json:"testKeyPrefix"`
+	TargetID       uint              `json:"targetId"`
 }
 
 // mwTargetPayload 保存/更新目标的请求体。
 type mwTargetPayload struct {
-	Name           string             `json:"name"`
-	Type           string             `json:"type"`
-	Addrs          []string           `json:"addrs"`
-	Username       string             `json:"username"`
-	Password       string             `json:"password"`
-	Secret         string             `json:"secret"`
-	TLS            bool               `json:"tls"`
-	TLSInsecure    bool               `json:"tlsInsecure"`
-	TimeoutSeconds int                `json:"timeoutSeconds"`
-	Params         map[string]string  `json:"params"`
-	AddrMap        []mwprobe.AddrMap  `json:"addrMap"`
-	AllowWrite     bool               `json:"allowWrite"`
-	TestKeyPrefix  string             `json:"testKeyPrefix"`
-	Source         string             `json:"source"`
-	ClusterID      uint               `json:"clusterId"`
-	Namespace      string             `json:"namespace"`
-	InstanceName   string             `json:"instanceName"`
-	Description    string             `json:"description"`
+	Name           string            `json:"name"`
+	Type           string            `json:"type"`
+	Addrs          []string          `json:"addrs"`
+	Username       string            `json:"username"`
+	Password       string            `json:"password"`
+	Secret         string            `json:"secret"`
+	TLS            bool              `json:"tls"`
+	TLSInsecure    bool              `json:"tlsInsecure"`
+	TimeoutSeconds int               `json:"timeoutSeconds"`
+	Params         map[string]string `json:"params"`
+	AddrMap        []mwprobe.AddrMap `json:"addrMap"`
+	AllowWrite     bool              `json:"allowWrite"`
+	TestKeyPrefix  string            `json:"testKeyPrefix"`
+	Source         string            `json:"source"`
+	ClusterID      uint              `json:"clusterId"`
+	Namespace      string            `json:"namespace"`
+	InstanceName   string            `json:"instanceName"`
+	Description    string            `json:"description"`
 }
 
 // RunMiddlewareProbe 即时执行一次中间件连通性测试，不落库。
@@ -57,6 +58,10 @@ func (h *DataSourceHandler) RunMiddlewareProbe(c *gin.Context) {
 	var req mwProbeRunRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(400, gin.H{"code": 400, "message": "请求参数错误", "error": err.Error()})
+		return
+	}
+	if req.Password == mwprobe.MaskedSecret || req.Secret == mwprobe.MaskedSecret || req.Params["sentinelPassword"] == mwprobe.MaskedSecret {
+		c.JSON(400, gin.H{"code": 400, "message": "即时测试请填入口令，或直接测试已保存的目标"})
 		return
 	}
 
@@ -104,6 +109,10 @@ func (h *DataSourceHandler) CreateMiddlewareTarget(c *gin.Context) {
 		c.JSON(400, gin.H{"code": 400, "message": "请求参数错误", "error": err.Error()})
 		return
 	}
+	if payload.Password == mwprobe.MaskedSecret || payload.Secret == mwprobe.MaskedSecret || payload.Params["sentinelPassword"] == mwprobe.MaskedSecret {
+		c.JSON(400, gin.H{"code": 400, "message": "请填写新目标的实际口令"})
+		return
+	}
 
 	target, err := buildMiddlewareTargetModel(&payload)
 	if err != nil {
@@ -149,6 +158,21 @@ func (h *DataSourceHandler) UpdateMiddlewareTarget(c *gin.Context) {
 	if err != nil {
 		c.JSON(400, gin.H{"code": 400, "message": err.Error()})
 		return
+	}
+	retainsCredentials := payload.Password == mwprobe.MaskedSecret || payload.Secret == mwprobe.MaskedSecret
+	if retainsCredentials && (existing.Type != updated.Type || existing.Addrs != updated.Addrs ||
+		existing.Username != updated.Username || existing.TLS != updated.TLS || existing.TLSInsecure != updated.TLSInsecure ||
+		withoutSentinelPassword(existing.Params) != updated.Params || existing.AddrMap != updated.AddrMap) {
+		c.JSON(400, gin.H{"code": 400, "message": "连接配置已变化，请重新填写凭证"})
+		return
+	}
+	if payload.Secret == mwprobe.MaskedSecret && existing.Type == "redis" {
+		var legacy map[string]string
+		if json.Unmarshal([]byte(existing.Params), &legacy) == nil {
+			if password := legacy["sentinelPassword"]; password != "" && password != mwprobe.MaskedSecret {
+				payload.Secret = password
+			}
+		}
 	}
 
 	updates := map[string]any{
@@ -289,6 +313,9 @@ func (h *DataSourceHandler) buildProbeTarget(req *mwProbeRunRequest) (*mwprobe.T
 		AllowWrite:  req.AllowWrite,
 		TestKey:     req.TestKeyPrefix,
 	}
+	if target.Type == "redis" && target.Secret == "" {
+		target.Secret = target.Params["sentinelPassword"]
+	}
 	timeout := req.TimeoutSeconds
 	if timeout <= 0 {
 		timeout = 8
@@ -311,19 +338,14 @@ func buildMiddlewareTargetModel(payload *mwTargetPayload) (*model.MiddlewareTarg
 		return nil, fmt.Errorf("目标名称不能为空")
 	}
 	typ := strings.ToLower(strings.TrimSpace(payload.Type))
-	if _, ok := mwprobe.Get(typ); !ok {
-		return nil, fmt.Errorf("不支持的中间件类型: %s", typ)
+	if typ == "redis" && payload.Secret == "" {
+		payload.Secret = payload.Params["sentinelPassword"]
 	}
-
-	addrs := make([]string, 0, len(payload.Addrs))
-	for _, addr := range payload.Addrs {
-		addr = strings.TrimSpace(addr)
-		if addr != "" {
-			addrs = append(addrs, addr)
-		}
-	}
-	if len(addrs) == 0 {
-		return nil, fmt.Errorf("至少需要一个连接地址")
+	payload.Params = maps.Clone(payload.Params)
+	delete(payload.Params, "sentinelPassword")
+	target := mwprobe.Target{Type: typ, Addrs: payload.Addrs, AddrMap: payload.AddrMap}
+	if reason := mwprobe.NormalizeTarget(&target); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
 	}
 
 	paramsJSON := "{}"
@@ -354,7 +376,7 @@ func buildMiddlewareTargetModel(payload *mwTargetPayload) (*model.MiddlewareTarg
 	return &model.MiddlewareTarget{
 		Name:          name,
 		Type:          typ,
-		Addrs:         strings.Join(addrs, "\n"),
+		Addrs:         strings.Join(target.Addrs, "\n"),
 		Username:      payload.Username,
 		TLS:           payload.TLS,
 		TLSInsecure:   payload.TLSInsecure,
@@ -407,6 +429,10 @@ func mwTargetFromModel(saved *model.MiddlewareTarget) (*mwprobe.Target, error) {
 	if strings.TrimSpace(saved.Params) != "" {
 		params := map[string]string{}
 		if err := json.Unmarshal([]byte(saved.Params), &params); err == nil {
+			if password := params["sentinelPassword"]; target.Type == "redis" && password != "" && password != mwprobe.MaskedSecret {
+				target.Secret = password
+			}
+			delete(params, "sentinelPassword")
 			target.Params = params
 		}
 	}
@@ -461,12 +487,29 @@ func (h *DataSourceHandler) recordMiddlewareHistory(c *gin.Context, saved *model
 
 // maskMiddlewareTarget 列表展示时把口令替换成脱敏值。
 func maskMiddlewareTarget(target *model.MiddlewareTarget) {
+	if params := withoutSentinelPassword(target.Params); params != target.Params {
+		target.Params = params
+		target.Secret = mwprobe.MaskedSecret
+	}
 	if strings.TrimSpace(target.Password) != "" {
 		target.Password = mwprobe.MaskedSecret
 	}
 	if strings.TrimSpace(target.Secret) != "" {
 		target.Secret = mwprobe.MaskedSecret
 	}
+}
+
+func withoutSentinelPassword(raw string) string {
+	var params map[string]string
+	if json.Unmarshal([]byte(raw), &params) != nil {
+		return "{}"
+	}
+	if _, exists := params["sentinelPassword"]; !exists {
+		return raw
+	}
+	delete(params, "sentinelPassword")
+	clean, _ := json.Marshal(params)
+	return string(clean)
 }
 
 // isReadonlyRequest 判断当前请求是否来自只读账号。

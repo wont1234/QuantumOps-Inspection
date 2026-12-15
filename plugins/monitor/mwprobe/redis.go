@@ -54,20 +54,21 @@ func (p *RedisProber) Probe(ctx context.Context, t Target, emit func(Stage)) Rep
 func (p *RedisProber) probeStandalone(ctx context.Context, t Target, c *collector) Report {
 	addrs := normalizeAddrs(t, "6379")
 
-	results := probeTCPBatch(ctx, addrs, t.Timeout, 1, nil)
+	results := probeProtocolPorts(ctx, t, addrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP, "TCP 端口探测", results); ok == 0 {
 		return Report{}
 	}
 
 	client := redis.NewClient(&redis.Options{
-		Addr:         addrs[0],
-		Username:     t.Username,
-		Password:     t.Password,
-		DB:           redisDB(t),
-		DialTimeout:  t.Timeout,
-		ReadTimeout:  t.Timeout,
-		WriteTimeout: t.Timeout,
-		TLSConfig:    tlsConfig(t),
+		Addr:                  firstReachable(results),
+		ContextTimeoutEnabled: true,
+		Username:              t.Username,
+		Password:              t.Password,
+		DB:                    redisDB(t),
+		DialTimeout:           t.Timeout,
+		ReadTimeout:           t.Timeout,
+		WriteTimeout:          t.Timeout,
+		TLSConfig:             tlsConfig(t),
 	})
 	defer func() { _ = client.Close() }()
 
@@ -81,46 +82,60 @@ func (p *RedisProber) probeStandalone(ctx context.Context, t Target, c *collecto
 func (p *RedisProber) probeCluster(ctx context.Context, t Target, c *collector, remapper *Remapper) Report {
 	addrs := normalizeAddrs(t, "6379")
 
-	results := probeTCPBatch(ctx, addrs, t.Timeout, 1, nil)
+	results := probeProtocolPorts(ctx, t, addrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP, "TCP 端口探测", results); ok == 0 {
 		return Report{}
 	}
 
-	// CLUSTER SLOTS 会回传内部 Pod IP:Port，这里在 Dialer 中按映射表改写实际连接目标，
-	// 节点 key 仍保持内部地址，避免拓扑错乱。
+	// 直接在已知入口读取槽位，避免客户端在报告拓扑之前就尝试二跳连接。
+	seedAddr, _ := remapper.Rewrite(firstReachable(results))
+	seed := redis.NewClient(&redis.Options{
+		Addr: seedAddr, Username: t.Username, Password: t.Password,
+		TLSConfig: tlsConfig(t), ContextTimeoutEnabled: true, MaxRetries: -1,
+	})
+	defer seed.Close()
+	if !p.authAndPing(ctx, t, c, seed) {
+		return Report{}
+	}
+
+	// 客户端保留原始拓扑地址，拨号时改写实际连接目标。
 	client := redis.NewClusterClient(&redis.ClusterOptions{
-		Addrs:        addrs,
-		Username:     t.Username,
-		Password:     t.Password,
-		DialTimeout:  t.Timeout,
-		ReadTimeout:  t.Timeout,
-		WriteTimeout: t.Timeout,
-		TLSConfig:    tlsConfig(t),
-		MaxRedirects: 3,
+		Addrs:                 addrs,
+		Username:              t.Username,
+		Password:              t.Password,
+		DialTimeout:           t.Timeout,
+		ReadTimeout:           t.Timeout,
+		WriteTimeout:          t.Timeout,
+		TLSConfig:             tlsConfig(t),
+		MaxRedirects:          3,
+		ContextTimeoutEnabled: true,
 		Dialer: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			target, _ := remapper.Rewrite(addr)
-			return (&net.Dialer{Timeout: t.Timeout}).DialContext(ctx, network, target)
+			return dialAddr(ctx, target, t.Timeout, tlsConfig(t))
 		},
 	})
 	defer func() { _ = client.Close() }()
 
-	if !p.authAndPing(ctx, t, c, client) {
-		p.reportRemap(c, remapper)
-		return Report{}
-	}
-
 	var slots []redis.ClusterSlot
 	var err error
 	duration := timed(func() {
-		slots, err = client.ClusterSlots(ctx).Result()
+		slots, err = seed.ClusterSlots(ctx).Result()
 	})
 	if err != nil || len(slots) == 0 {
-		c.warn(StageKeyTopology, "集群拓扑", "未能获取 CLUSTER SLOTS 信息", err,
+		c.fail(StageKeyDiscovery, "集群拓扑", "未能获取 CLUSTER SLOTS 信息", err,
 			"请确认目标确为 Redis Cluster 模式", nil)
+		return Report{}
 	} else {
 		nodes := make([]string, 0, len(slots))
+		addresses := make([]string, 0, len(slots))
+		seen := make(map[string]bool)
 		for _, slot := range slots {
 			for _, node := range slot.Nodes {
+				if seen[node.Addr] {
+					continue
+				}
+				seen[node.Addr] = true
+				addresses = append(addresses, node.Addr)
 				nodes = append(nodes, fmt.Sprintf("%s（%s）", node.Addr, node.ID))
 			}
 		}
@@ -129,9 +144,17 @@ func (p *RedisProber) probeCluster(ctx context.Context, t Target, c *collector, 
 			Detail: fmt.Sprintf("共 %d 段槽位、%d 个节点", len(slots), len(nodes)),
 			Fields: map[string]any{"slotRanges": len(slots), "nodes": nodes},
 		})
+		if !checkTopologyTCP(ctx, t, c, remapper, "Redis 槽位节点端口", addresses) {
+			return Report{}
+		}
 	}
-
-	p.reportRemap(c, remapper)
+	started := time.Now()
+	pong, err := client.Ping(ctx).Result()
+	if !c.result(started, StageKeyRead, "槽位节点协议验证", "通过 Cluster 客户端执行 PING", err,
+		"请核对二跳节点的 TLS、账号以及地址映射", map[string]any{"response": pong}) {
+		return Report{}
+	}
+	p.readServerInfo(ctx, c, client)
 	return p.maybeWrite(ctx, t, c, client, "cluster")
 }
 
@@ -145,19 +168,20 @@ func (p *RedisProber) probeSentinel(ctx context.Context, t Target, c *collector,
 	}
 
 	// 哨兵端口与数据端口分别探测，用于定位"哨兵通但数据端口被防火墙拦截"
-	sentinelResults := probeTCPBatch(ctx, sentinelAddrs, t.Timeout, 1, nil)
+	sentinelResults := probeProtocolPorts(ctx, t, sentinelAddrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP+":sentinel", "哨兵端口探测", sentinelResults); ok == 0 {
 		return Report{}
 	}
 
 	sentinelClient := redis.NewSentinelClient(&redis.Options{
-		Addr:         sentinelAddrs[0],
-		Username:     t.Param("sentinelUsername"),
-		Password:     t.Param("sentinelPassword"),
-		DialTimeout:  t.Timeout,
-		ReadTimeout:  t.Timeout,
-		WriteTimeout: t.Timeout,
-		TLSConfig:    tlsConfig(t),
+		Addr:                  firstReachable(sentinelResults),
+		Username:              t.Param("sentinelUsername"),
+		Password:              t.Secret,
+		ContextTimeoutEnabled: true,
+		DialTimeout:           t.Timeout,
+		ReadTimeout:           t.Timeout,
+		WriteTimeout:          t.Timeout,
+		TLSConfig:             tlsConfig(t),
 	})
 	defer func() { _ = sentinelClient.Close() }()
 
@@ -167,8 +191,12 @@ func (p *RedisProber) probeSentinel(ctx context.Context, t Target, c *collector,
 		masterParts, err = sentinelClient.GetMasterAddrByName(ctx, masterName).Result()
 	})
 	if err != nil || len(masterParts) < 2 {
+		if isRedisAuthError(err) {
+			c.fail(StageKeyAuth, "哨兵认证", "哨兵认证失败", err, "请核对哨兵用户名和密码", nil)
+			return Report{}
+		}
 		c.fail(StageKeyDiscovery, "哨兵解析", fmt.Sprintf("获取主库地址失败（masterName=%s）", masterName), err,
-			"请核对 masterName 是否正确、哨兵是否开启认证（高级参数 sentinelPassword）",
+			"请核对 masterName 和哨兵凭证",
 			map[string]any{"masterName": masterName})
 		return Report{}
 	}
@@ -181,7 +209,7 @@ func (p *RedisProber) probeSentinel(ctx context.Context, t Target, c *collector,
 
 	// 数据端口探测：按映射表把主库地址改写成外部地址
 	dataAddr, remapped := remapper.Rewrite(masterAddr)
-	dataResults := probeTCPBatch(ctx, []string{dataAddr}, t.Timeout, 1, nil)
+	dataResults := probeProtocolPorts(ctx, t, []string{dataAddr})
 	if ok, _ := summarizeTCP(c, StageKeyTCP+":data", "数据端口探测", dataResults); ok == 0 {
 		return Report{}
 	}
@@ -191,14 +219,15 @@ func (p *RedisProber) probeSentinel(ctx context.Context, t Target, c *collector,
 	}
 
 	client := redis.NewClient(&redis.Options{
-		Addr:         dataAddr,
-		Username:     t.Username,
-		Password:     t.Password,
-		DB:           redisDB(t),
-		DialTimeout:  t.Timeout,
-		ReadTimeout:  t.Timeout,
-		WriteTimeout: t.Timeout,
-		TLSConfig:    tlsConfig(t),
+		Addr:                  dataAddr,
+		ContextTimeoutEnabled: true,
+		Username:              t.Username,
+		Password:              t.Password,
+		DB:                    redisDB(t),
+		DialTimeout:           t.Timeout,
+		ReadTimeout:           t.Timeout,
+		WriteTimeout:          t.Timeout,
+		TLSConfig:             tlsConfig(t),
 	})
 	defer func() { _ = client.Close() }()
 
@@ -270,32 +299,33 @@ func (p *RedisProber) maybeWrite(ctx context.Context, t Target, c *collector, cl
 	if err != nil {
 		c.fail(StageKeyWrite, "写入验证", "SET 失败", err,
 			"请确认账号是否具备写权限，或目标是否只读副本", map[string]any{"key": key, "mode": mode})
-		report.CleanupStatus = CleanupSkipped
-		return report
-	}
-	c.add(Stage{
-		Key: StageKeyWrite, Name: "写入验证", Status: StatusOK, DurationMS: duration,
-		Detail: fmt.Sprintf("SET %s 成功", key),
-		Fields: map[string]any{"key": key, "mode": mode},
-	})
-
-	var got string
-	readDuration := timed(func() {
-		got, err = client.Get(ctx, key).Result()
-	})
-	if err != nil || got != value {
-		c.fail(StageKeyRead, "写入回读", "写入后回读不一致", err,
-			"请确认集群读写分离配置与连接的目标节点",
-			map[string]any{"key": key, "expected": value, "actual": got})
 	} else {
 		c.add(Stage{
-			Key: StageKeyRead, Name: "写入回读", Status: StatusOK, DurationMS: readDuration,
-			Detail: "写入内容回读一致", Fields: map[string]any{"key": key},
+			Key: StageKeyWrite, Name: "写入验证", Status: StatusOK, DurationMS: duration,
+			Detail: fmt.Sprintf("SET %s 成功", key),
+			Fields: map[string]any{"key": key, "mode": mode},
 		})
+
+		var got string
+		readDuration := timed(func() {
+			got, err = client.Get(ctx, key).Result()
+		})
+		if err != nil || got != value {
+			c.fail(StageKeyRead, "写入回读", "写入后回读不一致", err,
+				"请确认集群读写分离配置与连接的目标节点",
+				map[string]any{"key": key, "expected": value, "actual": got})
+		} else {
+			c.add(Stage{
+				Key: StageKeyRead, Name: "写入回读", Status: StatusOK, DurationMS: readDuration,
+				Detail: "写入内容回读一致", Fields: map[string]any{"key": key},
+			})
+		}
 	}
 
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
 	cleanupDuration := timed(func() {
-		err = client.Del(ctx, key).Err()
+		err = client.Del(cleanupCtx, key).Err()
 	})
 	if err != nil {
 		c.fail(StageKeyCleanup, "清理测试数据", "删除测试键失败", err,
@@ -303,8 +333,8 @@ func (p *RedisProber) maybeWrite(ctx context.Context, t Target, c *collector, cl
 		report.CleanupStatus = CleanupFailed
 		return report
 	}
-	if exists, existsErr := client.Exists(ctx, key).Result(); existsErr == nil && exists > 0 {
-		c.fail(StageKeyCleanup, "清理测试数据", "测试键删除后仍然存在", nil,
+	if exists, existsErr := client.Exists(cleanupCtx, key).Result(); existsErr != nil || exists > 0 {
+		c.fail(StageKeyCleanup, "清理测试数据", "无法确认测试键已删除", existsErr,
 			fmt.Sprintf("请手工执行 DEL %s", key), map[string]any{"key": key})
 		report.CleanupStatus = CleanupFailed
 		return report
@@ -314,24 +344,6 @@ func (p *RedisProber) maybeWrite(ctx context.Context, t Target, c *collector, cl
 		Detail: "测试键已删除", Fields: map[string]any{"key": key},
 	})
 	return report
-}
-
-// reportRemap 输出地址重映射结果阶段。
-func (p *RedisProber) reportRemap(c *collector, remapper *Remapper) {
-	misses := remapper.Misses()
-	hits := remapper.Hits()
-	if len(misses) == 0 && len(hits) == 0 {
-		return
-	}
-	fields := map[string]any{"hits": hits}
-	if len(misses) > 0 {
-		fields["remapMiss"] = true
-		fields["missing"] = misses
-		c.warn(StageKeyDiscovery, "地址重映射", fmt.Sprintf("有 %d 个内部地址未命中映射表", len(misses)), nil,
-			"请在映射表中补充 内部IP:Port → 外部VIP:Port，否则二次连接会失败", fields)
-		return
-	}
-	c.ok(StageKeyDiscovery, "地址重映射", fmt.Sprintf("%d 个内部地址已按映射表改写", len(hits)), fields)
 }
 
 func redisDB(t Target) int {
@@ -381,7 +393,7 @@ func testKey(t Target, fallbackPrefix string) string {
 	if prefix == "" {
 		prefix = fallbackPrefix
 	}
-	return fmt.Sprintf("%s:%d:%s", prefix, time.Now().Unix(), randomToken(4))
+	return fmt.Sprintf("%s:%d:%s", prefix, time.Now().Unix(), randomToken(12))
 }
 
 func randomToken(byteLen int) string {

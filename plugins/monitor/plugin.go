@@ -128,6 +128,9 @@ func (p *Plugin) Enable(db *gorm.DB) error {
 			fmt.Printf("monitor automigrate failed for %T, scheduler keeps running: %v\n", m, err)
 		}
 	}
+	if err := service.MigrateMiddlewareSentinelSecrets(db); err != nil {
+		fmt.Printf("monitor Redis Sentinel credential migration failed: %v\n", err)
+	}
 	if err := p.ensureDefaultMonitorData(); err != nil {
 		fmt.Printf("monitor default data initialization failed, scheduler will still start: %v\n", err)
 	}

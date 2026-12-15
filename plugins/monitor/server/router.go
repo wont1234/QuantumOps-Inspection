@@ -118,6 +118,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 
 		// 中间件连通性测试路由组
 		monitorGroup.POST("/middleware-probes/run", dataSourceHandler.RunMiddlewareProbe)
+		monitorGroup.GET("/middleware-discovery", dataSourceHandler.DiscoverMiddleware)
 		mwTargets := monitorGroup.Group("/middleware-targets")
 		{
 			mwTargets.GET("", dataSourceHandler.ListMiddlewareTargets)                 // 获取测试目标列表

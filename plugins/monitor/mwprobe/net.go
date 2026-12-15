@@ -32,11 +32,14 @@ func tlsConfig(t Target) *tls.Config {
 	return &tls.Config{
 		InsecureSkipVerify: t.TLSInsecure, //nolint:gosec // 由用户在页面上显式选择
 		MinVersion:         tls.VersionTLS12,
+		ServerName:         t.Param("tlsServerName"),
 	}
 }
 
 // dialAddr 建立一条到 addr 的连接（可选 TLS）。
 func dialAddr(ctx context.Context, addr string, timeout time.Duration, tlsCfg *tls.Config) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	dialer := &net.Dialer{Timeout: timeout}
 	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
@@ -59,6 +62,20 @@ func dialAddr(ctx context.Context, addr string, timeout time.Duration, tlsCfg *t
 		return tlsConn, nil
 	}
 	return conn, nil
+}
+
+func firstReachable(results []tcpResult) string {
+	for _, result := range results {
+		if result.Success {
+			return result.Addr
+		}
+	}
+	return ""
+}
+
+func probeProtocolPorts(ctx context.Context, t Target, addrs []string) []tcpResult {
+	timeout := min(t.Timeout/3, 5*time.Second)
+	return probeTCPBatch(ctx, addrs, timeout, 0, nil)
 }
 
 // probeTCPBatch 并发探测一组地址的 TCP 可达性，失败的端点按 retries 重试。
@@ -114,10 +131,14 @@ func probeTCPBatch(ctx context.Context, addrs []string, timeout time.Duration, r
 func summarizeTCP(c *collector, key, name string, results []tcpResult) (ok int, failed []tcpResult) {
 	fields := map[string]any{}
 	details := make([]string, 0, len(results))
+	reachable := make([]string, 0, len(results))
+	var longest int64
 	for _, r := range results {
+		longest = max(longest, r.DurationMS)
 		if r.Success {
 			ok++
 			details = append(details, fmt.Sprintf("%s 可达（%dms，本端 %s）", r.Addr, r.DurationMS, r.LocalAddr))
+			reachable = append(reachable, fmt.Sprintf("%s → %s（%dms）", r.Addr, r.RemoteAddr, r.DurationMS))
 			continue
 		}
 		failed = append(failed, r)
@@ -125,6 +146,9 @@ func summarizeTCP(c *collector, key, name string, results []tcpResult) (ok int, 
 	sort.Slice(failed, func(i, j int) bool { return failed[i].Addr < failed[j].Addr })
 	fields["total"] = len(results)
 	fields["reachable"] = ok
+	if ok > 0 {
+		fields["connected"] = reachable
+	}
 	if len(failed) > 0 {
 		unreachable := make([]string, 0, len(failed))
 		for _, r := range failed {
@@ -137,13 +161,14 @@ func summarizeTCP(c *collector, key, name string, results []tcpResult) (ok int, 
 	case len(results) == 0:
 		c.skip(key, name, "没有可探测的地址", "")
 	case ok == len(results):
-		c.ok(key, name, strings.Join(details, "；"), fields)
+		c.add(Stage{Key: key, Name: name, Status: StatusOK, Detail: strings.Join(details, "；"), DurationMS: longest, Fields: fields})
 	case ok == 0:
-		c.fail(key, name, fmt.Sprintf("全部 %d 个端点 TCP 不可达", len(results)), nil,
-			"请检查网络策略、防火墙与 IngressRouteTCP 端口是否开放", fields)
+		c.add(Stage{Key: key, Name: name, Status: StatusFail, DurationMS: longest, Fields: fields,
+			Detail: fmt.Sprintf("全部 %d 个端点 TCP 不可达", len(results)),
+			Hint:   "请检查网络策略、防火墙与 IngressRouteTCP 端口是否开放"})
 	default:
-		c.warn(key, name, fmt.Sprintf("%d/%d 个端点 TCP 可达", ok, len(results)), nil,
-			"部分端点不可达，集群可能不完整或端口映射有遗漏", fields)
+		c.add(Stage{Key: key, Name: name, Status: StatusWarn, DurationMS: longest, Fields: fields,
+			Detail: fmt.Sprintf("%d/%d 个端点 TCP 可达", ok, len(results)), Hint: "请检查拓扑或对应的端口映射"})
 	}
 	return ok, failed
 }
@@ -157,7 +182,7 @@ func ensurePort(addr, defaultPort string) string {
 	if _, _, err := net.SplitHostPort(addr); err == nil {
 		return addr
 	}
-	return net.JoinHostPort(addr, defaultPort)
+	return net.JoinHostPort(strings.TrimPrefix(strings.TrimSuffix(addr, "]"), "["), defaultPort)
 }
 
 // normalizeAddrs 按缺省端口补全目标里的全部地址。

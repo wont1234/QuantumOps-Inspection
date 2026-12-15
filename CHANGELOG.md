@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## ✨ [v2.3.9] - 2026-12-15
+
+### 中间件连通性测试 P1 / P2
+
+- **新增协议探测**：Kafka 支持 TLS、SASL PLAIN / SCRAM、Broker 元数据、通告地址、分区位点和指定 Topic 的生产回读。ZooKeeper 支持会话、SASL DIGEST-MD5、子节点与 ACL。RocketMQ 支持 Remoting NameServer 路由、Broker 二跳、ACL 1.0 签名和测试消息发送确认。RabbitMQ 支持 AMQP 握手、VHost、Channel 和已有队列被动查询。MongoDB 支持认证、Ping、副本集拓扑及 buildInfo。
+- **新增 Kubernetes 发现**：在「监控中心 → 中间件连通性 → 从 Kubernetes 发现」选择集群和命名空间，后端沿用当前用户的集群身份，只读查询谐云 Middleware 与 Traefik TCP 暴露资源。发现结果可填入外部入口和 Service / EndpointSlice 地址映射，关联来源可随目标保存。资源缺失或授权不足时页面提示原因并保留手工录入入口。
+- **修复 P0**：升级时将旧目标的 Sentinel 密码迁移为加密凭证，列表移除旧明文参数。修复多地址首选回退、Redis Cluster 映射拨号的 TLS、Sentinel 认证归因及 Redis 写入后独立清理。页面会显示部分连通和清理告警，已保存的写入目标也需要二次确认。
+- **写入行为**：默认只读。Redis 使用带过期时间的随机测试键并确认删除。Kafka 与 RocketMQ 需要显式指定已存在的专用测试 Topic，测试消息按服务端保留策略清理。
+- **离线部署**：所有协议由 OpsHub 后端原生 Go 客户端执行，支持 Windows 开发机交叉编译 Linux ARM64。合并工作区已有的脚本库重复路由修复，以便插件启用时正常启动。
+
 ## ✨ [v2.3.8] - 2026-12-15
 
 ### 中间件连通性测试（P0：Redis / MySQL / PostgreSQL / Kingbase / Elasticsearch / 通用 TCP）

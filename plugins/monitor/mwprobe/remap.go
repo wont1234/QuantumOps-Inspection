@@ -1,10 +1,60 @@
 package mwprobe
 
 import (
+	"context"
 	"net"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 )
+
+// checkTopologyTCP 核实服务端通告地址经过映射后是否能从平台建立 TCP 连接。
+func checkTopologyTCP(ctx context.Context, t Target, c *collector, r *Remapper, name string, advertised []string) bool {
+	started := time.Now()
+	addrs := make([]string, 0, len(advertised))
+	originals := make(map[string][]string)
+	mapped := make(map[string]bool)
+	for _, addr := range advertised {
+		actual, hit := r.Rewrite(addr)
+		if _, exists := originals[actual]; !exists {
+			addrs = append(addrs, actual)
+		}
+		if !slices.Contains(originals[actual], addr) {
+			originals[actual] = append(originals[actual], addr)
+			mapped[addr] = hit
+		}
+	}
+	if len(addrs) == 0 {
+		c.fail(StageKeyDiscovery, name, "服务端未通告可测试的端点", nil, "", nil)
+		return false
+	}
+	if len(addrs) > 128 {
+		c.warn(StageKeyDiscovery, name, "最多测试前 128 个通告端点", nil, "", map[string]any{"total": len(addrs)})
+		addrs = addrs[:128]
+	}
+	results := probeProtocolPorts(ctx, t, addrs)
+	missing := make([]string, 0)
+	for _, result := range results {
+		if !result.Success {
+			for _, addr := range originals[result.Addr] {
+				if !mapped[addr] {
+					missing = append(missing, addr)
+				}
+			}
+		}
+	}
+	if len(missing) > 0 {
+		c.add(Stage{Key: StageKeyDiscovery, Name: "地址映射检查", Status: StatusWarn,
+			DurationMS: elapsedMS(started), Detail: "部分不可达端点未配置映射",
+			Fields: map[string]any{"remapMiss": true, "unmappedUnreachable": missing}})
+	}
+	ok, _ := summarizeTCP(c, StageKeyTCP+":advertised", name, results)
+	if hits := r.Hits(); len(hits) > 0 {
+		c.ok(StageKeyDiscovery, "地址映射", "已使用外部地址进行探测", map[string]any{"mappings": hits})
+	}
+	return ok > 0
+}
 
 // Remapper 负责把服务端通告的内部地址改写成外部可访问地址。
 //

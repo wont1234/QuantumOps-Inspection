@@ -58,6 +58,10 @@ export interface MwProbePayload {
   allowWrite?: boolean
   testKeyPrefix?: string
   targetId?: number
+  source?: string
+  clusterId?: number
+  namespace?: string
+  instanceName?: string
 }
 
 export interface MwTarget {
@@ -106,7 +110,7 @@ export interface MwTestHistory {
 }
 
 export const runMiddlewareProbe = (data: MwProbePayload) => {
-  return request.post('/api/v1/plugins/monitor/middleware-probes/run', data)
+  return request.post<unknown, MwReport>('/api/v1/plugins/monitor/middleware-probes/run', data, { timeout: 70000 })
 }
 
 export const getMiddlewareTargets = (params?: { type?: string; keyword?: string }) => {
@@ -126,7 +130,31 @@ export const deleteMiddlewareTarget = (id: number) => {
 }
 
 export const testMiddlewareTarget = (id: number) => {
-  return request.post(`/api/v1/plugins/monitor/middleware-targets/${id}/test`)
+  return request.post<unknown, MwReport>(`/api/v1/plugins/monitor/middleware-targets/${id}/test`, undefined, { timeout: 70000 })
+}
+
+export interface MwDiscoveredTarget {
+  name: string
+  namespace: string
+  type: MiddlewareType
+  addrs: string[]
+  params: Record<string, string>
+  addrMap: MwAddrMap[]
+  tls: boolean
+  note?: string
+}
+
+export interface MwDiscoveryResult {
+  discovered: MwDiscoveredTarget[]
+  degraded: boolean
+  reason?: string
+  hint?: string
+}
+
+export const discoverMiddlewareTargets = (clusterId: number, namespace: string) => {
+  return request.get<unknown, MwDiscoveryResult>('/api/v1/plugins/monitor/middleware-discovery', {
+    params: { clusterId, namespace }
+  })
 }
 
 export const getMiddlewareTargetHistories = (id: number, params?: { limit?: number }) => {

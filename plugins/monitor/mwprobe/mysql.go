@@ -23,12 +23,12 @@ func (p *MySQLProber) Probe(ctx context.Context, t Target, emit func(Stage)) Rep
 	c := newCollector(emit)
 	addrs := normalizeAddrs(t, "3306")
 
-	results := probeTCPBatch(ctx, addrs, t.Timeout, 1, nil)
+	results := probeProtocolPorts(ctx, t, addrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP, "TCP 端口探测", results); ok == 0 {
 		return Report{}
 	}
 
-	addr := addrs[0]
+	addr := firstReachable(results)
 	dbName := t.Param("database")
 	if dbName == "" {
 		dbName = "information_schema"

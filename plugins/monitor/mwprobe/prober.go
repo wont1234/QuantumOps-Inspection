@@ -7,7 +7,9 @@ package mwprobe
 
 import (
 	"context"
+	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +43,7 @@ const (
 	RootAuthFailed            = "AUTH_FAILED"
 	RootHandshakeFailed       = "HANDSHAKE_FAILED"
 	RootReadFailed            = "READ_FAILED"
+	RootDiscoveryFailed       = "DISCOVERY_FAILED"
 	RootWriteDenied           = "WRITE_DENIED"
 	RootCleanupFailed         = "CLEANUP_FAILED"
 	RootPartialEndpoint       = "PARTIAL_ENDPOINT_UNREACHABLE"
@@ -51,9 +54,10 @@ const (
 
 // CleanupStatus 取值
 const (
-	CleanupSkipped = "skipped"
-	CleanupOK      = "ok"
-	CleanupFailed  = "failed"
+	CleanupSkipped  = "skipped"
+	CleanupOK       = "ok"
+	CleanupFailed   = "failed"
+	CleanupRetained = "retained"
 )
 
 // Stage 表示一次探测中的一个可观测步骤。
@@ -170,12 +174,24 @@ func NormalizeTarget(t *Target) string {
 	for _, addr := range t.Addrs {
 		addr = strings.TrimSpace(addr)
 		if addr != "" {
+			if !validEndpoint(addr, false) {
+				return "连接地址必须填写主机名或 IP，可附带数字端口"
+			}
 			cleaned = append(cleaned, addr)
 		}
 	}
 	t.Addrs = cleaned
 	if len(t.Addrs) == 0 {
 		return "至少需要一个连接地址"
+	}
+	if len(t.Addrs) > 64 || len(t.AddrMap) > 256 {
+		return "最多支持 64 个连接地址和 256 条地址映射"
+	}
+	for _, mapping := range t.AddrMap {
+		if !validEndpoint(strings.TrimSpace(mapping.Internal), false) ||
+			!validEndpoint(strings.TrimSpace(mapping.External), true) {
+			return "地址映射须使用主机名或 IP，外部地址必须包含数字端口"
+		}
 	}
 	if t.Timeout <= 0 {
 		t.Timeout = 8 * time.Second
@@ -187,6 +203,23 @@ func NormalizeTarget(t *Target) string {
 		t.Params = map[string]string{}
 	}
 	return ""
+}
+
+func validEndpoint(addr string, requirePort bool) bool {
+	host, port, err := net.SplitHostPort(addr)
+	if err == nil {
+		n, portErr := strconv.ParseUint(port, 10, 16)
+		return portErr == nil && n > 0 && validEndpoint(host, false) && !strings.ContainsAny(host, "[]")
+	}
+	if requirePort || addr == "" || strings.ContainsAny(addr, "/\\?#@ \t\r\n") {
+		return false
+	}
+	addr = strings.TrimPrefix(strings.TrimSuffix(addr, "]"), "[")
+	if strings.Contains(addr, ":") {
+		ip, _, _ := strings.Cut(addr, "%")
+		return net.ParseIP(ip) != nil
+	}
+	return !strings.ContainsAny(addr, "[]%")
 }
 
 // Run 执行一次探测并返回完整报告。
@@ -209,7 +242,7 @@ func Run(ctx context.Context, t Target) Report {
 	}
 
 	prober, _ := Get(t.Type)
-	ctx, cancel := context.WithTimeout(ctx, t.Timeout+10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, t.Timeout)
 	defer cancel()
 
 	proberReport := prober.Probe(ctx, t, func(stage Stage) {
@@ -220,7 +253,9 @@ func Run(ctx context.Context, t Target) Report {
 		report.Stages = proberReport.Stages
 	}
 	report.Type = t.Type
-	report.CleanupStatus = proberReport.CleanupStatus
+	if proberReport.CleanupStatus != "" {
+		report.CleanupStatus = proberReport.CleanupStatus
+	}
 	report.TotalMS = elapsedMS(started)
 	diagnose(&report)
 	return report
@@ -235,7 +270,7 @@ func diagnose(report *Report) {
 
 	tcpOK := map[string]bool{}
 	tcpFail := map[string]bool{}
-	hasTCP := false
+	tcpReachable := false
 	remapMiss := false
 	readOK := false
 	writeFailed := false
@@ -245,9 +280,9 @@ func diagnose(report *Report) {
 	for _, s := range stages {
 		switch {
 		case strings.HasPrefix(s.Key, StageKeyTCP):
-			hasTCP = true
 			label := strings.TrimPrefix(s.Key, StageKeyTCP+":")
-			if s.Status == StatusOK {
+			if s.Status == StatusOK || s.Status == StatusWarn {
+				tcpReachable = true
 				tcpOK[label] = true
 			} else if s.Status == StatusFail {
 				tcpFail[label] = true
@@ -257,7 +292,7 @@ func diagnose(report *Report) {
 				remapMiss = true
 			}
 		case s.Key == StageKeyRead:
-			readOK = s.Status == StatusOK
+			readOK = readOK || s.Status == StatusOK
 		case s.Key == StageKeyWrite:
 			if s.Status == StatusFail {
 				writeFailed = true
@@ -291,30 +326,33 @@ func diagnose(report *Report) {
 	}
 
 	switch {
-	case hasTCP && len(tcpFail) > 0 && len(tcpOK) == 0:
+	case len(tcpFail) > 0 && !tcpReachable:
 		report.RootCode = RootTCPUnreachable
 		report.RootCause = "所有端点 TCP 端口均不可达，请检查网络策略、防火墙与 IngressRouteTCP 端口是否开放"
 	case tcpOK["sentinel"] && tcpFail["data"]:
 		report.RootCode = RootSentinelOKDataBlocked
 		report.RootCause = "哨兵端口可达但数据端口不可达，疑似防火墙或 IngressRouteTCP 漏开数据端口"
-	case len(tcpFail) > 0 && len(tcpOK) > 0:
-		report.RootCode = RootPartialEndpoint
-		report.RootCause = "部分端点 TCP 不可达，集群可能不完整或端口映射有遗漏"
 	case firstFailedStage(stages, StageKeyAuth) != nil:
 		report.RootCode = RootAuthFailed
 		report.RootCause = "认证失败，请核对用户名、密码与认证机制"
+	case remapMiss:
+		report.RootCode = RootRemapMiss
+		report.RootCause = "部分服务端通告地址无法直连且没有配置映射，请检查对应的外部 VIP 和端口"
+	case len(tcpFail) > 0 && tcpReachable:
+		report.RootCode = RootPartialEndpoint
+		report.RootCause = "部分端点 TCP 不可达，集群可能不完整或端口映射有遗漏"
 	case firstFailedStage(stages, StageKeyHandshake) != nil:
 		report.RootCode = RootHandshakeFailed
 		report.RootCause = "协议握手失败，请核对端口是否为对应中间件协议、是否启用了 TLS"
-	case remapMiss:
-		report.RootCode = RootRemapMiss
-		report.RootCause = "服务端回传了内部地址且映射表缺少对应条目，二次连接会失败，请在映射表中补充 内部IP:Port → 外部VIP:Port"
 	case writeFailed && readOK:
 		report.RootCode = RootWriteDenied
 		report.RootCause = "读操作正常但写操作被拒绝，请核对账号权限或 ACL"
 	case firstFailedStage(stages, StageKeyRead) != nil:
 		report.RootCode = RootReadFailed
 		report.RootCause = "连接建立成功但读取失败，请核对库名、Topic 或权限"
+	case firstFailedStage(stages, StageKeyDiscovery) != nil:
+		report.RootCode = RootDiscoveryFailed
+		report.RootCause = "连接建立成功，但未能发现目标数据端点，请检查发现步骤"
 	default:
 		report.RootCode = RootInternalError
 		report.RootCause = "探测过程中出现异常，详见失败阶段"
@@ -385,6 +423,17 @@ func (c *collector) warn(key, name, detail string, err error, hint string, field
 // skip 记录一个跳过阶段。
 func (c *collector) skip(key, name, detail, hint string) Stage {
 	return c.add(Stage{Key: key, Name: name, Status: StatusSkip, Detail: detail, Hint: hint})
+}
+
+func (c *collector) result(started time.Time, key, name, detail string, err error, hint string, fields map[string]any) bool {
+	stage := Stage{Key: key, Name: name, Detail: detail, DurationMS: elapsedMS(started), Fields: fields}
+	if err != nil {
+		stage.Status = StatusFail
+		stage.Err = err.Error()
+		stage.Hint = hint
+	}
+	c.add(stage)
+	return err == nil
 }
 
 // timed 计时执行 fn，返回耗时（毫秒）。

@@ -48,21 +48,21 @@
 
         <div class="form-grid">
           <label>
-            <span>用户名</span>
+            <span>{{ form.type === 'rocketmq' ? 'AccessKey' : '用户名' }}</span>
             <el-input v-model="form.username" placeholder="无认证可留空" clearable />
           </label>
           <label>
-            <span>密码</span>
+            <span>{{ form.type === 'rocketmq' ? 'SecretKey' : '密码' }}</span>
             <el-input v-model="form.password" type="password" show-password placeholder="无认证可留空" clearable />
           </label>
-          <label>
-            <span>Token / 额外凭证</span>
-            <el-input v-model="form.secret" type="password" show-password placeholder="ES Bearer Token 等" clearable />
+          <label v-if="secretLabel">
+            <span>{{ secretLabel }}</span>
+            <el-input v-model="form.secret" type="password" show-password clearable />
           </label>
           <label>
             <span>超时时间</span>
             <div class="suffix-input">
-              <el-input-number v-model="form.timeoutSeconds" :min="1" :max="60" controls-position="right" />
+            <el-input-number v-model="form.timeoutSeconds" :min="1" :max="60" controls-position="right" />
               <em>秒</em>
             </div>
           </label>
@@ -73,6 +73,10 @@
           <label v-if="form.tls">
             <span>跳过证书校验</span>
             <el-switch v-model="form.tlsInsecure" />
+          </label>
+          <label v-if="form.tls && ['redis', 'kafka', 'rocketmq', 'zookeeper', 'rabbitmq', 'mongodb', 'elasticsearch', 'tcp'].includes(form.type)">
+            <span>TLS 服务名（可选）</span>
+            <el-input v-model.trim="form.params.tlsServerName" placeholder="证书中的 DNS 名" clearable />
           </label>
         </div>
 
@@ -94,7 +98,7 @@
 
           <div v-if="supportsWrite" class="write-row">
             <el-switch v-model="form.allowWrite" />
-            <span>允许写入（写入测试数据以验证写链路，测试完成后自动清理）</span>
+            <span>{{ form.type === 'redis' ? '允许写入临时测试键并校验清理' : '允许向已存在的专用 Topic 发送测试消息' }}</span>
           </div>
         </div>
 
@@ -105,7 +109,7 @@
         </el-collapse>
 
         <div class="action-row">
-          <el-button type="primary" size="large" :loading="running" @click="handleRun">
+          <el-button type="primary" size="large" :disabled="testingId != null" :loading="running" @click="handleRun">
             <el-icon><VideoPlay /></el-icon>
             开始测试
           </el-button>
@@ -113,6 +117,7 @@
             <el-icon><DocumentAdd /></el-icon>
             保存为目标
           </el-button>
+          <el-button size="large" @click="discoveryOpen = true">从 Kubernetes 发现</el-button>
           <el-button size="large" @click="loadTargets">
             <el-icon><Refresh /></el-icon>
             刷新目标列表
@@ -127,13 +132,13 @@
           <h3 class="section-title">测试结果</h3>
           <p class="section-subtitle">{{ resultSummaryText }}</p>
         </div>
-        <el-tag v-if="report" :type="report.success ? 'success' : 'danger'" effect="light">
-          {{ report.success ? '连通正常' : '连通异常' }}
+        <el-tag v-if="report" :type="report.success ? (hasWarnings ? 'warning' : 'success') : 'danger'" effect="light">
+          {{ report.success ? (hasWarnings ? '连通但有告警' : '连通正常') : '连通异常' }}
         </el-tag>
       </div>
 
       <template v-if="report">
-        <div v-if="!report.success && report.rootCause" class="root-cause">
+        <div v-if="report.rootCause" class="root-cause">
           <strong>根因判定（{{ report.rootCode }}）</strong>
           <p>{{ report.rootCause }}</p>
         </div>
@@ -192,7 +197,8 @@
         </el-table-column>
         <el-table-column label="操作" width="240" align="center">
           <template #default="{ row }">
-            <el-button size="small" type="primary" plain :loading="testingId === row.id" @click="handleTestTarget(row)">
+            <el-button size="small" type="primary" plain :disabled="running || (testingId != null && testingId !== row.id)"
+              :loading="testingId === row.id" @click="handleTestTarget(row)">
               测试
             </el-button>
             <el-button size="small" plain @click="applyTarget(row)">载入</el-button>
@@ -229,6 +235,7 @@
         <el-table-column label="操作人" prop="operator" width="120" show-overflow-tooltip />
       </el-table>
     </div>
+    <MwDiscoveryDialog v-model="discoveryOpen" @select="applyDiscoveredTarget" />
   </div>
 </template>
 
@@ -245,6 +252,7 @@ import {
   testMiddlewareTarget,
   type MiddlewareType,
   type MwAddrMap,
+  type MwDiscoveredTarget,
   type MwProbePayload,
   type MwReport,
   type MwTarget,
@@ -252,6 +260,7 @@ import {
 } from '@/api/monitor-middleware-probe'
 import MwAddrMapEditor from './MwAddrMapEditor.vue'
 import MwStageList from './MwStageList.vue'
+import MwDiscoveryDialog from './MwDiscoveryDialog.vue'
 
 const tableHeaderStyle = { background: '#fafbfc', color: '#606266', fontWeight: '600' }
 
@@ -268,6 +277,11 @@ const typeOptions: Array<{ label: string; value: MiddlewareType; desc: string }>
   { label: 'PostgreSQL', value: 'postgresql', desc: '连接与版本探测' },
   { label: 'Kingbase', value: 'kingbase', desc: '人大金仓' },
   { label: 'Elasticsearch', value: 'elasticsearch', desc: 'REST 与集群健康' },
+  { label: 'Kafka', value: 'kafka', desc: 'Broker / Topic / 生产消费' },
+  { label: 'ZooKeeper', value: 'zookeeper', desc: '会话 / SASL / ACL' },
+  { label: 'RocketMQ', value: 'rocketmq', desc: 'NameServer / Broker' },
+  { label: 'RabbitMQ', value: 'rabbitmq', desc: 'AMQP / VHost / 队列' },
+  { label: 'MongoDB', value: 'mongodb', desc: '握手 / 副本集 / 版本' },
   { label: 'TCP', value: 'tcp', desc: '通用端口连通性' }
 ]
 
@@ -284,8 +298,7 @@ const paramFields: Partial<Record<MiddlewareType, ParamField[]>> = {
     },
     { key: 'db', label: 'DB 序号', placeholder: '默认 0' },
     { key: 'masterName', label: 'Sentinel 主库名', placeholder: '如 mymaster' },
-    { key: 'sentinelUsername', label: 'Sentinel 用户名', placeholder: '哨兵开启认证时填写' },
-    { key: 'sentinelPassword', label: 'Sentinel 密码', placeholder: '哨兵开启认证时填写' }
+    { key: 'sentinelUsername', label: 'Sentinel 用户名', placeholder: '哨兵开启认证时填写' }
   ],
   mysql: [{ key: 'database', label: '库名', placeholder: '默认 information_schema' }],
   postgresql: [
@@ -297,13 +310,45 @@ const paramFields: Partial<Record<MiddlewareType, ParamField[]>> = {
     { key: 'applicationName', label: '应用名', placeholder: '可选' }
   ],
   elasticsearch: [{ key: 'pathPrefix', label: '路径前缀', placeholder: '如 es' }],
+  kafka: [
+    { key: 'topic', label: 'Topic', placeholder: '只读可留空，写入须使用已有测试 Topic' },
+    { key: 'saslMechanism', label: 'SASL 机制', options: [
+      { label: '自动（已填账号时使用 PLAIN）', value: '' },
+      ...['NONE', 'PLAIN', 'SCRAM-SHA-256', 'SCRAM-SHA-512'].map(value => ({ label: value, value }))
+    ] }
+  ],
+  zookeeper: [
+    { key: 'path', label: 'Znode 路径', placeholder: '默认 /' },
+    { key: 'realm', label: 'DIGEST-MD5 Realm', placeholder: '默认使用服务端 challenge' },
+    { key: 'digestURI', label: 'SASL digest-uri', placeholder: '默认 zookeeper/连接主机' }
+  ],
+  rocketmq: [
+    { key: 'topic', label: 'Topic', placeholder: '只读可留空，写入须使用已有测试 Topic' },
+    { key: 'producerGroup', label: '生产者组', placeholder: '默认 OPSHUB_PROBE' }
+  ],
+  rabbitmq: [
+    { key: 'vhost', label: '虚拟主机', placeholder: '默认 /' },
+    { key: 'queue', label: '已有队列', placeholder: '可选，仅查询状态' }
+  ],
+  mongodb: [
+    { key: 'authSource', label: '认证库', placeholder: '默认 admin' },
+    { key: 'authMechanism', label: '认证机制', options: [
+      { label: '自动协商', value: '' },
+      ...['SCRAM-SHA-1', 'SCRAM-SHA-256'].map(value => ({ label: value, value }))
+    ] },
+    { key: 'replicaSet', label: '副本集名称', placeholder: '可选' },
+    { key: 'directConnection', label: '连接方式', options: [
+      { label: '自动发现拓扑', value: '' },
+      { label: '直连可达节点', value: 'true' }
+    ] }
+  ],
   tcp: [
     { key: 'defaultPort', label: '缺省端口', placeholder: '地址未带端口时使用，默认 80' },
     { key: 'retries', label: '失败重试次数', placeholder: '0-5，默认 1' }
   ]
 }
 
-const writeSupportedTypes: MiddlewareType[] = ['redis']
+const writeSupportedTypes: MiddlewareType[] = ['redis', 'kafka', 'rocketmq']
 
 const running = ref(false)
 const saving = ref(false)
@@ -313,6 +358,9 @@ const report = ref<MwReport>()
 const targets = ref<MwTarget[]>([])
 const histories = ref<MwTestHistory[]>([])
 const historyTargetName = ref('')
+const discoveryOpen = ref(false)
+const discoveredSource = ref<{ target: MwDiscoveredTarget; clusterId: number }>()
+const runAt = ref('')
 
 const form = reactive({
   type: 'redis' as MiddlewareType,
@@ -329,14 +377,23 @@ const form = reactive({
   testKeyPrefix: ''
 })
 
-const currentParamFields = computed(() => paramFields[form.type] || [])
+const currentParamFields = computed(() => (paramFields[form.type] || []).filter(field =>
+  form.type !== 'redis' || !['masterName', 'sentinelUsername'].includes(field.key) || form.params.mode === 'sentinel'
+))
+const secretLabel = computed(() => {
+  if (form.type === 'redis' && form.params.mode === 'sentinel') return 'Sentinel 密码'
+  if (form.type === 'elasticsearch') return 'Bearer Token'
+  if (form.type === 'rocketmq') return 'ACL SecurityToken（可选）'
+  return ''
+})
 const supportsWrite = computed(() => writeSupportedTypes.includes(form.type))
+const hasWarnings = computed(() => report.value?.stages.some(stage => stage.status === 'warn' || stage.status === 'fail'))
 const failedStageCount = computed(() => report.value?.stages.filter(item => item.status === 'fail').length || 0)
 const resultSummaryText = computed(() => {
   if (!report.value) {
     return '最近一次测试结果会显示在这里'
   }
-  return `${formatDateTime(new Date().toISOString())} · 共 ${report.value.stages.length} 个步骤`
+  return `${formatDateTime(runAt.value)} · 共 ${report.value.stages.length} 个步骤`
 })
 
 const getAddrPlaceholder = (type: MiddlewareType) => {
@@ -347,11 +404,11 @@ const getAddrPlaceholder = (type: MiddlewareType) => {
     postgresql: '每行一个地址，例如 10.110.177.248:35432',
     kingbase: '每行一个地址，例如 10.110.177.248:54321',
     elasticsearch: '每行一个地址，例如 10.110.177.248:39200',
-    kafka: '每行一个地址',
-    zookeeper: '每行一个地址',
-    rocketmq: '每行一个地址',
-    rabbitmq: '每行一个地址',
-    mongodb: '每行一个地址'
+    kafka: '每行一个引导 Broker，默认端口 9092',
+    zookeeper: '每行一个客户端地址，默认端口 2181',
+    rocketmq: '每行一个 Remoting NameServer，默认端口 9876',
+    rabbitmq: '每行一个 AMQP 地址，默认端口 5672，TLS 为 5671',
+    mongodb: '每行一个节点地址，默认端口 27017'
   }
   return map[type] || '每行一个地址'
 }
@@ -360,6 +417,7 @@ const cleanupLabel = (status: string) => {
   const map: Record<string, string> = {
     ok: '已清理',
     failed: '清理失败',
+    retained: '按保留策略清理',
     skipped: '无需清理'
   }
   return map[status] || '-'
@@ -377,9 +435,15 @@ const formatDateTime = (value: string) => {
 }
 
 const selectType = (type: MiddlewareType) => {
+  if (form.type === type) return
   form.type = type
   form.params = {}
+  form.username = ''
+  form.password = ''
+  form.secret = ''
+  form.addrMap = []
   form.allowWrite = false
+  discoveredSource.value = undefined
   report.value = undefined
 }
 
@@ -401,6 +465,7 @@ const resetForm = () => {
   report.value = undefined
   histories.value = []
   historyTargetName.value = ''
+  discoveredSource.value = undefined
 }
 
 const parseAddrs = () =>
@@ -414,36 +479,39 @@ const buildPayload = (): MwProbePayload => ({
   addrs: parseAddrs(),
   username: form.username,
   password: form.password,
-  secret: form.secret,
+  secret: secretLabel.value ? form.secret : undefined,
   tls: form.tls,
   tlsInsecure: form.tlsInsecure,
   timeoutSeconds: form.timeoutSeconds,
   params: { ...form.params },
   addrMap: form.addrMap.filter(item => item.internal.trim() && item.external.trim()),
-  allowWrite: form.allowWrite,
+  allowWrite: supportsWrite.value && form.allowWrite,
   testKeyPrefix: form.testKeyPrefix
 })
+
+async function confirmWrite(type: MiddlewareType) {
+  const message = type === 'redis'
+    ? '将写入临时 Redis 键、回读并校验删除。确认继续？'
+    : '将向指定的测试 Topic 写入一条消息。消息按服务端保留策略清理。确认继续？'
+  try {
+    await ElMessageBox.confirm(message, '写入确认', { type: 'warning', confirmButtonText: '确认写入', cancelButtonText: '取消' })
+    return true
+  } catch {
+    return false
+  }
+}
 
 const handleRun = async () => {
   if (!parseAddrs().length) {
     ElMessage.warning('请至少填写一个连接地址')
     return
   }
-  if (form.allowWrite) {
-    try {
-      await ElMessageBox.confirm(
-        '开启写入后会在目标中间件写入测试数据（测试完成后自动清理），确认继续？',
-        '写入确认',
-        { type: 'warning', confirmButtonText: '确认写入', cancelButtonText: '取消' }
-      )
-    } catch {
-      return
-    }
-  }
+  if (form.allowWrite && !(await confirmWrite(form.type))) return
 
   running.value = true
   try {
-    report.value = (await runMiddlewareProbe(buildPayload())) as unknown as MwReport
+    report.value = await runMiddlewareProbe(buildPayload())
+    runAt.value = new Date().toISOString()
   } finally {
     running.value = false
   }
@@ -459,6 +527,7 @@ const handleSave = async () => {
     const result = await ElMessageBox.prompt('请输入目标名称', '保存为测试目标', {
       confirmButtonText: '保存',
       cancelButtonText: '取消',
+      inputValue: discoveredSource.value?.target.name,
       inputPlaceholder: '例如 生产 Redis 集群'
     })
     name = result.value?.trim() || ''
@@ -472,7 +541,11 @@ const handleSave = async () => {
 
   saving.value = true
   try {
-    await createMiddlewareTarget({ ...buildPayload(), name })
+    const source = discoveredSource.value
+    await createMiddlewareTarget({
+      ...buildPayload(), name, source: source ? 'crd' : undefined,
+      clusterId: source?.clusterId, namespace: source?.target.namespace, instanceName: source?.target.name
+    })
     ElMessage.success('保存成功')
     await loadTargets()
   } finally {
@@ -490,11 +563,12 @@ const loadTargets = async () => {
 }
 
 const applyTarget = (row: MwTarget) => {
+  discoveredSource.value = undefined
   form.type = row.type
   form.addrs = row.addrs || ''
   form.username = row.username || ''
-  form.password = row.password || ''
-  form.secret = row.secret || ''
+  form.password = ''
+  form.secret = ''
   form.tls = !!row.tls
   form.tlsInsecure = !!row.tlsInsecure
   form.timeoutSeconds = row.timeoutSeconds || 8
@@ -517,16 +591,28 @@ const applyTarget = (row: MwTarget) => {
     }
   }
   report.value = undefined
-  ElMessage.success('已载入目标参数，口令为脱敏值时请重新填写')
+  ElMessage.success(row.password || row.secret ? '已载入目标参数，即时测试请重新填写凭证' : '已载入目标参数')
+}
+
+function applyDiscoveredTarget(target: MwDiscoveredTarget, clusterId: number) {
+  resetForm()
+  Object.assign(form, {
+    type: target.type, addrs: target.addrs.join('\n'), params: { ...target.params },
+    addrMap: target.addrMap.map(item => ({ ...item })), tls: target.tls
+  })
+  discoveredSource.value = { target, clusterId }
+  if (target.note) ElMessage.warning(target.note)
 }
 
 const handleTestTarget = async (row: MwTarget) => {
   if (!row.id) {
     return
   }
+  if (row.allowWrite && !(await confirmWrite(row.type))) return
   testingId.value = row.id
   try {
-    report.value = (await testMiddlewareTarget(row.id)) as unknown as MwReport
+    report.value = await testMiddlewareTarget(row.id)
+    runAt.value = new Date().toISOString()
     historyTargetName.value = row.name
     await loadHistories(row.id)
     await loadTargets()

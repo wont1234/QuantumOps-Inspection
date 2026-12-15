@@ -39,12 +39,12 @@ func (p *KingbaseProber) Probe(ctx context.Context, t Target, emit func(Stage)) 
 func probePostgresLike(ctx context.Context, t Target, c *collector, defaultPort, label string) Report {
 	addrs := normalizeAddrs(t, defaultPort)
 
-	results := probeTCPBatch(ctx, addrs, t.Timeout, 1, nil)
+	results := probeProtocolPorts(ctx, t, addrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP, "TCP 端口探测", results); ok == 0 {
 		return Report{}
 	}
 
-	addr := addrs[0]
+	addr := firstReachable(results)
 	dbName := t.Param("database")
 	if dbName == "" {
 		dbName = "postgres"

@@ -2,7 +2,6 @@ package mwprobe
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,7 +22,7 @@ func (p *ElasticsearchProber) Probe(ctx context.Context, t Target, emit func(Sta
 	c := newCollector(emit)
 	addrs := normalizeAddrs(t, "9200")
 
-	results := probeTCPBatch(ctx, addrs, t.Timeout, 1, nil)
+	results := probeProtocolPorts(ctx, t, addrs)
 	if ok, _ := summarizeTCP(c, StageKeyTCP, "TCP 端口探测", results); ok == 0 {
 		return Report{}
 	}
@@ -32,11 +31,12 @@ func (p *ElasticsearchProber) Probe(ctx context.Context, t Target, emit func(Sta
 	if t.TLS {
 		scheme = "https"
 	}
-	base := scheme + "://" + addrs[0]
+	base := scheme + "://" + firstReachable(results)
 	if prefix := strings.Trim(t.Param("pathPrefix"), "/"); prefix != "" {
 		base += "/" + prefix
 	}
 	client := newHTTPClient(t)
+	defer client.CloseIdleConnections()
 
 	// 根接口：版本与集群名
 	rootFields, rootDetail, status, err := p.getJSON(ctx, client, t, base+"/")
@@ -86,8 +86,8 @@ func (p *ElasticsearchProber) getJSON(ctx context.Context, client *http.Client, 
 	if readErr != nil {
 		return nil, "", resp.StatusCode, readErr
 	}
-	if resp.StatusCode >= http.StatusBadRequest {
-		return nil, "", resp.StatusCode, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, "", resp.StatusCode, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
 	raw := map[string]any{}
@@ -116,10 +116,9 @@ func (p *ElasticsearchProber) getJSON(ctx context.Context, client *http.Client, 
 
 func newHTTPClient(t Target) *http.Client {
 	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{
-			InsecureSkipVerify: t.TLSInsecure, //nolint:gosec // 由用户在页面上显式选择
-			MinVersion:         tls.VersionTLS12,
-		},
+		TLSClientConfig: tlsConfig(t),
 	}
-	return &http.Client{Timeout: t.Timeout, Transport: transport}
+	return &http.Client{Timeout: t.Timeout, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 }

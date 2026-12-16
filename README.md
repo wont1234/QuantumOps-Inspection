@@ -128,6 +128,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 | 配置存储      | ConfigMap、Secret、PV/PVC 管理              |
 | 终端审计      | Web Terminal、会话录制与回放                    |
 | Java 应用诊断 | 基于 Arthas 的 Java 应用深度诊断（Dashboard、JVM 监控、线程与死锁分析、火焰图 Profiler、Trace/Watch/Monitor、全离线内网注入） |
+| PVC 容量监控 | 集群巡检页汇总中间件及 DBS 集群的风险卷、预计耗尽时间与采集缺口，支持按类型、存储类、Pod 或 PVC 搜索 |
 | 集群巡检      | 一键生成 K8S 巡检报告                           |
 
 #### ✅ 任务中心
@@ -189,6 +190,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.12] (2026-12-16)** — Kubernetes → 集群巡检新增静默 PVC 容量监控。管理员在「巡检配置」为每个集群关联独立 Prometheus，默认按名称或别名中的中间件、middleware、DBS 纳入，也可手动开关。后台每 5 分钟核对已绑定卷和 kubelet 指标，风险分级与采集缺口在页面汇总，不发弹窗或外部通知。详见[容量监控说明](CHANGELOG.md#v2312)。
 - **[v2.3.11] (2026-12-15)** — 全平台审查补齐管理接口鉴权，修复日志脱敏、SSO 退出、节点 SSH 参数、日志采集测试与 Windows 日志轮转。使用域名或反向代理时，可通过 `server.frontend_url`、`server.external_url` 或 `OPSHUB_PUBLIC_HOST` 明确设置通知链接地址。
 - **[v2.3.10] (2026-12-15)** — 修复中间件写入确认过期、历史与状态不同步、SQL 错误丢失和 TLS/Elasticsearch 结果误判。Kubernetes 发现过滤无法一一对应的 Pod 映射和混合协议路由。
 - **[v2.3.9] (2026-12-15)** — 中间件连通性新增 Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB 和 Kubernetes 发现，修复 Redis Cluster TLS、Sentinel 密码加密与多地址回退。Kafka 和 RocketMQ 写入验证使用已有专用 Topic，消息按服务端保留策略清理。

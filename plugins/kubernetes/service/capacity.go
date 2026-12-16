@@ -1,0 +1,404 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
+	"github.com/ydcloud-dy/opshub/plugins/kubernetes/model"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// 每个集群只保留最近一次采集，发布后不再修改。各浏览器共享，不触发实时查询。
+type capacityCache struct{ sync.Map }
+
+type capacitySnapshot struct {
+	source uint
+	at     time.Time
+	issue  string
+	rows   []CapacityRow
+}
+
+type CapacityRow struct {
+	Cluster   string  `json:"cluster"`
+	Namespace string  `json:"namespace"`
+	Claim     string  `json:"claim"`
+	Class     string  `json:"class"`
+	Engine    string  `json:"engine"`
+	Pod       string  `json:"pod"`
+	Size      float64 `json:"size"`
+	Free      float64 `json:"free"`
+	UsedPct   float64 `json:"usedPct"`
+	InodePct  float64 `json:"inodePct"`
+	Hours     float64 `json:"hours"`
+	Window    int     `json:"window"`
+	Level     int     `json:"level"`
+}
+
+type CapacityCluster struct {
+	ID      uint   `json:"id"`
+	Name    string `json:"name"`
+	At      int64  `json:"at"`
+	Issue   string `json:"issue"`
+	Missing int    `json:"missing"`
+	Total   int    `json:"total"`
+}
+
+type CapacityPage struct {
+	Clusters []CapacityCluster `json:"clusters"`
+	Rows     []CapacityRow     `json:"rows"`
+	Total    int               `json:"total"`
+	Risk     int               `json:"risk"`
+	Critical int               `json:"critical"`
+	Missing  int               `json:"missing"`
+	Matches  int               `json:"matches"`
+}
+
+var autoCapacity = regexp.MustCompile(`(?i)中间件|middleware|dbs`)
+
+func capacityEnabled(c models.Cluster) bool {
+	var cfg model.ClusterInspectionConfig
+	if c.InspectionConfig != nil {
+		_ = json.Unmarshal([]byte(*c.InspectionConfig), &cfg)
+	}
+	switch cfg.CapacityMode {
+	case "on":
+		return true
+	case "off":
+		return false
+	}
+	return autoCapacity.MatchString(c.Name + " " + c.Alias)
+}
+
+func (s *InspectionService) capacityClusters(ctx context.Context) ([]models.Cluster, map[uint]int, error) {
+	var all []models.Cluster
+	err := s.db.WithContext(ctx).Select("id", "name", "alias", "monitor_datasource_id", "inspection_config").Order("name").Find(&all).Error
+	counts := map[uint]int{}
+	var targets []models.Cluster
+	for _, c := range all {
+		if c.MonitorDatasourceID != nil {
+			counts[*c.MonitorDatasourceID]++
+		}
+		if capacityEnabled(c) {
+			targets = append(targets, c)
+		}
+	}
+	return targets, counts, err
+}
+
+func (s *InspectionService) capacityLoop(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		s.collectCapacity(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *InspectionService) collectCapacity(ctx context.Context) {
+	targets, counts, err := s.capacityClusters(ctx)
+	if err != nil {
+		return
+	}
+	active := map[uint]bool{}
+	slots := make(chan struct{}, 3)
+	var wg sync.WaitGroup
+	for _, c := range targets {
+		if c.MonitorDatasourceID == nil || counts[*c.MonitorDatasourceID] != 1 {
+			continue
+		}
+		active[c.ID] = true
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			wg.Wait()
+			return
+		}
+		wg.Add(1)
+		go func(c models.Cluster) {
+			defer wg.Done()
+			defer func() { <-slots }()
+			scoped, cancel := context.WithTimeout(ctx, 35*time.Second)
+			defer cancel()
+			snap := s.readCapacity(scoped, c)
+			snap.source = *c.MonitorDatasourceID
+			snap.at = time.Now()
+			if ctx.Err() == nil {
+				s.capacity.Store(c.ID, snap)
+			}
+		}(c)
+	}
+	wg.Wait()
+	s.capacity.Range(func(key, value any) bool {
+		if !active[key.(uint)] {
+			s.capacity.Delete(key)
+		}
+		return true
+	})
+}
+
+// 保留原始指标名，按命名空间和卷名合并重复抓取。历史查询仅取两个时间点。
+const currentCapacityQuery = `{__name__=~"kubelet_volume_stats_(available_bytes|capacity_bytes|inodes|inodes_free)|kube_pod_spec_volumes_persistentvolumeclaims_info",persistentvolumeclaim!=""}`
+const pastCapacityQuery = `{__name__=~"kubelet_volume_stats_(available_bytes|capacity_bytes)",persistentvolumeclaim!=""} offset `
+
+type volumeStats struct {
+	values map[string]float64
+	pod    string
+}
+
+func indexVolumes(samples []promSample) map[string]*volumeStats {
+	out := map[string]*volumeStats{}
+	for _, sm := range samples {
+		m, v := sm.Metric, sm.Value
+		if m["namespace"] == "" || m["persistentvolumeclaim"] == "" || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			continue
+		}
+		key := m["namespace"] + "/" + m["persistentvolumeclaim"]
+		stat := out[key]
+		if stat == nil {
+			stat = &volumeStats{values: map[string]float64{}}
+			out[key] = stat
+		}
+		if m["__name__"] == "kube_pod_spec_volumes_persistentvolumeclaims_info" {
+			if v > 0 && (stat.pod == "" || m["pod"] < stat.pod) {
+				stat.pod = m["pod"]
+			}
+			continue
+		}
+		k := strings.TrimPrefix(m["__name__"], "kubelet_volume_stats_")
+		if old, ok := stat.values[k]; !ok || v < old {
+			stat.values[k] = v
+		}
+	}
+	return out
+}
+
+func (v *volumeStats) ratio(total, free string) float64 {
+	if v == nil {
+		return -1
+	}
+	n := v.values[total]
+	f, ok := v.values[free]
+	if !ok || n <= 0 || f > n {
+		return -1
+	}
+	return 100 * ((n - f) / n)
+}
+
+var pgName = regexp.MustCompile(`(^|[-_. /])pg([-_. /]|$)`)
+
+func capacityEngine(p *v1.PersistentVolumeClaim, pod string) string {
+	text := strings.ToLower(strings.Join([]string{p.Labels["apps.kubeblocks.io/component-name"], p.Labels["app.kubernetes.io/name"], p.Labels["app.kubernetes.io/component"], p.Labels["app.kubernetes.io/instance"], pod, p.Name}, " "))
+	for _, kind := range []string{"Kingbase", "MySQL", "Postgres", "Redis", "Kafka", "Elasticsearch", "MongoDB", "RabbitMQ", "RocketMQ", "ZooKeeper"} {
+		if strings.Contains(text, strings.ToLower(kind)) {
+			return kind
+		}
+	}
+	if pgName.MatchString(text) {
+		return "Postgres"
+	}
+	return "其他"
+}
+
+func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]*volumeStats, at time.Time) CapacityRow {
+	r := CapacityRow{Namespace: p.Namespace, Claim: p.Name, Hours: -1, UsedPct: now.ratio("capacity_bytes", "available_bytes"), InodePct: now.ratio("inodes", "inodes_free")}
+	if p.Spec.StorageClassName != nil {
+		r.Class = *p.Spec.StorageClassName
+	}
+	if now != nil {
+		r.Pod = now.pod
+	}
+	r.Engine = capacityEngine(p, r.Pod)
+	if r.UsedPct >= 0 {
+		r.Size = now.values["capacity_bytes"]
+		r.Free = now.values["available_bytes"]
+		for hours, prev := range history {
+			// 排除新建卷、扩容跨窗、历史缺失和空间释放。
+			if prev.ratio("capacity_bytes", "available_bytes") < 0 || prev.values["capacity_bytes"] != r.Size || at.Sub(p.CreationTimestamp.Time) < time.Duration(hours)*time.Hour {
+				continue
+			}
+			delta := prev.values["available_bytes"] - r.Free
+			if delta <= 0 {
+				continue
+			}
+			eta := r.Free * float64(hours) / delta
+			if eta < 1e6 && (r.Hours < 0 || eta < r.Hours || (eta == r.Hours && hours > r.Window)) {
+				r.Hours = eta
+				r.Window = hours
+			}
+		}
+		if r.Free == 0 {
+			r.Window = 0
+			r.Hours = 0
+		}
+	}
+	pct := math.Max(r.UsedPct, r.InodePct)
+	switch {
+	case pct >= 95 || r.Hours >= 0 && r.Hours <= 6:
+		r.Level = 3
+	case pct >= 90 || r.Hours >= 0 && r.Hours <= 24:
+		r.Level = 2
+	case pct >= 85 || r.Hours >= 0 && r.Hours <= 72:
+		r.Level = 1
+	}
+	return r
+}
+
+func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster) capacitySnapshot {
+	client, err := s.clusterService.GetCachedClientset(ctx, c.ID)
+	if err != nil {
+		return capacitySnapshot{issue: "集群连接失败"}
+	}
+	var rows []CapacityRow
+	id := *c.MonitorDatasourceID
+	samples, err := s.queryPromQL(ctx, id, currentCapacityQuery)
+	current := indexVolumes(samples)
+	issue := ""
+	history := map[int]map[string]*volumeStats{}
+	if err != nil {
+		issue = "Prometheus 查询失败"
+	} else if len(current) > 0 {
+		for h, offset := range map[int]string{1: "1h", 6: "6h"} {
+			sub, cancel := context.WithTimeout(ctx, 5*time.Second)
+			past, e := s.queryPromQL(sub, id, pastCapacityQuery+offset)
+			cancel()
+			if e != nil {
+				issue = "历史查询不完整"
+			} else {
+				history[h] = indexVolumes(past)
+			}
+		}
+	}
+	opts := metav1.ListOptions{Limit: 500}
+	for {
+		list, e := client.CoreV1().PersistentVolumeClaims("").List(ctx, opts)
+		if e != nil {
+			return capacitySnapshot{issue: "PVC 清单读取失败"}
+		}
+		for i := range list.Items {
+			p := &list.Items[i]
+			if p.Status.Phase != v1.ClaimBound {
+				continue
+			}
+			key := p.Namespace + "/" + p.Name
+			row := capacityRow(p, current[key], map[int]*volumeStats{1: history[1][key], 6: history[6][key]}, time.Now())
+			row.Cluster = c.Name
+			rows = append(rows, row)
+		}
+		if list.Continue == "" {
+			break
+		}
+		opts.Continue = list.Continue
+	}
+	return capacitySnapshot{rows: rows, issue: issue}
+}
+
+func (s *InspectionService) Capacity(ctx context.Context, user uint, filter uint, search, scope string, page int) (CapacityPage, error) {
+	result := CapacityPage{Clusters: []CapacityCluster{}, Rows: []CapacityRow{}}
+	targets, counts, err := s.capacityClusters(ctx)
+	if err != nil {
+		return result, err
+	}
+	admin, err := s.clusterService.isPlatformAdmin(ctx, user)
+	if err != nil {
+		return result, err
+	}
+	// 只接受集群级绑定，避免同名命名空间 Role 扩大可见范围。
+	allowed := map[uint]bool{}
+	if !admin {
+		var ids []uint
+		err = s.db.WithContext(ctx).Model(&model.K8sUserRoleBinding{}).
+			Where("user_id = ? AND role_type = ? AND role_name IN ?", user, "ClusterRole", []string{"cluster-admin", "cluster-owner", "admin"}).
+			Distinct("cluster_id").Pluck("cluster_id", &ids).Error
+		if err != nil {
+			return result, err
+		}
+		for _, id := range ids {
+			allowed[id] = true
+		}
+	}
+	return s.capacityPage(targets, counts, admin, allowed, filter, search, scope, page), nil
+}
+
+func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[uint]int, admin bool, allowed map[uint]bool, filter uint, search, scope string, page int) CapacityPage {
+	result := CapacityPage{Clusters: []CapacityCluster{}, Rows: []CapacityRow{}}
+	var matched []CapacityRow
+	search = strings.ToLower(strings.TrimSpace(search))
+	for _, c := range targets {
+		if !admin && !allowed[c.ID] {
+			continue
+		}
+		summary := CapacityCluster{ID: c.ID, Name: c.Name}
+		raw, ok := s.capacity.Load(c.ID)
+		snap, _ := raw.(capacitySnapshot)
+		switch {
+		case c.MonitorDatasourceID == nil:
+			summary.Issue = "未关联 Prometheus"
+		case counts[*c.MonitorDatasourceID] != 1:
+			summary.Issue = "多集群共用数据源，需独立关联"
+		case !ok || snap.source != *c.MonitorDatasourceID:
+			summary.Issue = "等待首次采集"
+		case time.Since(snap.at) > 12*time.Minute:
+			summary.Issue = "采集已过期"
+		default:
+			summary.At = snap.at.Unix()
+			summary.Issue = snap.issue
+			summary.Total = len(snap.rows)
+			for _, r := range snap.rows {
+				if r.UsedPct < 0 {
+					summary.Missing++
+				}
+				if filter != 0 && filter != c.ID {
+					continue
+				}
+				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class}, " ")), search) {
+					continue
+				}
+				result.Total++
+				if r.Level > 0 {
+					result.Risk++
+				}
+				if r.Level >= 2 {
+					result.Critical++
+				}
+				if r.UsedPct < 0 {
+					result.Missing++
+				}
+				if scope == "missing" && r.UsedPct >= 0 || scope == "risk" && r.Level == 0 {
+					continue
+				}
+				matched = append(matched, r)
+			}
+		}
+		result.Clusters = append(result.Clusters, summary)
+	}
+	result.Matches = len(matched)
+	sort.Slice(matched, func(i, j int) bool {
+		a, b := matched[i], matched[j]
+		if a.Level != b.Level {
+			return a.Level > b.Level
+		}
+		if a.Hours != b.Hours {
+			return a.Hours >= 0 && (b.Hours < 0 || a.Hours < b.Hours)
+		}
+		if a.UsedPct != b.UsedPct {
+			return a.UsedPct > b.UsedPct
+		}
+		return a.Cluster+"/"+a.Namespace+"/"+a.Claim < b.Cluster+"/"+b.Namespace+"/"+b.Claim
+	})
+	if start := (page - 1) * 20; start >= 0 && start < len(matched) {
+		result.Rows = matched[start:min(start+20, len(matched))]
+	}
+	return result
+}

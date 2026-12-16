@@ -44,6 +44,7 @@ const (
 
 // InspectionService 巡检服务
 type InspectionService struct {
+	capacity       capacityCache
 	db             *gorm.DB
 	clusterService *ClusterService
 	slots          chan struct{}

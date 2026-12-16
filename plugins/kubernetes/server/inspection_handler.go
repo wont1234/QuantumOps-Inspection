@@ -417,3 +417,24 @@ func (h *InspectionHandler) exportInspectionReport(c *gin.Context, inspectionIDs
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	c.Data(http.StatusOK, contentType, data)
 }
+
+// Capacity 读取后台采集快照，逐集群校验管理权限。
+func (h *InspectionHandler) Capacity(c *gin.Context) {
+	user, ok := GetCurrentUserID(c)
+	if !ok {
+		return
+	}
+	page, e1 := strconv.Atoi(c.DefaultQuery("page", "1"))
+	id, e2 := strconv.ParseUint(c.DefaultQuery("cluster", "0"), 10, 32)
+	scope := c.DefaultQuery("scope", "risk")
+	if e1 != nil || page < 1 || page > 1000000 || e2 != nil || (scope != "risk" && scope != "all" && scope != "missing") {
+		c.JSON(400, gin.H{"code": 400, "message": "容量筛选条件无效"})
+		return
+	}
+	data, err := h.inspectionService.Capacity(c.Request.Context(), uint(user), uint(id), c.Query("q"), scope, page)
+	if err != nil {
+		c.JSON(500, gin.H{"code": 500, "message": "无法读取容量监控"})
+		return
+	}
+	c.JSON(200, gin.H{"code": 200, "data": data})
+}

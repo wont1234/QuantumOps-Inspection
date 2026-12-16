@@ -330,6 +330,7 @@ type InspectionOptions struct {
 
 // ClusterInspectionConfig 集群级巡检配置（存于 k8s_clusters.inspection_config，仅 admin 可维护）
 type ClusterInspectionConfig struct {
+	CapacityMode            string   `json:"capacityMode,omitempty"` // on/off，默认按集群名和别名识别
 	KeyNamespaces           []string `json:"keyNamespaces"`
 	MiddlewareNamespaces    []string `json:"middlewareNamespaces"` // 中间件巡检限定命名空间，空=全部
 	MiddlewareTypes         []string `json:"middlewareTypes"`      // 限定中间件类型，空=全部 10 类

@@ -56,7 +56,8 @@ func (s *InspectionScheduler) Start() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	s.wg.Add(1)
+	s.wg.Add(2)
+	go func() { defer s.wg.Done(); s.inspectionService.capacityLoop(ctx) }()
 	go func() {
 		defer s.wg.Done()
 		s.runOnce(ctx)

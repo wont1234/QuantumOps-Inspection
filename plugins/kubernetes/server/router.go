@@ -329,6 +329,7 @@ func RegisterRoutesWithServices(router *gin.RouterGroup, db *gorm.DB, clusterSer
 		inspection := clusters.Group("/inspection")
 		{
 			inspection.POST("/auto-bind-datasources", inspectionConfigHandler.AutoBindDatasources)
+			inspection.GET("/capacity", inspectionHandler.Capacity)
 			inspection.GET("/schedules", inspectionScheduleHandler.List)
 			inspection.POST("/schedules", inspectionScheduleHandler.Create)
 			inspection.PUT("/schedules/:scheduleId", inspectionScheduleHandler.Update)

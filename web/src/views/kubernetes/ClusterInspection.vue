@@ -55,6 +55,8 @@
       </div>
     </div>
 
+    <CapacityPanel />
+
     <!-- 批量巡检进度 -->
     <div class="progress-section" v-if="inspecting || batchProgress">
       <div class="progress-card">
@@ -856,6 +858,13 @@
         <el-form-item label="备份时效(小时)">
           <el-input-number v-model="configForm.backupMaxAgeHours" :min="1" :max="720" />
         </el-form-item>
+        <el-form-item label="PVC 容量监控">
+          <el-select v-model="configForm.capacityMode">
+            <el-option value="auto" label="自动识别（名称或别名含中间件、middleware、DBS）"/>
+            <el-option value="on" label="开启"/>
+            <el-option value="off" label="关闭"/>
+          </el-select>
+        </el-form-item>
         <el-form-item label="巡检数据源(Prometheus)">
           <el-select v-model="configForm.monitorDatasourceId" clearable placeholder="用于节点 OS 与中间件指标巡检" style="width: 100%;">
             <el-option v-for="ds in dataSourceList" :key="ds.id" :label="`${ds.name} (${ds.url})`" :value="ds.id" />
@@ -894,6 +903,7 @@ import {
   Calendar
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
+import CapacityPanel from './inspection/CapacityPanel.vue'
 import InspectionCheckTable from './inspection/InspectionCheckTable.vue'
 import InspectionScheduleDialog from './inspection/InspectionScheduleDialog.vue'
 import {
@@ -971,6 +981,7 @@ const configSaving = ref(false)
 const autoBinding = ref(false)
 const dataSourceList = ref<any[]>([])
 const createDefaultConfigForm = () => ({
+  capacityMode: 'auto',
   keyNamespaces: [] as string[],
   certExpiryWarnDays: 90,
   certExpiryErrorDays: 30,

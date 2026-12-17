@@ -200,7 +200,7 @@ var pgName = regexp.MustCompile(`(^|[-_. /])pg([-_. /]|$)`)
 
 func capacityEngine(p *v1.PersistentVolumeClaim, pod string) string {
 	text := strings.ToLower(strings.Join([]string{p.Labels["apps.kubeblocks.io/component-name"], p.Labels["app.kubernetes.io/name"], p.Labels["app.kubernetes.io/component"], p.Labels["app.kubernetes.io/instance"], pod, p.Name}, " "))
-	for _, kind := range []string{"Kingbase", "MySQL", "Postgres", "Redis", "Kafka", "Elasticsearch", "MongoDB", "RabbitMQ", "RocketMQ", "ZooKeeper"} {
+	for _, kind := range []string{"Kingbase", "MySQL", "Postgres", "Redis", "Kafka", "Elasticsearch", "MongoDB", "RabbitMQ", "RocketMQ", "ZooKeeper", "Nacos"} {
 		if strings.Contains(text, strings.ToLower(kind)) {
 			return kind
 		}

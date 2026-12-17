@@ -301,6 +301,7 @@ const typeOptions: Array<{ label: string; value: MiddlewareType; desc: string }>
   { label: 'RocketMQ', value: 'rocketmq', desc: 'NameServer / Broker' },
   { label: 'RabbitMQ', value: 'rabbitmq', desc: 'AMQP / VHost / 队列' },
   { label: 'MongoDB', value: 'mongodb', desc: '握手 / 副本集 / 版本' },
+  { label: 'Nacos', value: 'nacos', desc: '认证 / 服务发现 / 实例健康' },
   { label: 'TCP', value: 'tcp', desc: '通用端口连通性' }
 ]
 
@@ -351,6 +352,16 @@ const paramFields: Partial<Record<MiddlewareType, ParamField[]>> = {
       { label: '自动发现拓扑', value: '' },
       { label: '直连可达节点', value: 'true' }
     ] }
+  ],
+  nacos: [
+    { key: 'apiVersion', label: 'Nacos API 版本', options: [
+      { label: '2.x OpenAPI', value: 'v2' }, { label: '3.x Client API', value: 'v3' }
+    ] },
+    { key: 'pathPrefix', label: 'API 路径前缀', placeholder: '默认 /nacos，根路径填 /' },
+    { key: 'namespaceId', label: '命名空间 ID', placeholder: '默认 public，填写 ID 而非名称' },
+    { key: 'groupName', label: '服务分组', placeholder: '默认 DEFAULT_GROUP' },
+    { key: 'serviceName', label: '服务名', placeholder: '3.x 必填，2.x 留空查询服务数量' },
+    { key: 'grpcPort', label: '客户端 gRPC 端口（可选）', placeholder: '仅测 TCP，如 9848 或实际映射端口' }
   ],
   tcp: [
     { key: 'defaultPort', label: '缺省端口', placeholder: '地址未带端口时使用，默认 80' },
@@ -418,6 +429,7 @@ const connectionHint = computed(() => {
     rocketmq: '填写 NameServer（默认 9876）。查询路由后再连接 Broker，请核对通告地址。',
     rabbitmq: '使用 AMQP 端口，默认 5672，TLS 默认 5671。请核对虚拟主机，管理页面端口不适用。',
     mongodb: '自动发现可填写多个种子节点。选择直连时仅连接首个可达节点。',
+    nacos: '使用 API 入口，默认 8848。仅查询首个可达入口，按版本选择接口。匿名访问请留空账号和密码，认证时建议开启 TLS。',
     tcp: '仅检查各地址的端口和可选 TLS 握手，不执行数据库登录。'
   }
   return hints[form.type]
@@ -464,6 +476,7 @@ const resultSummaryText = computed(() => {
 
 const getAddrPlaceholder = (type: MiddlewareType) => {
   const map: Record<MiddlewareType, string> = {
+    nacos: 'nacos.example.net:8848，每行一个 API 入口',
     tcp: '每行一个地址，例如 10.110.177.248:34990',
     redis: sentinel.value ? 'sentinel.example.net:26379' : 'redis.example.net:6379',
     mysql: '每行一个地址，例如 10.110.177.248:33306',
@@ -512,7 +525,7 @@ const selectType = (type: MiddlewareType) => {
   form.addrs = ''
   form.tls = false
   form.tlsInsecure = false
-  form.params = {}
+  form.params = type === 'nacos' ? { apiVersion: 'v2' } : {}
   form.username = ''
   form.password = ''
   form.secret = ''
@@ -675,6 +688,7 @@ const applyTarget = (row: MwTarget) => {
       form.params = {}
     }
   }
+  if (form.type === 'nacos') form.params.apiVersion ||= 'v2'
   form.addrMap = []
   if (row.addrMap) {
     try {
@@ -694,6 +708,7 @@ function applyDiscoveredTarget(target: MwDiscoveredTarget, clusterId: number) {
     type: target.type, addrs: (target.addrs ?? []).join('\n'), params: { ...target.params },
     addrMap: (target.addrMap ?? []).map(item => ({ ...item })), tls: target.tls
   })
+  if (form.type === 'nacos') form.params.apiVersion ||= 'v2'
   discoveredSource.value = { target, clusterId }
   if (target.note) ElMessage.warning(target.note)
 }

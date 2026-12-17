@@ -12,6 +12,7 @@ export type MiddlewareType =
   | 'rocketmq'
   | 'rabbitmq'
   | 'mongodb'
+  | 'nacos'
 
 export type StageStatus = 'ok' | 'warn' | 'fail' | 'skip'
 

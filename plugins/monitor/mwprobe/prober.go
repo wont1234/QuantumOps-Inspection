@@ -231,6 +231,9 @@ func NormalizeTarget(t *Target) string {
 			return "该中间件类型仅支持只读测试"
 		}
 	}
+	if t.Type == "nacos" {
+		return validateNacos(*t)
+	}
 	if t.Type == "redis" {
 		mode := strings.ToLower(t.Param("mode"))
 		switch mode {

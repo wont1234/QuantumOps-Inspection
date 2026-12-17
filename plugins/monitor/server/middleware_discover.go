@@ -424,7 +424,7 @@ func middlewarePortRole(instance discoveredMiddleware, port string) (seed, mappi
 	}
 	ports := map[string]string{
 		"mysql": "3306", "postgresql": "5432", "kingbase": "54321", "elasticsearch": "9200",
-		"zookeeper": "2181", "rabbitmq": "5672 5671", "mongodb": "27017",
+		"zookeeper": "2181", "rabbitmq": "5672 5671", "mongodb": "27017", "nacos": "8848",
 	}
 	return port != "" && slices.Contains(strings.Fields(ports[instance.Type]), port), false
 }

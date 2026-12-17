@@ -13,12 +13,15 @@
 
       <p v-if="stage.detail" class="mw-stage-detail">{{ stage.detail }}</p>
 
-      <div v-if="fieldEntries(stage).length" class="mw-stage-fields">
-        <div v-for="item in fieldEntries(stage)" :key="item.key" class="mw-stage-field">
-          <span>{{ item.key }}</span>
-          <code>{{ item.value }}</code>
+      <details v-if="fieldEntries(stage).length" :open="stage.status === 'fail' || stage.status === 'warn'" class="mt-2">
+        <summary class="cursor-pointer text-xs text-slate-600">连接详情</summary>
+        <div class="mw-stage-fields">
+          <div v-for="item in fieldEntries(stage)" :key="item.key" class="mw-stage-field">
+            <span>{{ item.key }}</span>
+            <code>{{ item.value }}</code>
+          </div>
         </div>
-      </div>
+      </details>
 
       <p v-if="stage.err" class="mw-stage-err">错误：{{ stage.err }}</p>
       <p v-if="stage.hint" class="mw-stage-hint">建议：{{ stage.hint }}</p>
@@ -53,13 +56,21 @@ const statusTagType = (status: StageStatus) => {
   return map[status] || 'info'
 }
 
+const fieldLabels: Record<string, string> = {
+  total: '端点总数', reachable: '可达', connected: '已连接', unreachable: '未连接',
+  brokers: 'Broker 通告', unmappedUnreachable: '缺少映射', mappings: '已使用映射',
+  endpoint: '入口', version: '版本', remapMiss: '映射缺失'
+}
+
 const fieldEntries = (stage: MwStage) => {
   if (!stage.fields) {
     return []
   }
   return Object.entries(stage.fields).map(([key, value]) => ({
-    key,
-    value: typeof value === 'string' ? value : JSON.stringify(value)
+    key: fieldLabels[key] || key,
+    value: Array.isArray(value) && value.every(v => typeof v === 'string') ? value.join('\n')
+      : key === 'brokers' && value ? Object.entries(value).map(([addr, name]) => `${addr}  ${name}`).join('\n')
+      : typeof value === 'string' ? value : JSON.stringify(value)
   }))
 }
 </script>
@@ -68,12 +79,13 @@ const fieldEntries = (stage: MwStage) => {
 .mw-stage-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   padding: 14px 16px;
 }
 
 .mw-stage {
-  padding: 12px 14px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
   border: 1px solid #F4F4F5;
   border-left: 3px solid #E4E4E7;
   border-radius: 6px;
@@ -95,7 +107,7 @@ const fieldEntries = (stage: MwStage) => {
 .mw-stage-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .mw-stage-index {
@@ -154,7 +166,7 @@ const fieldEntries = (stage: MwStage) => {
 }
 
 .mw-stage-field span {
-  flex-shrink: 0;
+  max-width: 45%;
   color: #71717A;
 }
 
@@ -162,7 +174,8 @@ const fieldEntries = (stage: MwStage) => {
   min-width: 0;
   overflow-wrap: anywhere;
   color: #18181B;
-  font-family: inherit;
+  white-space: pre-wrap;
+  font-family: var(--el-font-family);
 }
 
 .mw-stage-err {

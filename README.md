@@ -158,7 +158,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 | 🔔 节点离线主动推送 | **新增**：后台 30 秒自动探测节点状态翻转，WebSocket 实时强提醒桌面弹窗（常驻不消失，需手动关闭） |
 | 📋 离线历史溯源与导出 | **新增**：秒级记录离线开始、恢复时间、持续时长与根因分析（DiskPressure/MemoryPressure/KubeletLost 等），支持按需一键导出 CSV 报表 |
 | 🌐 域名与网络拨测 | SSL 证书有效期倒计时、HTTP 状态码、网络延迟与 DNS 耗时探测 |
-| 🔌 中间件连通性测试 | 后端直连 Redis（单节点 / Cluster / Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch、Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB、Nacos 和通用 TCP。逐步显示握手、认证、读写、通告地址与清理结果，支持按模式填写连接参数、搜索 Kubernetes 集群和实例、地址映射、加密目标和可展开的测试历史。写入测试需要确认当前连接配置 |
+| 🔌 中间件连通性测试 | 后端直连 Redis（单节点 / Cluster / Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch、Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB、Nacos 和通用 TCP。逐步显示握手、认证、读写、通告地址与清理结果，支持按模式填写连接参数、搜索 Kubernetes 集群和实例、从即时测试结果带入缺失映射、按步骤查看端点可达比例、加密目标和可展开的测试历史。写入测试需要确认当前连接配置 |
 | 🚨 故障与告警引擎 | 多数据源 PromQL/SQL 自定义规则评估、P0~P3 告警分级、多通道推送与排班路由 |
 
 #### 📈 Nginx 日志分析
@@ -190,6 +190,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.16] (2026-12-17)** — 简化中间件连通性表单，显示各阶段端点可达数和告警。RocketMQ 返回 Broker 名称和编号，方便核对外部入口。详见[连接测试说明](CHANGELOG.md#v2316)。
 - **[v2.3.15] (2026-12-17)** — 容量监控优先使用独立关联的数据源，未绑定或共用数据源的集群尝试通过 API Server 访问本集群 Prometheus。页面标明补采来源及缺失原因。中间件发现支持通过 Traefik Service 或手动 VIP 解析 TCP 入口。详见[补采与发现说明](CHANGELOG.md#v2315)。
 - **[v2.3.14] (2026-12-17)** — 监控中心 → 中间件连通性测试支持 Nacos 2.x、3.x 注册中心只读查询。默认 API 端口 8848，支持指定分组、命名空间 ID、服务名和可选 gRPC 端口检查。同步更新前后端。
 - **[v2.3.13] (2026-12-17)** — 中间件测试按协议提示连接入口，Redis 模式前置，修复发现窗口集群列表裁切，补充 PVC 快照刷新说明。基于 v2.3.12 仅更新前端。

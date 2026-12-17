@@ -60,6 +60,15 @@ func TestRocketMQFastJSONBrokerIDs(t *testing.T) {
 	if err != nil || len(route.Brokers) != 1 || route.Brokers[0].Addrs["0"] != "10.0.0.3:10911" {
 		t.Fatalf("路由解析错误: %+v, %v", route, err)
 	}
+	_, masters, names := rocketEndpoints(route)
+	if len(masters) != 1 || names[masters[0]] != "master · ID 0" || names["10.0.0.4:10911"] != "master · ID 1" {
+		t.Fatalf("Broker 名称或编号错误: %v", names)
+	}
+	route = rocketRoute{Cluster: map[string]rocketBroker{"broker-b": {Addrs: map[string]string{"0": "10.0.0.8:10911"}}}}
+	_, _, names = rocketEndpoints(route)
+	if names["10.0.0.8:10911"] != "broker-b · ID 0" {
+		t.Fatalf("未使用集群路由名称: %v", names)
+	}
 }
 
 func TestElasticsearchProbeUsesReachableEndpoint(t *testing.T) {

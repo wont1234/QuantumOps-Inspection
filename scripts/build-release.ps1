@@ -1,4 +1,4 @@
-# OpsHub Full Release Pack Script for Linux (PowerShell 5.1 / 7 compatible)
+﻿# OpsHub Full Release Pack Script for Linux (PowerShell 5.1 / 7 compatible)
 # Usage 1 (Linux x86_64): .\scripts\build-release.ps1
 # Usage 2 (Linux ARM64):  .\scripts\build-release.ps1 -Arch arm64
 
@@ -133,7 +133,7 @@ echo "请在浏览器按 Ctrl + F5 强制刷新页面验证！"
 echo "=========================================="
 '@
 
-$UpdateScript | Out-File -FilePath "$OUTPUT_DIR/update-server.sh" -Encoding ascii
+[System.IO.File]::WriteAllText("$OUTPUT_DIR/update-server.sh", $UpdateScript.Replace("`r`n", "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
 Write-Host "  ✓ Server update script generated (update-server.sh)" -ForegroundColor Green
 
 $fileInfo = Get-Item "$OUTPUT_DIR/opshub"

@@ -8,15 +8,15 @@
       </el-button>
     </div>
     <p class="mw-addr-map-tip">
-      Redis Cluster / Sentinel 等模式下服务端会回传内部 Pod IP:Port，需在此配置外部 VIP:Port 才能完成二次连接。
+      {{ nodeLabel }} 通告的地址无法直连时，按实际 Service 填写外部 VIP 和端口。可通过 Kubernetes 发现自动匹配。
     </p>
 
     <div v-for="(item, index) in rows" :key="index" class="mw-addr-map-row">
-      <el-input v-model="item.internal" placeholder="内部地址，如 10.244.1.5:6379" size="small" />
+      <el-input v-model="item.internal" placeholder="内部地址 IP:端口" size="small" />
       <span class="mw-addr-map-arrow">→</span>
       <el-input v-model="item.external" placeholder="外部地址，如 10.110.177.248:34990" size="small" />
       <el-input v-model="item.remark" placeholder="备注" size="small" class="mw-addr-map-remark" />
-      <el-button size="small" type="danger" plain @click="removeRow(index)">
+      <el-button size="small" type="danger" aria-label="删除映射" plain @click="removeRow(index)">
         <el-icon><Delete /></el-icon>
       </el-button>
     </div>
@@ -32,6 +32,7 @@ import type { MwAddrMap } from '@/api/monitor-middleware-probe'
 
 const props = defineProps<{
   modelValue: MwAddrMap[]
+  nodeLabel: string
 }>()
 
 const emit = defineEmits<{

@@ -1,30 +1,19 @@
 <template>
   <div class="middleware-test-page">
-    <div class="page-header">
-      <div class="page-title-group">
-        <div class="page-title-icon">
-          <el-icon><Connection /></el-icon>
-        </div>
-        <div>
-          <h2 class="page-title">中间件连通性测试</h2>
-          <p class="page-subtitle">
-            由平台后端直连中间件，按步骤展示 TCP、认证、握手、读写与拓扑的真实连接情况
-          </p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <el-button :disabled="probeBusy || saving" @click="resetForm">
-          <el-icon><RefreshLeft /></el-icon>
-          重置
-        </el-button>
-      </div>
-    </div>
+    <UiPageHeader title="中间件连通性测试" subtitle="从平台后端发起连接，默认只读">
+      <template #icon><el-icon><Connection /></el-icon></template>
+      <template #actions>
+        <el-button :disabled="probeBusy || saving" @click="discoveryOpen = true">从 Kubernetes 发现</el-button>
+        <el-button :disabled="probeBusy || saving" @click="resetForm"><el-icon><RefreshLeft /></el-icon>重置</el-button>
+      </template>
+    </UiPageHeader>
 
     <div class="probe-console">
       <div class="protocol-tabs">
         <button
           v-for="item in typeOptions"
           :key="item.value"
+          :title="item.desc"
           type="button"
           class="protocol-tab"
           :disabled="probeBusy || saving"
@@ -33,7 +22,7 @@
           @click="selectType(item.value)"
         >
           <span>{{ item.label }}</span>
-          <em>{{ item.desc }}</em>
+
         </button>
       </div>
 
@@ -52,7 +41,7 @@
           <el-input
             v-model="form.addrs"
             type="textarea"
-            :autosize="{ minRows: 2, maxRows: 6 }"
+            :autosize="{ minRows: 1, maxRows: 6 }"
             :placeholder="getAddrPlaceholder(form.type)"
           />
         </label>
@@ -64,39 +53,43 @@
           </label>
           <label v-if="form.type !== 'tcp'">
             <span>{{ form.type === 'rocketmq' ? 'SecretKey' : sentinel ? '数据节点密码' : '密码' }}</span>
-            <el-input v-model="form.password" type="password" show-password placeholder="无认证可留空" clearable />
+            <el-input v-model="form.password" type="password" show-password :placeholder="form.type === 'rabbitmq' ? '使用测试账号密码' : '无认证可留空'" clearable />
+          </label>
+          <label v-if="sentinel">
+            <span>Sentinel 主库名（必填）</span>
+            <el-input v-model.trim="form.params.masterName" placeholder="如 mymaster" />
           </label>
           <label v-if="secretLabel">
             <span>{{ secretLabel }}</span>
             <el-input v-model="form.secret" type="password" show-password clearable />
           </label>
-          <label>
-            <span>超时时间</span>
-            <div class="suffix-input">
-            <el-input-number v-model="form.timeoutSeconds" :min="1" :max="60" controls-position="right" />
-              <em>秒</em>
-            </div>
-          </label>
-          <label>
-            <span>启用 TLS</span>
-            <el-switch v-model="form.tls" />
-          </label>
-          <label v-if="form.tls">
-            <span>跳过证书校验</span>
-            <el-switch v-model="form.tlsInsecure" />
-          </label>
-          <label v-if="form.tls">
-            <span>TLS 服务名（可选）</span>
-            <el-input v-model.trim="form.params.tlsServerName" placeholder="证书中的 DNS 名" clearable />
-          </label>
         </div>
-
-        <div v-if="currentParamFields.length || supportsWrite" class="advanced-panel">
-          <div class="advanced-title">
-            <el-icon><Setting /></el-icon>
-            <span>高级参数</span>
-          </div>
-          <div v-if="currentParamFields.length" class="form-grid">
+        <details class="advanced-panel" :key="form.type + redisMode" ref="optionsPanel">
+          <summary class="cursor-pointer text-sm font-medium">
+            连接选项 · {{ form.timeoutSeconds }} 秒 · {{ form.tls ? (form.tlsInsecure ? 'TLS 跳过校验' : 'TLS') : '未启用 TLS' }}
+            <span v-if="form.allowWrite" class="text-amber-700"> · 允许写入</span>
+            <span v-else>{{ supportsWrite ? ' · 只读（可选写入）' : ' · 只读' }}</span>
+          </summary>
+          <div class="form-grid mt-3">
+            <label>
+              <span>超时时间</span>
+              <div class="suffix-input">
+              <el-input-number v-model="form.timeoutSeconds" :min="1" :max="60" controls-position="right" />
+                <em>秒</em>
+              </div>
+            </label>
+            <label>
+              <span>启用 TLS</span>
+              <el-switch v-model="form.tls" />
+            </label>
+            <label v-if="form.tls">
+              <span>跳过证书校验</span>
+              <el-switch v-model="form.tlsInsecure" />
+            </label>
+            <label v-if="form.tls">
+              <span>TLS 服务名（可选）</span>
+              <el-input v-model.trim="form.params.tlsServerName" placeholder="证书中的 DNS 名" clearable />
+            </label>
             <label v-for="field in currentParamFields" :key="field.key">
               <span>{{ field.label }}</span>
               <el-select v-if="field.options" v-model="form.params[field.key]">
@@ -110,13 +103,12 @@
             <el-switch v-model="form.allowWrite" />
             <span>{{ form.type === 'redis' ? '允许写入临时测试键并校验清理' : '允许向已存在的专用 Topic 发送测试消息' }}</span>
           </div>
-        </div>
+        </details>
 
-        <el-collapse v-if="supportsMapping" class="map-collapse">
-          <el-collapse-item :title="'地址映射表 · ' + form.addrMap.length + ' 条（可选）'" name="addrMap">
-            <MwAddrMapEditor v-model="form.addrMap" />
-          </el-collapse-item>
-        </el-collapse>
+        <details v-if="supportsMapping" ref="mapPanel" class="mt-3 rounded-md border border-zinc-200 px-3 py-2">
+          <summary class="cursor-pointer text-sm font-medium">{{ nodeLabel }} 地址映射 · {{ form.addrMap.length }} 条</summary>
+          <MwAddrMapEditor v-model="form.addrMap" :node-label="nodeLabel" />
+        </details>
 
         <div class="action-row">
           <el-button type="primary" size="large" :disabled="probeBusy || saving" :loading="running" @click="handleRun">
@@ -127,16 +119,11 @@
             <el-icon><DocumentAdd /></el-icon>
             保存为目标
           </el-button>
-          <el-button size="large" :disabled="probeBusy || saving" @click="discoveryOpen = true">从 Kubernetes 发现</el-button>
-          <el-button size="large" :loading="loadingTargets" @click="loadTargets">
-            <el-icon><Refresh /></el-icon>
-            刷新目标列表
-          </el-button>
         </div>
       </div>
     </div>
 
-    <div class="result-section">
+    <div v-if="report" ref="resultPanel" class="result-section" aria-live="polite">
       <div class="section-header">
         <div>
           <h3 class="section-title">测试结果</h3>
@@ -153,28 +140,21 @@
           <p>{{ report.rootCause }}</p>
         </div>
 
-        <div class="result-cards">
-          <div class="result-card">
-            <span>总耗时</span>
-            <strong>{{ report.totalMs }}ms</strong>
-          </div>
-          <div class="result-card">
-            <span>执行步骤</span>
-            <strong>{{ report.stages.length }}</strong>
-          </div>
-          <div class="result-card">
-            <span>失败步骤</span>
-            <strong>{{ failedStageCount }}</strong>
-          </div>
-          <div class="result-card">
-            <span>清理状态</span>
-            <strong class="cleanup-text">{{ cleanupLabel(report.cleanupStatus) }}</strong>
-          </div>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 px-4 pt-3 text-sm tabular-nums">
+          <strong>{{ report.totalMs }} ms</strong>
+          <span v-for="item in portCounts" :key="item.name" :class="{ 'text-amber-700': item.ok < item.total }">
+            {{ item.name }} · {{ item.ok }}/{{ item.total }} 可达
+          </span>
+          <span v-if="warningCount" class="text-amber-700">告警 {{ warningCount }} 步</span>
+          <span v-if="failedStageCount" class="text-rose-700">失败 {{ failedStageCount }} 步</span>
+          <span v-if="report.cleanupStatus && report.cleanupStatus !== 'skipped'">{{ cleanupLabel(report.cleanupStatus) }}</span>
         </div>
-
+        <div v-if="missingMappings.length" class="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-md bg-amber-50 p-3 text-sm">
+          <span>{{ missingMappings.length }} 个内部地址未映射，请核对外部入口</span>
+          <el-button size="small" :disabled="probeBusy || saving" @click="fillMappings">带入映射表</el-button>
+        </div>
         <MwStageList :stages="report.stages" />
       </template>
-      <p v-else class="result-empty">填写连接参数后点击「开始测试」，每个步骤的实际连接情况会显示在这里</p>
     </div>
 
     <div class="result-section">
@@ -183,6 +163,7 @@
           <h3 class="section-title">已保存目标</h3>
           <p class="section-subtitle">口令加密存储，列表中不展示明文</p>
         </div>
+        <el-button :loading="loadingTargets" @click="loadTargets"><el-icon><Refresh /></el-icon>刷新</el-button>
       </div>
       <el-table
         :data="targets"
@@ -258,9 +239,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Connection, DocumentAdd, Refresh, RefreshLeft, Setting, VideoPlay } from '@element-plus/icons-vue'
+import { Connection, DocumentAdd, Refresh, RefreshLeft, VideoPlay } from '@element-plus/icons-vue'
 import {
   createMiddlewareTarget,
   deleteMiddlewareTarget,
@@ -277,6 +258,7 @@ import {
   type MwTarget,
   type MwTestHistory
 } from '@/api/monitor-middleware-probe'
+import UiPageHeader from '@/components/ui/UiPageHeader.vue'
 import MwAddrMapEditor from './MwAddrMapEditor.vue'
 import MwStageList from './MwStageList.vue'
 import MwDiscoveryDialog from './MwDiscoveryDialog.vue'
@@ -308,7 +290,6 @@ const typeOptions: Array<{ label: string; value: MiddlewareType; desc: string }>
 const paramFields: Partial<Record<MiddlewareType, ParamField[]>> = {
   redis: [
     { key: 'db', label: 'DB 序号', placeholder: '默认 0' },
-    { key: 'masterName', label: 'Sentinel 主库名', placeholder: '如 mymaster' },
     { key: 'sentinelUsername', label: 'Sentinel 用户名', placeholder: '哨兵开启认证时填写' }
   ],
   mysql: [{ key: 'database', label: '库名', placeholder: '默认 information_schema' }],
@@ -408,6 +389,50 @@ const redisMode = computed(() => form.params.mode || 'standalone')
 const sentinel = computed(() => form.type === 'redis' && redisMode.value === 'sentinel')
 const supportsMapping = computed(() => ['kafka', 'rocketmq', 'mongodb'].includes(form.type)
   || (form.type === 'redis' && redisMode.value !== 'standalone'))
+const nodeLabel = computed(() => {
+  if (form.type === 'mongodb') return '副本集成员'
+  if (form.type === 'redis') return sentinel.value ? '主库' : '分片节点'
+  return 'Broker'
+})
+const optionsPanel = ref<HTMLDetailsElement>()
+function showLoadedOptions() {
+  nextTick(() => {
+    if (optionsPanel.value) optionsPanel.value.open = sentinel.value || form.tls || form.allowWrite ||
+      Object.entries(form.params).some(([key, value]) =>
+        key !== 'mode' && !(key === 'apiVersion' && value === 'v2') && !!value)
+  })
+}
+const mapPanel = ref<HTMLDetailsElement>()
+const resultPanel = ref<HTMLElement>()
+const testedForm = ref('')
+const connectionKey = () => JSON.stringify([form.type, form.addrs, form.params, form.tls])
+const missingMappings = computed(() => {
+  if (!supportsMapping.value || testedForm.value !== connectionKey() || report.value?.type !== form.type) return []
+  const known = new Set(form.addrMap.map(row => row.internal.trim()))
+  const missing = new Set<string>()
+  for (const stage of report.value.stages) {
+    const addresses = stage.fields?.unmappedUnreachable
+    if (!Array.isArray(addresses)) continue
+    for (const addr of addresses) {
+      if (typeof addr === 'string' && addr && !known.has(addr)) missing.add(addr)
+    }
+  }
+  return [...missing]
+})
+async function fillMappings() {
+  const brokers = report.value?.stages.find(stage => stage.fields?.brokers)?.fields?.brokers
+  if (form.addrMap.length + missingMappings.value.length > 256) {
+    ElMessage.warning('最多支持 256 条映射，请先整理已有映射')
+    return
+  }
+  for (const internal of missingMappings.value) {
+    const label = brokers?.[internal]
+    form.addrMap.push({ internal, external: '', remark: typeof label === 'string' ? label : '' })
+  }
+  if (mapPanel.value) mapPanel.value.open = true
+  await nextTick()
+  mapPanel.value?.scrollIntoView({ block: 'center' })
+}
 const addressLabel = computed(() => {
   if (sentinel.value) return '哨兵地址'
   if (form.type === 'redis' && redisMode.value === 'cluster') return '集群种子节点'
@@ -439,6 +464,7 @@ function changeRedisMode(value: string | number | boolean | undefined) {
   if (mode === redisMode.value) return
   if (sentinel.value || mode === 'sentinel') form.addrs = ''
   form.params.mode = mode
+  showLoadedOptions()
   if (mode === 'cluster') delete form.params.db
   delete form.params.masterName
   delete form.params.sentinelUsername
@@ -461,11 +487,21 @@ const secretLabel = computed(() => {
 })
 const supportsWrite = computed(() => writeSupportedTypes.includes(form.type))
 const usernamePlaceholder = computed(() => {
+  if (form.type === 'rabbitmq') return '账号密码均留空时使用 guest 默认凭证'
   if (form.type === 'postgresql') return '默认 postgres'
   if (form.type === 'kingbase') return '默认 system'
   return '无认证可留空'
 })
 const hasWarnings = computed(() => report.value?.stages.some(stage => stage.status === 'warn' || stage.status === 'fail'))
+const warningCount = computed(() => report.value?.stages.filter(stage => stage.status === 'warn').length || 0)
+const portCounts = computed(() => (report.value?.stages ?? []).flatMap(({ name, fields }) =>
+  typeof fields?.reachable === 'number' && typeof fields.total === 'number'
+    ? [{ name, ok: fields.reachable, total: fields.total }] : []))
+watch(report, async value => {
+  if (!value) return
+  await nextTick()
+  resultPanel.value?.scrollIntoView({ block: 'start' })
+})
 const failedStageCount = computed(() => report.value?.stages.filter(item => item.status === 'fail').length || 0)
 const resultSummaryText = computed(() => {
   if (!report.value) {
@@ -552,6 +588,7 @@ const resetForm = () => {
   })
   report.value = undefined
   clearHistory()
+  showLoadedOptions()
   discoveredSource.value = undefined
 }
 
@@ -593,10 +630,14 @@ async function confirmWrite(type: MiddlewareType, target: string, topic?: string
   }
 }
 
-const handleRun = async () => {
-  if (probeBusy.value || saving.value) return
+function validatedPayload() {
   if (sentinel.value && !form.params.masterName?.trim()) {
     ElMessage.warning('请填写 Sentinel 主库名')
+    return
+  }
+  if (supportsMapping.value && form.addrMap.some(row => !!row.internal.trim() !== !!row.external.trim())) {
+    if (mapPanel.value) mapPanel.value.open = true
+    ElMessage.warning('请补全内部和外部地址，或删除未使用的映射')
     return
   }
   const payload = buildPayload()
@@ -604,11 +645,19 @@ const handleRun = async () => {
     ElMessage.warning('请至少填写一个连接地址')
     return
   }
+  return payload
+}
+
+const handleRun = async () => {
+  if (probeBusy.value || saving.value) return
+  const payload = validatedPayload()
+  if (!payload) return
   const label = describeTarget(payload.type, payload.addrs)
   running.value = true
   try {
     if (payload.allowWrite && !(await confirmWrite(payload.type, label, payload.params?.topic))) return
     report.value = undefined
+    testedForm.value = connectionKey()
     const result = await runMiddlewareProbe(payload)
     resultTarget.value = label
     runAt.value = new Date().toISOString()
@@ -620,15 +669,8 @@ const handleRun = async () => {
 
 const handleSave = async () => {
   if (saving.value || probeBusy.value) return
-  if (sentinel.value && !form.params.masterName?.trim()) {
-    ElMessage.warning('请填写 Sentinel 主库名')
-    return
-  }
-  const payload = buildPayload()
-  if (!payload.addrs.length) {
-    ElMessage.warning('请至少填写一个连接地址')
-    return
-  }
+  const payload = validatedPayload()
+  if (!payload) return
   const source = discoveredSource.value
   saving.value = true
   try {
@@ -699,6 +741,7 @@ const applyTarget = (row: MwTarget) => {
     }
   }
   report.value = undefined
+  showLoadedOptions()
   ElMessage.success(row.password || row.secret ? '已载入目标参数，即时测试请重新填写凭证' : '已载入目标参数')
 }
 
@@ -710,6 +753,7 @@ function applyDiscoveredTarget(target: MwDiscoveredTarget, clusterId: number) {
   })
   if (form.type === 'nacos') form.params.apiVersion ||= 'v2'
   discoveredSource.value = { target, clusterId }
+  showLoadedOptions()
   if (target.note) ElMessage.warning(target.note)
 }
 
@@ -729,6 +773,7 @@ const handleTestTarget = async (row: MwTarget) => {
       confirmation = { confirmWrite: true, probeRevision: row.probeRevision }
     }
     report.value = undefined
+    testedForm.value = ''
     const result = await testMiddlewareTarget(id, confirmation)
     resultTarget.value = label
     runAt.value = new Date().toISOString()
@@ -814,58 +859,19 @@ onMounted(() => {
   gap: 12px;
 }
 
-.page-header,
 .probe-console,
 .result-section {
-  background: #fff;
-  border: 1px solid #E4E4E7;
+  background: var(--saas-surface);
+  border: 1px solid var(--saas-border);
   border-radius: 6px;
+  scroll-margin-top: 12px;
+  overflow-wrap: anywhere;
 }
-
-.page-header {
+.action-row, .section-header, .write-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 18px 20px;
+  flex-wrap: wrap;
 }
-
-.page-title-group,
-.header-actions,
-.action-row,
-.section-header,
-.write-row {
-  display: flex;
-  align-items: center;
-}
-
-.page-title-group {
-  gap: 16px;
-}
-
-.page-title-icon {
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid #E4E4E7;
-  border-radius: 6px;
-  background: #F4F4F5;
-  color: #18181B;
-  font-size: 22px;
-}
-
-.page-title {
-  margin: 0;
-  color: #18181B;
-  font-size: 22px;
-  font-weight: 750;
-  line-height: 1.3;
-}
-
-.page-subtitle,
 .section-subtitle {
   margin: 4px 0 0;
   color: #71717A;
@@ -878,18 +884,18 @@ onMounted(() => {
 
 .protocol-tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   border-bottom: 1px solid #F4F4F5;
 }
 
 .protocol-tab {
-  min-height: 64px;
+  min-height: 38px;
   padding: 10px 12px;
   border: 0;
   border-right: 1px solid #F4F4F5;
   background: #FAFAFA;
   color: #3F3F46;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -897,24 +903,10 @@ onMounted(() => {
   border-right: 0;
 }
 
-.protocol-tab span,
-.protocol-tab em {
-  display: block;
-}
-
 .protocol-tab span {
-  color: #18181B;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 600;
 }
-
-.protocol-tab em {
-  margin-top: 6px;
-  color: #71717A;
-  font-size: 12px;
-  font-style: normal;
-}
-
 .protocol-tab.active {
   background: var(--el-color-primary-light-9);
   box-shadow: inset 0 -3px 0 var(--el-color-primary);
@@ -985,22 +977,6 @@ onMounted(() => {
   background: #FAFAFA;
 }
 
-.advanced-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  color: #18181B;
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.advanced-empty {
-  margin: 0;
-  color: #71717A;
-  font-size: 13px;
-}
-
 .write-row {
   gap: 10px;
   margin-top: 14px;
@@ -1008,10 +984,6 @@ onMounted(() => {
   border-top: 1px solid #F4F4F5;
   color: #3F3F46;
   font-size: 13px;
-}
-
-.map-collapse {
-  margin-top: 14px;
 }
 
 .action-row {
@@ -1058,59 +1030,15 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.result-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid #F4F4F5;
-}
-
-.result-card {
-  min-height: 74px;
-  padding: 14px;
-  border: 1px solid #F4F4F5;
-  border-radius: 6px;
-  background: #FAFAFA;
-}
-
-.result-card span {
-  color: #71717A;
-  font-size: 13px;
-}
-
-.result-card strong {
-  display: block;
-  margin-top: 6px;
-  color: #18181B;
-  font-size: 24px;
-  font-weight: 800;
-}
-
-.result-card strong.cleanup-text {
-  font-size: 18px;
-}
-
-.result-empty {
-  margin: 0;
-  padding: 24px 16px;
-  color: #71717A;
-  font-size: 13px;
-}
-
 .modern-table {
   width: 100%;
 }
 
 @media (max-width: 900px) {
-  .page-header,
-  .action-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
+
 
   .protocol-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
     overflow-wrap: anywhere;
   }
 
@@ -1118,8 +1046,7 @@ onMounted(() => {
     margin-left: 0;
   }
 
-  .form-grid,
-  .result-cards {
+  .form-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -52,6 +52,33 @@ type rocketRoute struct {
 	Cluster map[string]rocketBroker `json:"brokerAddrTable"`
 }
 
+// 保留 NameServer 返回的名称和编号，便于按 Service 核实映射，不能按 IP 排序猜测编号。
+func rocketEndpoints(route rocketRoute) ([]string, []string, map[string]string) {
+	brokers := make(map[string]string)
+	for name, broker := range route.Cluster {
+		if broker.Name == "" {
+			broker.Name = name
+		}
+		route.Brokers = append(route.Brokers, broker)
+	}
+	var advertised, masters []string
+	for _, broker := range route.Brokers {
+		for id, addr := range broker.Addrs {
+			if !validEndpoint(addr, true) {
+				continue
+			}
+			advertised = append(advertised, addr)
+			if broker.Name != "" && len(brokers) < 128 {
+				brokers[addr] = broker.Name + " · ID " + id
+			}
+			if id == "0" {
+				masters = append(masters, addr)
+			}
+		}
+	}
+	return advertised, masters, brokers
+}
+
 func (*RocketMQProber) Probe(ctx context.Context, t Target, emit func(Stage)) Report {
 	c := newCollector(emit)
 	topic := t.Param("topic")
@@ -86,23 +113,9 @@ func (*RocketMQProber) Probe(ctx context.Context, t Target, emit func(Stage)) Re
 	if status == 16 {
 		key = StageKeyAuth
 	}
-	if !c.result(started, key, "查询 Broker 路由", "读取 NameServer 通告", err, "请核对 Topic、NameServer 路由及 ACL", map[string]any{"topic": topic}) {
+	advertised, masters, brokers := rocketEndpoints(route)
+	if !c.result(started, key, "查询 Broker 路由", "读取 NameServer 通告", err, "请核对 Topic、NameServer 路由及 ACL", map[string]any{"topic": topic, "brokers": brokers}) {
 		return Report{}
-	}
-	for _, broker := range route.Cluster {
-		route.Brokers = append(route.Brokers, broker)
-	}
-	var advertised, masters []string
-	for _, broker := range route.Brokers {
-		for id, addr := range broker.Addrs {
-			if !validEndpoint(addr, true) {
-				continue
-			}
-			advertised = append(advertised, addr)
-			if id == "0" {
-				masters = append(masters, addr)
-			}
-		}
 	}
 	slices.Sort(advertised)
 	slices.Sort(masters)

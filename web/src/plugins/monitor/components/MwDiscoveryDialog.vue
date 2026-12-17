@@ -2,7 +2,7 @@
   <el-dialog v-model="open" title="从 Kubernetes 发现中间件" width="min(980px, 95vw)" top="5vh" append-to-body :body-style="{ maxHeight: '78vh', overflowY: 'auto' }" @open="loadClusters">
     <div class="flex flex-wrap items-center gap-3 pb-4">
       <el-select v-model="clusterId" filterable :teleported="true" aria-label="选择 Kubernetes 集群"
-        placeholder="搜索集群名或别名" :loading="loadingClusters" style="width: min(100%, 360px)" @change="clearResults">
+        placeholder="搜索集群名或别名" :loading="loadingClusters" style="width: min(100%, 360px)" @change="changeCluster">
         <el-option v-for="c in clusters" :key="c.id" :value="c.id"
           :label="c.alias && c.alias !== c.name ? c.alias + ' · ' + c.name : c.name"/>
       </el-select>
@@ -15,6 +15,8 @@
         @input="clearResults"
         @keyup.enter="discover"
       />
+      <el-input v-model.trim="traefikVip" class="max-w-56" aria-label="Traefik VIP"
+        placeholder="可选，指定 Traefik VIP" clearable @input="clearResults" @keyup.enter="discover" />
       <el-button type="primary" :disabled="clusterId === null" :loading="loading" @click="discover">发现</el-button>
     </div>
     <el-alert v-if="result?.degraded" class="mb-3" type="warning" :closable="false"
@@ -59,6 +61,11 @@ const emit = defineEmits<{ select: [target: MwDiscoveredTarget, clusterId: numbe
 const clusters = ref<Cluster[]>([])
 const clusterId = ref<number | null>(null)
 const namespace = ref('')
+const traefikVip = ref('')
+function changeCluster() {
+  traefikVip.value = ''
+  clearResults()
+}
 const result = ref<MwDiscoveryResult>()
 const loadingClusters = ref(false)
 const loading = ref(false)
@@ -94,7 +101,7 @@ async function discover() {
   const currentQuery = query
   loading.value = true
   try {
-    const data = await discoverMiddlewareTargets(clusterId.value, namespace.value)
+    const data = await discoverMiddlewareTargets(clusterId.value, namespace.value, traefikVip.value)
     if (query === currentQuery) result.value = data
   } finally {
     if (query === currentQuery) loading.value = false

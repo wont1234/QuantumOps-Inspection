@@ -78,3 +78,24 @@ func TestDiscoveryOmitsPodMappingsForSharedService(t *testing.T) {
 		t.Fatalf("共享 Service 应保留 Service 映射，省略逐 Pod 映射: %v", addrs)
 	}
 }
+
+func TestTraefikGatewayFallback(t *testing.T) {
+	svc := discoveryObject(t, `{"metadata":{"name":"traefik","namespace":"system"},"spec":{"ports":[{"name":"db-tcp","port":34001,"targetPort":33001}]},"status":{"loadBalancer":{"ingress":[{"ip":"192.0.2.1"}]}}}`)
+	route := discoveryObject(t, `{"metadata":{"namespace":"app"},"spec":{"entryPoints":["traefik-p33001-tcp"],"routes":[{"services":[{"name":"db","port":3306}]}]}}`)
+	check := func(gateways []unstructured.Unstructured, vip, want string) {
+		t.Helper()
+		instances := []discoveredMiddleware{{Name: "db", Type: "mysql", Namespace: "app"}}
+		unresolved := applyGatewayRoutes(instances, []unstructured.Unstructured{route}, nil, nil, gateways, vip, 0, 0)
+		if want == "" {
+			if !unresolved || len(instances[0].Addrs) != 0 {
+				t.Fatal("ambiguous route", instances)
+			}
+		} else if unresolved || !slices.Equal(instances[0].Addrs, []string{want}) {
+			t.Fatal(instances)
+		}
+	}
+	check([]unstructured.Unstructured{svc}, "", "192.0.2.1:34001")
+	other := discoveryObject(t, `{"metadata":{"name":"traefik-alt"},"spec":{"externalIPs":["192.0.2.2"],"ports":[{"port":33001}]}}`)
+	check([]unstructured.Unstructured{svc, other}, "", "")
+	check(nil, "192.0.2.7", "192.0.2.7:33001")
+}

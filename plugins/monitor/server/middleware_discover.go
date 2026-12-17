@@ -26,7 +26,7 @@ var middlewareGVR = schema.GroupVersionResource{Group: "middleware.cn", Version:
 var middlewareIngressClass = schema.GroupVersionResource{Group: "expose.helper.harmonycloud.cn", Version: "v1alpha1", Resource: "ingressclasses"}
 var middlewareServiceGVR = schema.GroupVersionResource{Version: "v1", Resource: "services"}
 var middlewareSliceGVR = schema.GroupVersionResource{Group: "discovery.k8s.io", Version: "v1", Resource: "endpointslices"}
-var middlewareEntryPoint = regexp.MustCompile(`^traefik-p([0-9]+)-tcp$`)
+var middlewareEntryPoint = regexp.MustCompile(`^(?:traefik-)?(?:tcp-?|p)?([0-9]{2,5})(?:-tcp)?$`)
 
 type discoveredMiddleware struct {
 	Name      string            `json:"name"`
@@ -72,11 +72,16 @@ func (h *DataSourceHandler) DiscoverMiddleware(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
-	instances, warnings := discoverMiddleware(ctx, client, namespace)
+	vip := strings.TrimSpace(c.Query("traefikVip"))
+	if vip != "" && net.ParseIP(vip) == nil {
+		c.JSON(400, gin.H{"code": 400, "message": "Traefik VIP 请填写 IP 地址，不带端口"})
+		return
+	}
+	instances, warnings := discoverMiddleware(ctx, client, namespace, vip)
 	respond(instances, warnings)
 }
 
-func discoverMiddleware(ctx context.Context, client dynamic.Interface, namespace string) ([]discoveredMiddleware, []string) {
+func discoverMiddleware(ctx context.Context, client dynamic.Interface, namespace, vip string) ([]discoveredMiddleware, []string) {
 	list, err := listDiscoveryResources(ctx, client, middlewareGVR, namespace)
 	if err != nil {
 		return nil, []string{discoveryWarning("Middleware", err)}
@@ -93,51 +98,54 @@ func discoverMiddleware(ctx context.Context, client dynamic.Interface, namespace
 		return instances, nil
 	}
 	var warnings []string
-	class, err := client.Resource(middlewareIngressClass).Get(ctx, "traefik", metav1.GetOptions{})
-	var vip string
 	var minPort, maxPort int64
-	if err != nil {
-		warnings = append(warnings, discoveryWarning("Traefik IngressClass", err))
-	} else {
-		addrs, _, _ := unstructured.NestedStringSlice(class.Object, "spec", "addresses")
-		for _, addr := range addrs {
-			if net.ParseIP(strings.TrimSpace(addr)) != nil {
-				vip = strings.TrimSpace(addr)
-				break
+	if vip == "" {
+		class, e := client.Resource(middlewareIngressClass).Get(ctx, "traefik", metav1.GetOptions{})
+		if e == nil {
+			addrs, _, _ := unstructured.NestedStringSlice(class.Object, "spec", "addresses")
+			vip = uniqueTraefikIP(addrs)
+			if vip != "" {
+				minPort, _, _ = unstructured.NestedInt64(class.Object, "spec", "portRange", "min")
+				maxPort, _, _ = unstructured.NestedInt64(class.Object, "spec", "portRange", "max")
 			}
-		}
-		minPort, _, _ = unstructured.NestedInt64(class.Object, "spec", "portRange", "min")
-		maxPort, _, _ = unstructured.NestedInt64(class.Object, "spec", "portRange", "max")
-		if vip == "" {
-			warnings = append(warnings, "Traefik IngressClass 未提供有效 VIP")
+		} else if !apierrors.IsNotFound(e) {
+			warnings = append(warnings, discoveryWarning("Traefik IngressClass", e))
 		}
 	}
 	var routes, services, endpointSlices []unstructured.Unstructured
-	if vip != "" {
-		available := false
-		for _, group := range []string{"traefik.io", "traefik.containo.us"} {
-			gvr := schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "ingressroutetcps"}
-			items, err := listDiscoveryResources(ctx, client, gvr, namespace)
-			if err == nil {
-				available = true
-				routes = append(routes, items...)
-			} else if !apierrors.IsNotFound(err) {
-				warnings = append(warnings, discoveryWarning(group+" IngressRouteTCP", err))
-			}
-		}
-		if !available {
-			warnings = append(warnings, "无法读取 IngressRouteTCP")
-		}
-		services, err = listDiscoveryResources(ctx, client, middlewareServiceGVR, namespace)
+	services, err = listDiscoveryResources(ctx, client, middlewareServiceGVR, namespace)
+	if err != nil {
+		warnings = append(warnings, discoveryWarning("Service", err))
+	}
+	gateways := services
+	if vip == "" && namespace != "" {
+		gateways, err = listDiscoveryResources(ctx, client, middlewareServiceGVR, "")
 		if err != nil {
-			warnings = append(warnings, discoveryWarning("Service", err))
-		}
-		endpointSlices, err = listDiscoveryResources(ctx, client, middlewareSliceGVR, namespace)
-		if err != nil && !apierrors.IsNotFound(err) {
-			warnings = append(warnings, discoveryWarning("EndpointSlice", err))
+			gateways = services
 		}
 	}
-	applyMiddlewareRoutes(instances, routes, services, endpointSlices, vip, minPort, maxPort)
+	available := false
+	for _, group := range []string{"traefik.io", "traefik.containo.us"} {
+		gvr := schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "ingressroutetcps"}
+		items, err := listDiscoveryResources(ctx, client, gvr, namespace)
+		if err == nil {
+			available = true
+			routes = append(routes, items...)
+		} else if !apierrors.IsNotFound(err) {
+			warnings = append(warnings, discoveryWarning(group+" IngressRouteTCP", err))
+		}
+	}
+	if !available {
+		warnings = append(warnings, "无法读取 IngressRouteTCP")
+	}
+	endpointSlices, err = listDiscoveryResources(ctx, client, middlewareSliceGVR, namespace)
+	if err != nil && !apierrors.IsNotFound(err) {
+		warnings = append(warnings, discoveryWarning("EndpointSlice", err))
+	}
+	unresolved := applyGatewayRoutes(instances, routes, services, endpointSlices, gateways, vip, minPort, maxPort)
+	if unresolved || (vip == "" && len(routes) == 0) {
+		warnings = append(warnings, "部分入口缺少唯一的 Traefik 外部地址或端口，请核对路由，或填写 VIP 后重新发现")
+	}
 	for i := range instances {
 		instance := &instances[i]
 		if instance.Type == "rocketmq" {
@@ -275,6 +283,82 @@ func advertisedMiddlewareSeeds(instance discoveredMiddleware, obj unstructured.U
 }
 
 func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, endpointSlices []unstructured.Unstructured, vip string, minPort, maxPort int64) {
+	applyGatewayRoutes(instances, routes, services, endpointSlices, services, vip, minPort, maxPort)
+}
+
+func uniqueTraefikIP(addrs []string) string {
+	value := ""
+	for _, addr := range addrs {
+		ip := net.ParseIP(strings.TrimSpace(addr))
+		if ip == nil || ip.IsUnspecified() {
+			continue
+		}
+		if value != "" && value != ip.String() {
+			return ""
+		}
+		value = ip.String()
+	}
+	return value
+}
+
+// 只使用由 Traefik Service 声明的 TCP 端口，多入口冲突时不自动填入。
+func traefikPorts(services []unstructured.Unstructured) map[string]string {
+	ports := map[string]string{}
+	for _, svc := range services {
+		labels := svc.GetLabels()
+		if labels["app.kubernetes.io/name"] != "traefik" && labels["app"] != "traefik" && svc.GetName() != "traefik" && !strings.HasPrefix(svc.GetName(), "traefik-") {
+			continue
+		}
+		ips, _, _ := unstructured.NestedStringSlice(svc.Object, "spec", "externalIPs")
+		ing, _, _ := unstructured.NestedSlice(svc.Object, "status", "loadBalancer", "ingress")
+		for _, v := range ing {
+			m, _ := v.(map[string]any)
+			if ip, ok := m["ip"].(string); ok {
+				ips = append(ips, ip)
+			}
+		}
+		if len(ips) == 0 {
+			continue
+		}
+		host := uniqueTraefikIP(ips)
+		entries, _, _ := unstructured.NestedSlice(svc.Object, "spec", "ports")
+		for _, v := range entries {
+			m, _ := v.(map[string]any)
+			if proto, _ := m["protocol"].(string); proto != "" && proto != "TCP" {
+				continue
+			}
+			n, err := strconv.ParseUint(fmt.Sprint(m["port"]), 10, 16)
+			if err != nil || n == 0 {
+				continue
+			}
+			port := strconv.Itoa(int(n))
+			endpoint := ""
+			if host != "" {
+				endpoint = net.JoinHostPort(host, port)
+			}
+			name, _ := m["name"].(string)
+			target := fmt.Sprint(m["targetPort"])
+			if m["targetPort"] == nil {
+				target = port
+			}
+			for _, key := range []string{name, target} {
+				if key == "" {
+					continue
+				}
+				if old, ok := ports[key]; ok && old != endpoint {
+					ports[key] = ""
+				} else {
+					ports[key] = endpoint
+				}
+			}
+		}
+	}
+	return ports
+}
+
+func applyGatewayRoutes(instances []discoveredMiddleware, routes, services, endpointSlices, gateways []unstructured.Unstructured, vip string, minPort, maxPort int64) bool {
+	unresolved := false
+	ports := traefikPorts(gateways)
 	serviceIndex := make(map[string]unstructured.Unstructured, len(services))
 	for _, svc := range services {
 		serviceIndex[svc.GetNamespace()+"/"+svc.GetName()] = svc
@@ -325,14 +409,24 @@ func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, e
 			}
 			for _, entry := range entryPoints {
 				match := middlewareEntryPoint.FindStringSubmatch(entry)
-				if len(match) != 2 {
+				external, exact := ports[entry]
+				if vip != "" {
+					if len(match) != 2 {
+						unresolved = true
+						continue
+					}
+					n, err := strconv.ParseUint(match[1], 10, 16)
+					if err != nil || n == 0 || (minPort > 0 && int64(n) < minPort) || (maxPort > 0 && int64(n) > maxPort) {
+						continue
+					}
+					external = net.JoinHostPort(vip, match[1])
+				} else if !exact && len(match) == 2 {
+					external = ports[match[1]]
+				}
+				if external == "" {
+					unresolved = true
 					continue
 				}
-				n, err := strconv.ParseUint(match[1], 10, 16)
-				if err != nil || n == 0 || (minPort > 0 && int64(n) < minPort) || (maxPort > 0 && int64(n) > maxPort) {
-					continue
-				}
-				external := net.JoinHostPort(vip, match[1])
 				if tlsEnabled {
 					tlsRoutes[index] = true
 				} else {
@@ -379,6 +473,7 @@ func applyMiddlewareRoutes(instances []discoveredMiddleware, routes, services, e
 		}
 		instance.TLS = tlsRoutes[i]
 	}
+	return unresolved
 }
 
 func findMiddlewareInstance(instances []discoveredMiddleware, namespace, service string) int {

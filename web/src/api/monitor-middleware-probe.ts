@@ -154,9 +154,9 @@ export interface MwDiscoveryResult {
   hint?: string
 }
 
-export const discoverMiddlewareTargets = (clusterId: number, namespace: string) => {
+export const discoverMiddlewareTargets = (clusterId: number, namespace: string, traefikVip = '') => {
   return request.get<unknown, MwDiscoveryResult>('/api/v1/plugins/monitor/middleware-discovery', {
-    params: { clusterId, namespace }
+    params: { clusterId, namespace, traefikVip: traefikVip || undefined }
   })
 }
 

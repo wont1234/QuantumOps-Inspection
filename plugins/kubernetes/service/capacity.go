@@ -21,28 +21,33 @@ type capacityCache struct{ sync.Map }
 
 type capacitySnapshot struct {
 	source uint
+	origin string
 	at     time.Time
 	issue  string
 	rows   []CapacityRow
 }
 
 type CapacityRow struct {
-	Cluster   string  `json:"cluster"`
-	Namespace string  `json:"namespace"`
-	Claim     string  `json:"claim"`
-	Class     string  `json:"class"`
-	Engine    string  `json:"engine"`
-	Pod       string  `json:"pod"`
-	Size      float64 `json:"size"`
-	Free      float64 `json:"free"`
-	UsedPct   float64 `json:"usedPct"`
-	InodePct  float64 `json:"inodePct"`
-	Hours     float64 `json:"hours"`
-	Window    int     `json:"window"`
-	Level     int     `json:"level"`
+	MissingReason string `json:"missingReason,omitempty"`
+	created       time.Time
+	Source        string  `json:"source"`
+	Cluster       string  `json:"cluster"`
+	Namespace     string  `json:"namespace"`
+	Claim         string  `json:"claim"`
+	Class         string  `json:"class"`
+	Engine        string  `json:"engine"`
+	Pod           string  `json:"pod"`
+	Size          float64 `json:"size"`
+	Free          float64 `json:"free"`
+	UsedPct       float64 `json:"usedPct"`
+	InodePct      float64 `json:"inodePct"`
+	Hours         float64 `json:"hours"`
+	Window        int     `json:"window"`
+	Level         int     `json:"level"`
 }
 
 type CapacityCluster struct {
+	Origin  string `json:"origin"`
 	ID      uint   `json:"id"`
 	Name    string `json:"name"`
 	At      int64  `json:"at"`
@@ -106,6 +111,13 @@ func (s *InspectionService) capacityLoop(ctx context.Context) {
 	}
 }
 
+func capacitySource(c models.Cluster, counts map[uint]int) uint {
+	if c.MonitorDatasourceID != nil && counts[*c.MonitorDatasourceID] == 1 {
+		return *c.MonitorDatasourceID
+	}
+	return 0
+}
+
 func (s *InspectionService) collectCapacity(ctx context.Context) {
 	targets, counts, err := s.capacityClusters(ctx)
 	if err != nil {
@@ -115,9 +127,6 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 	slots := make(chan struct{}, 3)
 	var wg sync.WaitGroup
 	for _, c := range targets {
-		if c.MonitorDatasourceID == nil || counts[*c.MonitorDatasourceID] != 1 {
-			continue
-		}
 		active[c.ID] = true
 		select {
 		case slots <- struct{}{}:
@@ -131,8 +140,9 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 			defer func() { <-slots }()
 			scoped, cancel := context.WithTimeout(ctx, 35*time.Second)
 			defer cancel()
-			snap := s.readCapacity(scoped, c)
-			snap.source = *c.MonitorDatasourceID
+			source := capacitySource(c, counts)
+			snap := s.readCapacity(scoped, c, source)
+			snap.source = source
 			snap.at = time.Now()
 			if ctx.Err() == nil {
 				s.capacity.Store(c.ID, snap)
@@ -212,7 +222,7 @@ func capacityEngine(p *v1.PersistentVolumeClaim, pod string) string {
 }
 
 func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]*volumeStats, at time.Time) CapacityRow {
-	r := CapacityRow{Namespace: p.Namespace, Claim: p.Name, Hours: -1, UsedPct: now.ratio("capacity_bytes", "available_bytes"), InodePct: now.ratio("inodes", "inodes_free")}
+	r := CapacityRow{created: p.CreationTimestamp.Time, Namespace: p.Namespace, Claim: p.Name, Hours: -1, UsedPct: now.ratio("capacity_bytes", "available_bytes"), InodePct: now.ratio("inodes", "inodes_free")}
 	if p.Spec.StorageClassName != nil {
 		r.Class = *p.Spec.StorageClassName
 	}
@@ -221,6 +231,7 @@ func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]
 	}
 	r.Engine = capacityEngine(p, r.Pod)
 	if r.UsedPct >= 0 {
+		r.Source = "Prometheus"
 		r.Size = now.values["capacity_bytes"]
 		r.Free = now.values["available_bytes"]
 		for hours, prev := range history {
@@ -243,6 +254,11 @@ func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]
 			r.Hours = 0
 		}
 	}
+	r.classify()
+	return r
+}
+
+func (r *CapacityRow) classify() {
 	pct := math.Max(r.UsedPct, r.InodePct)
 	switch {
 	case pct >= 95 || r.Hours >= 0 && r.Hours <= 6:
@@ -252,31 +268,53 @@ func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]
 	case pct >= 85 || r.Hours >= 0 && r.Hours <= 72:
 		r.Level = 1
 	}
-	return r
 }
 
-func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster) capacitySnapshot {
+func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, id uint) capacitySnapshot {
 	client, err := s.clusterService.GetCachedClientset(ctx, c.ID)
 	if err != nil {
 		return capacitySnapshot{issue: "集群连接失败"}
 	}
 	var rows []CapacityRow
-	id := *c.MonitorDatasourceID
-	samples, err := s.queryPromQL(ctx, id, currentCapacityQuery)
-	current := indexVolumes(samples)
+	origin := "已关联 Prometheus"
 	issue := ""
+	var query capacityQuery = func(sub context.Context, q string) ([]promSample, error) { return s.queryPromQL(sub, id, q) }
+	if id == 0 {
+		origin = "集群内 Prometheus"
+		sub, cancel := context.WithTimeout(ctx, 4*time.Second)
+		query, err = clusterCapacityQuery(sub, client)
+		cancel()
+		if err != nil {
+			issue = err.Error()
+			origin = "Kubelet"
+		}
+	}
+	current := map[string]*volumeStats{}
 	history := map[int]map[string]*volumeStats{}
-	if err != nil {
-		issue = "Prometheus 查询失败"
-	} else if len(current) > 0 {
-		for h, offset := range map[int]string{1: "1h", 6: "6h"} {
-			sub, cancel := context.WithTimeout(ctx, 5*time.Second)
-			past, e := s.queryPromQL(sub, id, pastCapacityQuery+offset)
-			cancel()
-			if e != nil {
-				issue = "历史查询不完整"
-			} else {
-				history[h] = indexVolumes(past)
+	if query != nil {
+		sub, cancel := context.WithTimeout(ctx, 7*time.Second)
+		samples, e := query(sub, currentCapacityQuery)
+		cancel()
+		if e != nil {
+			issue = "Prometheus 查询失败"
+			origin = "Kubelet"
+		} else {
+			current = indexVolumes(samples)
+			if len(current) == 0 {
+				issue = "Prometheus 未返回卷样本"
+				origin = "Kubelet"
+			}
+		}
+		if len(current) > 0 {
+			for h, offset := range map[int]string{1: "1h", 6: "6h"} {
+				sub, cancel := context.WithTimeout(ctx, 3*time.Second)
+				past, e := query(sub, pastCapacityQuery+offset)
+				cancel()
+				if e != nil {
+					issue = "历史查询不完整"
+				} else {
+					history[h] = indexVolumes(past)
+				}
 			}
 		}
 	}
@@ -301,7 +339,29 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster) 
 		}
 		opts.Continue = list.Continue
 	}
-	return capacitySnapshot{rows: rows, issue: issue}
+	msg := supplementCapacity(ctx, client, rows)
+	for i := range rows {
+		r := &rows[i]
+		if r.UsedPct >= 0 {
+			continue
+		}
+		switch {
+		case r.MissingReason != "":
+		case msg != "":
+			r.MissingReason = "节点统计不完整"
+		case r.Pod != "":
+			r.MissingReason = "Pod 已关联，节点未返回卷容量"
+		default:
+			r.MissingReason = "未找到挂载记录，请核对 Pod"
+		}
+	}
+	if msg != "" {
+		if issue != "" {
+			issue += "；"
+		}
+		issue += msg
+	}
+	return capacitySnapshot{rows: rows, issue: issue, origin: origin}
 }
 
 func (s *InspectionService) Capacity(ctx context.Context, user uint, filter uint, search, scope string, page int) (CapacityPage, error) {
@@ -343,16 +403,13 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 		raw, ok := s.capacity.Load(c.ID)
 		snap, _ := raw.(capacitySnapshot)
 		switch {
-		case c.MonitorDatasourceID == nil:
-			summary.Issue = "未关联 Prometheus"
-		case counts[*c.MonitorDatasourceID] != 1:
-			summary.Issue = "多集群共用数据源，需独立关联"
-		case !ok || snap.source != *c.MonitorDatasourceID:
+		case !ok || snap.source != capacitySource(c, counts):
 			summary.Issue = "等待首次采集"
 		case time.Since(snap.at) > 12*time.Minute:
 			summary.Issue = "采集已过期"
 		default:
 			summary.At = snap.at.Unix()
+			summary.Origin = snap.origin
 			summary.Issue = snap.issue
 			summary.Total = len(snap.rows)
 			for _, r := range snap.rows {

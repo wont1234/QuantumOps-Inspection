@@ -7,7 +7,7 @@
       <span v-else-if="!data.clusters.length">暂无可管理的监控集群，可在巡检配置中开启</span>
       <template v-else>
         <span>{{ data.clusters.length }} 个集群 · {{ data.total }} 个卷{{ cluster || q ? '（已筛选卷）' : '' }}</span>
-        <strong :class="data.risk ? 'text-amber-700' : 'text-slate-600'">风险 {{ data.risk }}</strong>
+        <strong :class="data.risk ? 'text-amber-700' : 'text-slate-600'">风险 {{ data.total > data.missing || data.risk ? data.risk : '待确认' }}</strong>
         <span v-if="data.critical" class="text-rose-700">其中严重及以上 {{ data.critical }}</span>
         <button v-if="gaps" class="text-amber-700 underline underline-offset-4" @click="open = true; coverage = true">采集缺口 {{ gaps }} 个集群</button>
       </template>
@@ -33,7 +33,7 @@
       <div v-if="coverage && data" class="mb-3 max-h-44 overflow-auto rounded bg-slate-50 p-3 text-xs">
         <div v-for="c in data.clusters" :key="c.id" class="flex flex-wrap gap-x-5 py-1">
           <strong>{{ c.name }}</strong>
-          <span v-if="c.at">{{ new Date(c.at * 1000).toLocaleString() }} · 覆盖 {{ c.total - c.missing }}/{{ c.total }} 卷</span>
+          <span v-if="c.at">{{ new Date(c.at * 1000).toLocaleString() }} · 覆盖 {{ c.total - c.missing }}/{{ c.total }} 卷 · {{ c.origin }}</span>
           <span v-if="c.issue || c.missing" class="text-amber-700">{{ c.issue }} {{ c.missing ? c.missing + ' 个卷缺容量指标' : '' }}</span>
         </div>
       </div>
@@ -50,10 +50,10 @@
           <template #default="{ row }">{{ row.cluster }}<div class="text-slate-500">{{ row.namespace }}</div></template>
         </el-table-column>
         <el-table-column label="PVC / 关联 Pod" min-width="225">
-          <template #default="{ row }"><div class="break-all">{{ row.claim }}</div><div class="break-all text-slate-500">{{ row.pod || '—' }}</div></template>
+          <template #default="{ row }"><div class="break-all">{{ row.claim }}</div><div class="break-all text-slate-500">{{ row.pod || '—' }}</div><div v-if="row.missingReason" class="text-xs text-amber-700">{{ row.missingReason }}</div></template>
         </el-table-column>
-        <el-table-column label="推测类型 / 存储类" min-width="126">
-          <template #default="{ row }">{{ row.engine }}<div class="text-slate-500">{{ row.class || '—' }}</div></template>
+        <el-table-column label="类型 / 存储类 / 来源" min-width="156">
+          <template #default="{ row }">{{ row.engine }}<div class="text-slate-500">{{ row.class || '—' }} · {{ row.source || '缺指标' }}</div></template>
         </el-table-column>
         <el-table-column label="空间 / inode 已用" min-width="132">
           <template #default="{ row }">{{ pct(row.usedPct) }} / {{ pct(row.inodePct) }}</template>
@@ -69,7 +69,7 @@
         </el-table-column>
       </el-table>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-        <span>后台每 5 分钟采集，页面可见时每分钟读取快照，手动刷新仅读取快照。 空间或 inode 达 85% / 90% / 95%，或按近 1、6 小时净增长预计在 72 / 24 / 6 小时内耗尽，取较高风险。无增长或数据不足显示 —。</span>
+        <span>后台每 5 分钟采集，页面可见时每分钟读取快照，手动刷新仅读取快照。 空间或 inode 达 85% / 90% / 95%，或按近 1、6 小时净增长预计在 72 / 24 / 6 小时内耗尽，取较高风险。仅有 Kubelet 快照、无增长或历史不足时不预测。</span>
         <el-pagination v-if="data && data.matches > 20" v-model:current-page="page" :total="data.matches" :page-size="20" layout="total, prev, pager, next" small/>
       </div>
     </div>
@@ -82,9 +82,9 @@ import { ChevronDown, HardDrive } from 'lucide-vue-next'
 import request from '@/utils/request'
 
 interface Snapshot {
-  clusters: { id: number; name: string; at: number; issue: string; missing: number; total: number }[]
+  clusters: { id: number; name: string; at: number; origin: string; issue: string; missing: number; total: number }[]
   rows: {
-    cluster: string; namespace: string; claim: string; pod: string; engine: string; class: string
+    cluster: string; namespace: string; claim: string; pod: string; engine: string; class: string; source: string; missingReason?: string
     size: number; free: number; hours: number; window: number; usedPct: number; inodePct: number; level: number
   }[]
   total: number; risk: number; critical: number; missing: number; matches: number

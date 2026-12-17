@@ -28,7 +28,7 @@
         </el-select>
         <el-input v-model="q" clearable placeholder="搜索命名空间、类型、Pod、PVC 或存储类" style="width: 315px"/>
         <button class="ml-auto rounded px-2 py-1 hover:bg-slate-100" :aria-expanded="coverage" @click="coverage = !coverage">采集详情</button>
-        <el-button :loading="loading" @click="load">刷新快照</el-button>
+        <el-button :loading="loading" @click="load">读取最新快照</el-button>
       </div>
       <div v-if="coverage && data" class="mb-3 max-h-44 overflow-auto rounded bg-slate-50 p-3 text-xs">
         <div v-for="c in data.clusters" :key="c.id" class="flex flex-wrap gap-x-5 py-1">
@@ -69,7 +69,7 @@
         </el-table-column>
       </el-table>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-        <span>每 5 分钟采集已绑定卷 · 空间或 inode 达 85% / 90% / 95%，或按近 1、6 小时净增长预计在 72 / 24 / 6 小时内耗尽，取较高风险。无增长或数据不足显示 —。</span>
+        <span>后台每 5 分钟采集，页面可见时每分钟读取快照，手动刷新仅读取快照。 空间或 inode 达 85% / 90% / 95%，或按近 1、6 小时净增长预计在 72 / 24 / 6 小时内耗尽，取较高风险。无增长或数据不足显示 —。</span>
         <el-pagination v-if="data && data.matches > 20" v-model:current-page="page" :total="data.matches" :page-size="20" layout="total, prev, pager, next" small/>
       </div>
     </div>

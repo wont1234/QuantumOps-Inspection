@@ -28,6 +28,7 @@
           type="button"
           class="protocol-tab"
           :disabled="probeBusy || saving"
+          :aria-pressed="form.type === item.value"
           :class="{ active: form.type === item.value }"
           @click="selectType(item.value)"
         >
@@ -37,23 +38,32 @@
       </div>
 
       <div class="probe-form-panel">
+        <div class="mb-4 flex flex-wrap items-center gap-3 rounded-md bg-slate-50 px-3 py-3">
+          <el-radio-group v-if="form.type === 'redis'" :model-value="redisMode" aria-label="Redis 连接模式"
+            :disabled="probeBusy || saving" @change="changeRedisMode">
+            <el-radio-button value="standalone">单节点</el-radio-button>
+            <el-radio-button value="cluster">Cluster</el-radio-button>
+            <el-radio-button value="sentinel">Sentinel</el-radio-button>
+          </el-radio-group>
+          <p class="min-w-0 flex-1 basis-64 text-sm leading-6 text-slate-600">{{ connectionHint }}</p>
+        </div>
         <label class="block-label">
-          <span>连接地址（每行一个）</span>
+          <span>{{ addressLabel }}（每行一个）</span>
           <el-input
             v-model="form.addrs"
             type="textarea"
-            :rows="3"
+            :autosize="{ minRows: 2, maxRows: 6 }"
             :placeholder="getAddrPlaceholder(form.type)"
           />
         </label>
 
         <div class="form-grid">
-          <label>
-            <span>{{ form.type === 'rocketmq' ? 'AccessKey' : '用户名' }}</span>
+          <label v-if="form.type !== 'tcp'">
+            <span>{{ form.type === 'rocketmq' ? 'AccessKey' : sentinel ? '数据节点用户名' : '用户名' }}</span>
             <el-input v-model="form.username" :placeholder="usernamePlaceholder" clearable />
           </label>
-          <label>
-            <span>{{ form.type === 'rocketmq' ? 'SecretKey' : '密码' }}</span>
+          <label v-if="form.type !== 'tcp'">
+            <span>{{ form.type === 'rocketmq' ? 'SecretKey' : sentinel ? '数据节点密码' : '密码' }}</span>
             <el-input v-model="form.password" type="password" show-password placeholder="无认证可留空" clearable />
           </label>
           <label v-if="secretLabel">
@@ -81,7 +91,7 @@
           </label>
         </div>
 
-        <div class="advanced-panel">
+        <div v-if="currentParamFields.length || supportsWrite" class="advanced-panel">
           <div class="advanced-title">
             <el-icon><Setting /></el-icon>
             <span>高级参数</span>
@@ -95,7 +105,6 @@
               <el-input v-else v-model="form.params[field.key]" :placeholder="field.placeholder" clearable />
             </label>
           </div>
-          <p v-else class="advanced-empty">该类型无需额外参数</p>
 
           <div v-if="supportsWrite" class="write-row">
             <el-switch v-model="form.allowWrite" />
@@ -103,8 +112,8 @@
           </div>
         </div>
 
-        <el-collapse class="map-collapse">
-          <el-collapse-item title="地址映射表（可选）" name="addrMap">
+        <el-collapse v-if="supportsMapping" class="map-collapse">
+          <el-collapse-item :title="'地址映射表 · ' + form.addrMap.length + ' 条（可选）'" name="addrMap">
             <MwAddrMapEditor v-model="form.addrMap" />
           </el-collapse-item>
         </el-collapse>
@@ -297,15 +306,6 @@ const typeOptions: Array<{ label: string; value: MiddlewareType; desc: string }>
 
 const paramFields: Partial<Record<MiddlewareType, ParamField[]>> = {
   redis: [
-    {
-      key: 'mode',
-      label: '模式',
-      options: [
-        { label: '单节点', value: 'standalone' },
-        { label: 'Cluster', value: 'cluster' },
-        { label: 'Sentinel', value: 'sentinel' }
-      ]
-    },
     { key: 'db', label: 'DB 序号', placeholder: '默认 0' },
     { key: 'masterName', label: 'Sentinel 主库名', placeholder: '如 mymaster' },
     { key: 'sentinelUsername', label: 'Sentinel 用户名', placeholder: '哨兵开启认证时填写' }
@@ -393,9 +393,54 @@ const form = reactive({
   testKeyPrefix: ''
 })
 
-const currentParamFields = computed(() => (paramFields[form.type] || []).filter(field =>
-  form.type !== 'redis' || !['masterName', 'sentinelUsername'].includes(field.key) || form.params.mode === 'sentinel'
-))
+const redisMode = computed(() => form.params.mode || 'standalone')
+const sentinel = computed(() => form.type === 'redis' && redisMode.value === 'sentinel')
+const supportsMapping = computed(() => ['kafka', 'rocketmq', 'mongodb'].includes(form.type)
+  || (form.type === 'redis' && redisMode.value !== 'standalone'))
+const addressLabel = computed(() => {
+  if (sentinel.value) return '哨兵地址'
+  if (form.type === 'redis' && redisMode.value === 'cluster') return '集群种子节点'
+  if (form.type === 'kafka') return '引导 Broker'
+  if (form.type === 'rocketmq') return 'NameServer 地址'
+  return '连接地址'
+})
+const connectionHint = computed(() => {
+  if (sentinel.value) return '填写哨兵端口（默认 26379）和主库名。哨兵与数据节点独立认证，发现主库后还会连接数据端口。'
+  if (form.type === 'redis' && redisMode.value === 'cluster') return '填写种子节点（默认 6379）。仅使用 DB 0，发现分片后如内部地址不可达，请配置地址映射。'
+  const hints: Record<MiddlewareType, string> = {
+    redis: '直连数据端口（默认 6379）。多地址会检查各端口，仅在首个可达入口执行 Redis 命令。',
+    mysql: '填写业务入口或代理地址（默认 3306）。检查各端口后，仅登录首个可达入口并查询版本。',
+    postgresql: '填写数据库入口（默认 5432）。仅登录首个可达入口，主备节点请分别验证。',
+    kingbase: '填写金仓数据库入口（默认 54321）。仅登录首个可达入口，请核对实际库名。',
+    elasticsearch: '填写 REST 端口（默认 9200），在首个可达入口查询集群健康。代理路径单独填写。',
+    kafka: '填写引导 Broker。获取元数据后会连接通告地址，内外网地址不一致时请配置映射。',
+    zookeeper: '填写客户端端口（默认 2181）。在首个可达节点建立会话并检查指定路径。',
+    rocketmq: '填写 NameServer（默认 9876）。查询路由后再连接 Broker，请核对通告地址。',
+    rabbitmq: '使用 AMQP 端口，默认 5672，TLS 默认 5671。请核对虚拟主机，管理页面端口不适用。',
+    mongodb: '自动发现可填写多个种子节点。选择直连时仅连接首个可达节点。',
+    tcp: '仅检查各地址的端口和可选 TLS 握手，不执行数据库登录。'
+  }
+  return hints[form.type]
+})
+function changeRedisMode(value: string | number | boolean | undefined) {
+  const mode = String(value)
+  if (mode === redisMode.value) return
+  if (sentinel.value || mode === 'sentinel') form.addrs = ''
+  form.params.mode = mode
+  if (mode === 'cluster') delete form.params.db
+  delete form.params.masterName
+  delete form.params.sentinelUsername
+  form.secret = ''
+  form.addrMap = []
+  form.allowWrite = false
+  discoveredSource.value = undefined
+  report.value = undefined
+}
+const currentParamFields = computed(() => (paramFields[form.type] || []).filter(field => {
+  if (form.type !== 'redis') return true
+  if (field.key === 'db') return redisMode.value !== 'cluster'
+  return sentinel.value
+}))
 const secretLabel = computed(() => {
   if (form.type === 'redis' && form.params.mode === 'sentinel') return 'Sentinel 密码'
   if (form.type === 'elasticsearch') return 'Bearer Token'
@@ -420,7 +465,7 @@ const resultSummaryText = computed(() => {
 const getAddrPlaceholder = (type: MiddlewareType) => {
   const map: Record<MiddlewareType, string> = {
     tcp: '每行一个地址，例如 10.110.177.248:34990',
-    redis: '每行一个地址，例如 10.110.177.248:34990（Cluster 可填多个节点）',
+    redis: sentinel.value ? 'sentinel.example.net:26379' : 'redis.example.net:6379',
     mysql: '每行一个地址，例如 10.110.177.248:33306',
     postgresql: '每行一个地址，例如 10.110.177.248:35432',
     kingbase: '每行一个地址，例如 10.110.177.248:54321',
@@ -464,6 +509,9 @@ const formatDateTime = (value: string) => {
 const selectType = (type: MiddlewareType) => {
   if (form.type === type) return
   form.type = type
+  form.addrs = ''
+  form.tls = false
+  form.tlsInsecure = false
   form.params = {}
   form.username = ''
   form.password = ''
@@ -510,7 +558,7 @@ const buildPayload = (): MwProbePayload => ({
   tlsInsecure: form.tls && form.tlsInsecure,
   timeoutSeconds: form.timeoutSeconds,
   params: { ...form.params },
-  addrMap: form.addrMap.filter(item => item.internal.trim() || item.external.trim()).map(item => ({ ...item })),
+  addrMap: (supportsMapping.value ? form.addrMap : []).filter(item => item.internal.trim() || item.external.trim()).map(item => ({ ...item })),
   allowWrite: supportsWrite.value && form.allowWrite,
   testKeyPrefix: form.testKeyPrefix
 })
@@ -534,6 +582,10 @@ async function confirmWrite(type: MiddlewareType, target: string, topic?: string
 
 const handleRun = async () => {
   if (probeBusy.value || saving.value) return
+  if (sentinel.value && !form.params.masterName?.trim()) {
+    ElMessage.warning('请填写 Sentinel 主库名')
+    return
+  }
   const payload = buildPayload()
   if (!payload.addrs.length) {
     ElMessage.warning('请至少填写一个连接地址')
@@ -555,6 +607,10 @@ const handleRun = async () => {
 
 const handleSave = async () => {
   if (saving.value || probeBusy.value) return
+  if (sentinel.value && !form.params.masterName?.trim()) {
+    ElMessage.warning('请填写 Sentinel 主库名')
+    return
+  }
   const payload = buildPayload()
   if (!payload.addrs.length) {
     ElMessage.warning('请至少填写一个连接地址')
@@ -635,8 +691,8 @@ const applyTarget = (row: MwTarget) => {
 function applyDiscoveredTarget(target: MwDiscoveredTarget, clusterId: number) {
   resetForm()
   Object.assign(form, {
-    type: target.type, addrs: target.addrs.join('\n'), params: { ...target.params },
-    addrMap: target.addrMap.map(item => ({ ...item })), tls: target.tls
+    type: target.type, addrs: (target.addrs ?? []).join('\n'), params: { ...target.params },
+    addrMap: (target.addrMap ?? []).map(item => ({ ...item })), tls: target.tls
   })
   discoveredSource.value = { target, clusterId }
   if (target.note) ElMessage.warning(target.note)
@@ -807,13 +863,13 @@ onMounted(() => {
 
 .protocol-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
   border-bottom: 1px solid #F4F4F5;
 }
 
 .protocol-tab {
-  min-height: 76px;
-  padding: 14px 18px;
+  min-height: 64px;
+  padding: 10px 12px;
   border: 0;
   border-right: 1px solid #F4F4F5;
   background: #FAFAFA;
@@ -845,8 +901,13 @@ onMounted(() => {
 }
 
 .protocol-tab.active {
-  background: #F4F4F5;
-  box-shadow: inset 0 -3px 0 #E4E4E7;
+  background: var(--el-color-primary-light-9);
+  box-shadow: inset 0 -3px 0 var(--el-color-primary);
+}
+
+.protocol-tab:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -3px;
 }
 
 .probe-form-panel {
@@ -939,6 +1000,7 @@ onMounted(() => {
 }
 
 .action-row {
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 16px;
 }
@@ -1032,7 +1094,15 @@ onMounted(() => {
     align-items: stretch;
   }
 
-  .protocol-tabs,
+  .protocol-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+  }
+
+  .action-row :deep(.el-button) {
+    margin-left: 0;
+  }
+
   .form-grid,
   .result-cards {
     grid-template-columns: 1fr;

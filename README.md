@@ -158,7 +158,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 | 🔔 节点离线主动推送 | **新增**：后台 30 秒自动探测节点状态翻转，WebSocket 实时强提醒桌面弹窗（常驻不消失，需手动关闭） |
 | 📋 离线历史溯源与导出 | **新增**：秒级记录离线开始、恢复时间、持续时长与根因分析（DiskPressure/MemoryPressure/KubeletLost 等），支持按需一键导出 CSV 报表 |
 | 🌐 域名与网络拨测 | SSL 证书有效期倒计时、HTTP 状态码、网络延迟与 DNS 耗时探测 |
-| 🔌 中间件连通性测试 | 后端直连 Redis（单节点 / Cluster / Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch、Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB 和通用 TCP。逐步显示握手、认证、读写、通告地址与清理结果，支持 Kubernetes CRD 发现、地址映射、加密目标和可展开的测试历史。写入测试需要确认当前连接配置 |
+| 🔌 中间件连通性测试 | 后端直连 Redis（单节点 / Cluster / Sentinel）、MySQL、PostgreSQL、Kingbase、Elasticsearch、Kafka、ZooKeeper、RocketMQ、RabbitMQ、MongoDB 和通用 TCP。逐步显示握手、认证、读写、通告地址与清理结果，支持按模式填写连接参数、搜索 Kubernetes 集群和实例、地址映射、加密目标和可展开的测试历史。写入测试需要确认当前连接配置 |
 | 🚨 故障与告警引擎 | 多数据源 PromQL/SQL 自定义规则评估、P0~P3 告警分级、多通道推送与排班路由 |
 
 #### 📈 Nginx 日志分析
@@ -190,6 +190,7 @@ OpsHub 是一个功能强大的**插件化运维管理平台**，采用前后端
 
 详细版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
 
+- **[v2.3.13] (2026-12-17)** — 中间件测试按协议提示连接入口，Redis 模式前置，修复发现窗口集群列表裁切，补充 PVC 快照刷新说明。基于 v2.3.12 仅更新前端。
 - **[v2.3.12] (2026-12-16)** — Kubernetes → 集群巡检新增静默 PVC 容量监控。管理员在「巡检配置」为每个集群关联独立 Prometheus，默认按名称或别名中的中间件、middleware、DBS 纳入，也可手动开关。后台每 5 分钟核对已绑定卷和 kubelet 指标，风险分级与采集缺口在页面汇总，不发弹窗或外部通知。详见[容量监控说明](CHANGELOG.md#v2312)。
 - **[v2.3.11] (2026-12-15)** — 全平台审查补齐管理接口鉴权，修复日志脱敏、SSO 退出、节点 SSH 参数、日志采集测试与 Windows 日志轮转。使用域名或反向代理时，可通过 `server.frontend_url`、`server.external_url` 或 `OPSHUB_PUBLIC_HOST` 明确设置通知链接地址。
 - **[v2.3.10] (2026-12-15)** — 修复中间件写入确认过期、历史与状态不同步、SQL 错误丢失和 TLS/Elasticsearch 结果误判。Kubernetes 发现过滤无法一一对应的 Pod 映射和混合协议路由。

@@ -1336,8 +1336,8 @@ onMounted(() => {
   position: absolute;
   top: -6px;
   right: -6px;
-  background-color: #18181B;
-  color: #18181B;
+  background-color: var(--saas-surface-soft);
+  color: var(--saas-text);
   font-size: 10px;
   font-weight: 600;
   min-width: 16px;
@@ -1356,8 +1356,8 @@ onMounted(() => {
 }
 
 .label-cell:hover .label-count {
-  background-color: #bfa13f;
-  border-color: #bfa13f;
+  background-color: var(--saas-border);
+  border-color: var(--saas-border);
 }
 
 /* 操作按钮 */
@@ -1977,9 +1977,9 @@ onMounted(() => {
 
 .dialog-footer .edit-btn,
 .dialog-footer .save-btn {
-  background: #18181B !important;
-  border-color: #18181B !important;
-  color: #18181B !important;
+  background: var(--saas-brand) !important;
+  border-color: var(--saas-brand) !important;
+  color: var(--saas-on-brand) !important;
   box-shadow: var(--shadow-xs);
 }
 

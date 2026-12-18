@@ -430,8 +430,8 @@ onMounted(loadProviders)
 }
 
 :deep(.black-confirm-button) {
-  background: #18181B !important;
-  border-color: #18181B !important;
-  color: #18181B !important;
+  background: var(--saas-brand) !important;
+  border-color: var(--saas-brand) !important;
+  color: var(--saas-on-brand) !important;
 }
 </style>

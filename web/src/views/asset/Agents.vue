@@ -1008,9 +1008,9 @@ onMounted(() => {
 }
 
 .agent-table :deep(.install-action-btn.el-button) {
-  color: #18181B !important;
-  border-color: #18181B !important;
-  background: #18181B !important;
+  color: var(--saas-on-brand) !important;
+  border-color: var(--saas-brand) !important;
+  background: var(--saas-brand) !important;
 }
 
 .agent-table :deep(.install-action-btn.el-button:hover) {

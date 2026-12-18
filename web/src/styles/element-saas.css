@@ -66,7 +66,7 @@ select {
 }
 
 .el-button--default {
-  background-color: #FFFFFF;
+  background-color: var(--saas-surface);
   border-color: var(--saas-border);
   color: var(--saas-text-secondary);
   box-shadow: var(--saas-shadow-xs);
@@ -79,18 +79,17 @@ select {
   color: var(--saas-text);
 }
 
-.el-button--primary {
+.el-button--primary:where(:not(.is-link, .is-text, .is-plain, .is-disabled)) {
   background-color: var(--saas-brand);
   border-color: var(--saas-brand);
-  color: #FFFFFF;
+  color: var(--saas-on-brand);
   box-shadow: var(--saas-shadow-xs);
 }
 
-.el-button--primary:hover,
-.el-button--primary:focus {
+.el-button--primary:where(:not(.is-link, .is-text, .is-plain, .is-disabled)):is(:hover, :focus) {
   background-color: var(--saas-brand-hover);
   border-color: var(--saas-brand-hover);
-  color: #FFFFFF;
+  color: var(--saas-on-brand);
 }
 
 .el-button--primary.is-plain {
@@ -117,7 +116,7 @@ select {
 .el-select__wrapper,
 .el-textarea__inner {
   border-radius: 6px;
-  background-color: #FFFFFF;
+  background-color: var(--saas-surface);
   box-shadow: 0 0 0 1px var(--saas-border) inset;
   transition: box-shadow 0.14s ease, background-color 0.14s ease;
 }
@@ -250,7 +249,7 @@ select {
 /* Pagination */
 .el-pagination.is-background .el-pager li.is-active {
   background-color: var(--saas-brand);
-  color: #FFFFFF;
+  color: var(--saas-on-brand);
 }
 
 /* Readonly Permission Guard (Preserved) */

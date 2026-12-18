@@ -2535,9 +2535,9 @@ watch(paginatedClusterList, () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #18181B;
-  background: #18181B;
-  border: 1px solid #18181B;
+  color: var(--saas-on-brand);
+  background: var(--saas-brand);
+  border: 1px solid var(--saas-brand);
   font-size: 22px;
   flex-shrink: 0;
 }
@@ -2601,10 +2601,10 @@ watch(paginatedClusterList, () => {
 }
 
 .cluster-form :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-  background: #18181B;
-  border-color: #18181B;
-  color: #18181B;
-  box-shadow: -1px 0 0 0 #18181B;
+  background: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: var(--saas-on-brand);
+  box-shadow: -1px 0 0 0 var(--saas-brand);
 }
 
 .upload-row {
@@ -2618,9 +2618,9 @@ watch(paginatedClusterList, () => {
 }
 
 .upload-row :deep(.el-button) {
-  background: #18181B;
-  border-color: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .upload-row :deep(.el-button:hover),
@@ -2644,9 +2644,9 @@ watch(paginatedClusterList, () => {
   border-radius: 6px;
   font-weight: 700;
   padding: 10px 20px;
-  background: #18181B;
-  border-color: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: var(--shadow-xs);
 }
 

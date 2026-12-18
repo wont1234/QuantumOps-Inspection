@@ -937,8 +937,8 @@ onMounted(async () => {
 
 .attach-btn:hover {
   background: #F4F4F5;
-  border-color: #e5c158;
-  color: #e5c158;
+  border-color: var(--saas-border-strong);
+  color: var(--saas-text);
 }
 
 .attach-btn:disabled {

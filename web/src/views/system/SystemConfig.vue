@@ -949,9 +949,9 @@ onMounted(() => {
   min-width: 112px;
   height: 38px;
   border-radius: 6px;
-  border-color: #18181B !important;
-  background: #18181B !important;
-  color: #18181B !important;
+  border-color: var(--saas-brand) !important;
+  background: var(--saas-brand) !important;
+  color: var(--saas-on-brand) !important;
   font-weight: 600;
   box-shadow: var(--shadow-xs);
 }

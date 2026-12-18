@@ -1961,9 +1961,9 @@ onMounted(() => {
 
 .remote-write-test-btn {
   min-width: 112px;
-  border-color: #18181B !important;
-  background: #18181B !important;
-  color: #18181B !important;
+  border-color: var(--saas-brand) !important;
+  background: var(--saas-brand) !important;
+  color: var(--saas-on-brand) !important;
 }
 
 .remote-write-test-btn:hover,

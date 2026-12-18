@@ -268,9 +268,9 @@ const updatePorts = () => {
 .add-port-section .el-button {
   border-radius: 6px;
   font-weight: 700;
-  background: #18181B;
-  border: 1px solid #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border: 1px solid var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: none;
 }
 

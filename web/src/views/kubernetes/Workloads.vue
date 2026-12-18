@@ -5722,30 +5722,22 @@ onMounted(() => {
 }
 
 .type-tab:hover {
-  background: #333;
-  border-color: #333;
+  background: var(--saas-border);
+  border-color: var(--saas-border);
   transform: translateY(-1px);
 }
 
 .type-tab.active {
-  background: #18181B;
-  color: #18181B;
-  border-color: #E4E4E7;
+  background: var(--saas-surface-soft);
+  color: var(--saas-text);
+  border-color: var(--saas-border-strong);
   box-shadow: var(--shadow-xs);
   font-weight: 600;
 }
 
-.type-tab.active .type-icon {
-  color: #18181B;
-}
-
 .type-icon {
   font-size: 18px;
-  color: #fff;
-}
-
-.type-tab.active .type-icon {
-  color: #18181B;
+  color: inherit;
 }
 
 .type-label {
@@ -5982,7 +5974,7 @@ onMounted(() => {
 }
 
 .add-button:hover {
-  background: #333 !important;
+  background: var(--saas-border) !important;
   transform: translateY(-2px);
   box-shadow: var(--shadow-sm);
 }
@@ -6002,7 +5994,7 @@ onMounted(() => {
 }
 
 .add-button-form:hover {
-  background: #333 !important;
+  background: var(--saas-border) !important;
   transform: translateY(-2px);
   box-shadow: var(--shadow-sm);
 }
@@ -6222,8 +6214,8 @@ onMounted(() => {
   position: absolute;
   top: -6px;
   right: -6px;
-  background-color: #18181B;
-  color: #18181B;
+  background-color: var(--saas-surface-soft);
+  color: var(--saas-text);
   font-size: 10px;
   font-weight: 600;
   min-width: 16px;
@@ -6242,8 +6234,8 @@ onMounted(() => {
 }
 
 .label-cell:hover .label-count {
-  background-color: #bfa13f;
-  border-color: #bfa13f;
+  background-color: var(--saas-border);
+  border-color: var(--saas-border);
 }
 
 /* Pod 数量 */
@@ -6528,8 +6520,8 @@ onMounted(() => {
 
 /* 标签弹窗 */
 .label-dialog :deep(.el-dialog__header) {
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-surface-soft);
+  color: var(--saas-text);
   border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
@@ -6614,8 +6606,8 @@ onMounted(() => {
 
 /* YAML 编辑弹窗 */
 .yaml-dialog :deep(.el-dialog__header) {
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-surface-soft);
+  color: var(--saas-text);
   border-radius: 6px 6px 0 0;
   padding: 20px 24px;
 }
@@ -7890,7 +7882,7 @@ onMounted(() => {
   background: #1e1e1e;
   border-radius: 6px;
   z-index: 10;
-  color: #18181B;
+  color: var(--saas-on-brand);
   font-size: 16px;
   gap: 12px;
 }

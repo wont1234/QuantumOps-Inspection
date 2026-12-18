@@ -296,9 +296,9 @@ onMounted(async () => {
 }
 
 .type-tab.active {
-  background: #18181B;
-  color: #18181B;
-  border: 1px solid #E4E4E7;
+  background: var(--saas-surface-soft);
+  color: var(--saas-text);
+  border: 1px solid var(--saas-border-strong);
   box-shadow: 0 2px 8px rgba(24, 24, 27, 0.12);
 }
 

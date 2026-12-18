@@ -173,9 +173,9 @@ const updateMounts = () => {
   padding: 0 14px;
   font-weight: 700;
   border-radius: 6px;
-  background: #18181B;
-  border: 1px solid #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border: 1px solid var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: none;
 }
 

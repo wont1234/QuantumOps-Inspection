@@ -654,10 +654,10 @@ const updateEnvs = () => {
 .env-header .el-button {
   height: 32px;
   padding: 0 14px;
-  background: #18181B;
-  border: 1px solid #18181B;
+  background: var(--saas-brand);
+  border: 1px solid var(--saas-brand);
   border-radius: 6px;
-  color: #18181B;
+  color: var(--saas-on-brand);
   font-weight: 700;
   box-shadow: none;
 }

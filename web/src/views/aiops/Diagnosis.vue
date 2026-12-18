@@ -737,9 +737,9 @@ onUnmounted(() => {
 }
 
 .mode-item.active {
-  border-color: #18181B;
-  background: #18181B;
-  color: #18181B;
+  border-color: var(--saas-brand);
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .mode-item small {
@@ -865,9 +865,9 @@ onUnmounted(() => {
 }
 
 .object-type-chip.active {
-  background: #18181B;
-  border-color: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: var(--shadow-xs);
 }
 
@@ -913,8 +913,8 @@ onUnmounted(() => {
 }
 
 .host-option.diagnosing .host-avatar {
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .host-avatar {
@@ -1036,8 +1036,8 @@ onUnmounted(() => {
   width: 42px;
   height: 42px;
   border-radius: 6px;
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   display: flex;
   align-items: center;
   justify-content: center;

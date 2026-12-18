@@ -1821,7 +1821,7 @@
   .notice-object-page,
   .notice-template-page,
   .duty-page
-) .el-button--primary {
+) .el-button--primary:where(:not(.is-link, .is-text, .is-plain, .is-disabled)) {
   --el-button-bg-color: #000;
   --el-button-border-color: #000;
   --el-button-hover-bg-color: #000;
@@ -2475,7 +2475,7 @@
   .notice-template-page,
   .duty-page,
   .alert-logs-container
-) .el-button--primary {
+) .el-button--primary:where(:not(.is-link, .is-text, .is-plain, .is-disabled)) {
   --el-button-bg-color: var(--saas-text);
   --el-button-border-color: var(--saas-text);
   --el-button-hover-bg-color: var(--saas-text);

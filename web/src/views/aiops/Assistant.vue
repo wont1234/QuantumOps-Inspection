@@ -846,8 +846,8 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 26px;
   border-radius: 6px;
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: var(--shadow-xs);
   margin-bottom: 18px;
 }
@@ -929,9 +929,9 @@ onBeforeUnmount(() => {
   height: 34px;
   padding: 0;
   border-radius: 6px;
-  background: #18181B;
-  border-color: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  border-color: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .session-list-wrap {
@@ -988,9 +988,9 @@ onBeforeUnmount(() => {
 }
 
 .session-item.active {
-  border-color: #18181B;
-  background: #18181B;
-  color: #18181B;
+  border-color: var(--saas-brand);
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: var(--shadow-xs);
 }
 
@@ -1100,8 +1100,8 @@ onBeforeUnmount(() => {
   width: 38px;
   height: 38px;
   border-radius: 6px;
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1218,9 +1218,9 @@ onBeforeUnmount(() => {
 
 .continue-button {
   flex: 0 0 auto;
-  border-color: #18181B;
-  background: #18181B;
-  color: #18181B;
+  border-color: var(--saas-brand);
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .answer-actions {
@@ -1248,9 +1248,9 @@ onBeforeUnmount(() => {
 }
 
 .answer-action-button.primary {
-  border-color: #18181B;
-  background: #18181B;
-  color: #18181B;
+  border-color: var(--saas-brand);
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
 }
 
 .answer-action-button.primary:hover {

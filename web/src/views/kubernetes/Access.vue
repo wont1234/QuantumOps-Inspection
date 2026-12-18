@@ -453,37 +453,37 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.3s ease;
   white-space: nowrap;
-  color: #e0e0e0;
+  color: var(--saas-text);
   font-size: 14px;
   user-select: none;
 }
 
 .type-tab:hover {
-  background: #333;
-  border-color: #333;
+  background: var(--saas-border);
+  border-color: var(--saas-border);
   transform: translateY(-1px);
 }
 
 .type-tab.active {
-  background: #18181B;
-  color: #18181B;
-  border-color: #E4E4E7;
+  background: var(--saas-surface-soft);
+  color: var(--saas-text);
+  border-color: var(--saas-border-strong);
   box-shadow: var(--shadow-xs);
   font-weight: 600;
 }
 
 .type-tab.active .type-icon {
-  color: #18181B;
+  color: inherit;
 }
 
 .type-icon {
   font-size: 18px;
-  color: #18181B;
+  color: inherit;
   transition: color 0.3s ease;
 }
 
 .type-tab:not(.active) .type-icon {
-  color: #18181B;
+  color: inherit;
 }
 
 .type-label {

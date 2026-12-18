@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2319"></a>
+## ⚡ [v2.3.19] - 2026-12-18
+
+### ⚡ 优化与修复
+- 修复集群注册、工作负载、监控数据源、故障中心、智能助手、资产管理和系统配置等页面的文字对比度。深色主按钮使用白字，浅色标签、计数和弹窗标题使用深色文字。链接、文字、朴素和禁用按钮保留各自的样式。
+- 用 Chromium 加载生产构建样式，在 22 个控件样例上检查默认、悬停和聚焦状态，66 项文字对比度均达到 4.5∶1。
+
+### 🛠️ 构建与部署
+- 开发机执行 `python scripts/delta/build_web.py <旧版web-dist目录> web/dist opshub-web-2.3.18-2.3.19.tar.gz`。仅支持首页变化和新增资源，不覆盖同名不同内容的静态文件。
+- Linux 在独立目录解压，执行 `bash web-delta/update.sh check` 核对 v2.3.18 首页和复用资源，再执行 `bash web-delta/update.sh`。保留解压目录，必要时执行 `bash web-delta/update.sh rollback` 恢复旧首页。无需重启服务，浏览器强制刷新后生效。后端版本号不变。
+
 <a id="v2318"></a>
 ## ✨ [v2.3.18] - 2026-12-18
 

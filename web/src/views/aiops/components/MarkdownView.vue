@@ -298,8 +298,8 @@ const html = computed(() => renderMarkdown(props.content))
   height: 24px;
   margin-top: 0;
   border-radius: 9px;
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   font-size: 12px;
   font-weight: 900;
   line-height: 1;

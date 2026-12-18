@@ -246,10 +246,10 @@ const emit = defineEmits<{
 .affinity-action-buttons :deep(.el-button) {
   height: 36px;
   padding: 0 16px;
-  border: 1px solid #18181B;
+  border: 1px solid var(--saas-brand);
   border-radius: 6px;
-  background: #18181B;
-  color: #18181B;
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   font-weight: 700;
   box-shadow: none;
 }

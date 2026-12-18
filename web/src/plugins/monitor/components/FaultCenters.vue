@@ -752,9 +752,9 @@ onMounted(loadAll)
 }
 
 :deep(.severity-picker .el-checkbox-button.is-checked .el-checkbox-button__inner) {
-  border-color: #18181B;
-  background: #18181B;
-  color: #18181B;
+  border-color: var(--saas-brand);
+  background: var(--saas-brand);
+  color: var(--saas-on-brand);
   box-shadow: none;
 }
 

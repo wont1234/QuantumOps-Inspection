@@ -521,8 +521,8 @@ defineExpose({
   position: absolute;
   top: -6px;
   right: -6px;
-  background-color: #18181B;
-  color: #18181B;
+  background-color: var(--saas-surface-soft);
+  color: var(--saas-text);
   font-size: 10px;
   font-weight: 600;
   min-width: 16px;
@@ -541,7 +541,7 @@ defineExpose({
 }
 
 .label-cell:hover .label-count {
-  background-color: #bfa13f;
+  background-color: var(--saas-border);
 }
 
 .action-btn {

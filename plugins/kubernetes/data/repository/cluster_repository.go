@@ -24,6 +24,7 @@ import (
 	"crypto/cipher"
 	"encoding/base64"
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 	"k8s.io/client-go/kubernetes"
@@ -126,6 +127,14 @@ func (r *ClusterRepository) TestConnection(cluster *models.Cluster) (*kubernetes
 	// 从 kubeConfig 创建配置
 	config, err := clientcmd.RESTConfigFromKubeConfig([]byte(kubeConfig))
 	if err != nil {
+		// 仅解释当前上下文，未选中的节点用户不参与本次连接。
+		if raw, parseErr := clientcmd.Load([]byte(kubeConfig)); parseErr == nil {
+			if ctx := raw.Contexts[raw.CurrentContext]; ctx != nil {
+				if user := raw.AuthInfos[ctx.AuthInfo]; user != nil && (user.ClientCertificate != "" || user.ClientKey != "") {
+					return nil, "", fmt.Errorf("上下文 %q 的用户 %q 引用了本地证书或私钥路径，路径解析发生在平台服务器。请核对身份并使用内嵌凭据。%w", raw.CurrentContext, ctx.AuthInfo, err)
+				}
+			}
+		}
 		return nil, "", err
 	}
 

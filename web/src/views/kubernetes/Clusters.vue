@@ -302,32 +302,16 @@
 
           <!-- KubeConfig 方式 -->
           <template v-if="authType === 'config'">
-            <el-alert
-              v-if="isEdit"
-              title="配置信息"
-              type="info"
-              :closable="false"
-              style="margin-bottom: 12px"
-            >
-              <template #default>
-                <div style="font-size: 12px;">
-                  <p style="margin: 0 0 8px 0;">
-                    <strong>当前集群配置信息：</strong>
-                  </p>
-                  <ul style="margin: 0; padding-left: 20px;">
-                    <li>API Endpoint: {{ clusterForm.apiEndpoint || '未配置' }}</li>
-                    <li>服务商: {{ clusterForm.provider ? getProviderText(clusterForm.provider) : '未配置' }}</li>
-                    <li>区域: {{ clusterForm.region || '未配置' }}</li>
-                  </ul>
-                  <p style="margin: 8px 0 0 0; color: #111827;">
-                    💡 下方显示的是当前的 KubeConfig 配置，您可以直接编辑或上传新文件替换
-                  </p>
-                </div>
-              </template>
-            </el-alert>
+            <div class="mb-3 break-all rounded-md bg-slate-50 p-3 text-sm text-slate-700" aria-live="polite">
+              <strong>{{ readingConfig ? '正在读取文件…' : configSource }}</strong>
+              <div v-if="!readingConfig && configPreview" class="mt-1">
+                {{ configPreview.summary }}
+                <p v-if="configPreview.warning" class="mt-1 text-amber-700">{{ configPreview.warning }}</p>
+              </div>
+            </div>
             <el-form-item label="配置内容" prop="kubeConfig">
               <div class="upload-row">
-                <el-button size="small" @click="handleUploadKubeConfig">
+                <el-button size="small" :disabled="submitLoading" @click="handleUploadKubeConfig">
                   <el-icon><Upload /></el-icon>
                   上传 KubeConfig 文件
                 </el-button>
@@ -347,7 +331,8 @@
                   class="code-textarea"
                   :placeholder="isEdit ? '' : '请粘贴 KubeConfig 文件内容或点击上方按钮上传'"
                   spellcheck="false"
-                  @input="updateLineCount"
+                  @input="onConfigInput"
+                  :readonly="readingConfig || submitLoading"
 
                 ></textarea>
               </div>
@@ -436,7 +421,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" class="cluster-submit-button" @click="handleSubmit" :loading="submitLoading">
+          <el-button type="primary" class="cluster-submit-button" :disabled="readingConfig" @click="handleSubmit" :loading="submitLoading">
             {{ isEdit ? '保存' : '注册集群' }}
           </el-button>
         </div>
@@ -639,7 +624,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, watch } from 'vue'
+import { load as parseYaml, JSON_SCHEMA } from 'js-yaml'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
@@ -669,7 +655,6 @@ import {
   createCluster,
   updateCluster,
   deleteCluster,
-  testClusterConnection,
   getClusterDetail,
   getClusterConfig,
   generateKubeConfig,
@@ -707,7 +692,6 @@ const loading = ref(false)
 const dialogVisible = ref(false)
 const configDialogVisible = ref(false)
 const authorizeDialogVisible = ref(false)
-const showRoleBindingDialog = ref(false)
 const activeAuthTab = ref('connection')
 const credentialLoading = ref(false)
 const revokeLoading = ref(false)
@@ -759,6 +743,31 @@ const clusterForm = reactive({
   description: ''
 })
 
+let configGeneration = 0
+const readingConfig = ref(false)
+const configSource = ref('粘贴或上传 KubeConfig')
+const configPreview = computed(() => {
+  if (!clusterForm.kubeConfig.trim()) return
+  try {
+    const doc = parseYaml(clusterForm.kubeConfig, { schema: JSON_SCHEMA }) as any
+    const name = doc?.['current-context']
+    const ctx = name && doc.contexts?.find((entry: any) => entry?.name === name)?.context
+    if (!ctx || typeof name !== 'string') throw new Error()
+    const user = doc.users?.find((entry: any) => entry?.name === ctx.user)?.user
+    const cluster = doc.clusters?.find((entry: any) => entry?.name === ctx.cluster)?.cluster
+    const files = [user?.['client-certificate'], user?.['client-key'], cluster?.['certificate-authority'], user?.tokenFile].some(Boolean)
+    const identity = typeof ctx.user === 'string' ? ctx.user : ''
+    const source = files ? '本地文件路径' : user?.['client-certificate-data'] ? '内嵌证书' : user?.token ? '内嵌令牌' : '其他认证'
+    return {
+      summary: `当前上下文 ${name} · 用户 ${identity || '未指定'} · ${source}`,
+      warning: [identity.startsWith('system:node:') ? '当前选中节点用户，请核对是否应使用管理凭据。' : '',
+        files ? '文件路径由平台服务器读取。请使用内嵌凭据，确认身份后再保存。' : ''].join('').trim()
+    }
+  } catch {
+    return { summary: '暂时无法识别当前上下文', warning: '请检查 YAML 和 current-context，最终以服务端解析为准。' }
+  }
+})
+
 const rules = {
   name: [{ required: true, message: '请输入集群名称', trigger: 'blur' }],
   kubeConfig: [
@@ -766,9 +775,8 @@ const rules = {
       required: true,
       message: '请输入 KubeConfig',
       trigger: 'blur',
-      validator: (rule: any, value: any, callback: any) => {
-        // 新增模式必须填写，编辑模式可以留空
-        if (!isEdit.value && authType.value === 'config' && !value) {
+      validator: (_rule: any, value: any, callback: any) => {
+        if (authType.value === 'config' && !value?.trim()) {
           callback(new Error('请输入 KubeConfig'))
         } else {
           callback()
@@ -781,9 +789,8 @@ const rules = {
       required: true,
       message: '请输入 API Endpoint',
       trigger: 'blur',
-      validator: (rule: any, value: any, callback: any) => {
-        // 新增模式必须填写，编辑模式可以留空
-        if (!isEdit.value && authType.value === 'token' && !value) {
+      validator: (_rule: any, value: any, callback: any) => {
+        if (authType.value === 'token' && !value?.trim()) {
           callback(new Error('请输入 API Endpoint'))
         } else {
           callback()
@@ -796,9 +803,8 @@ const rules = {
       required: true,
       message: '请输入 Token',
       trigger: 'blur',
-      validator: (rule: any, value: any, callback: any) => {
-        // 新增模式必须填写，编辑模式可以留空
-        if (!isEdit.value && authType.value === 'token' && !value) {
+      validator: (_rule: any, value: any, callback: any) => {
+        if (authType.value === 'token' && !value?.trim()) {
           callback(new Error('请输入 Token'))
         } else {
           callback()
@@ -925,6 +931,7 @@ const handleReset = () => {
 
 // 注册集群
 const handleRegister = () => {
+  ++configGeneration
   isEdit.value = false
   kubeConfigEditable.value = true
   dialogVisible.value = true
@@ -937,6 +944,7 @@ const handleViewDetail = (row: Cluster) => {
 
 // 编辑集群
 const handleEdit = async (row: Cluster) => {
+  const generation = ++configGeneration
   isEdit.value = true
   editClusterId.value = row.id
   kubeConfigEditable.value = true
@@ -944,6 +952,8 @@ const handleEdit = async (row: Cluster) => {
   try {
     // 获取现有的 kubeconfig 内容
     const config = await getClusterConfig(row.id)
+    if (generation !== configGeneration) return
+    configSource.value = '已保存的配置'
 
     // 填充表单数据
     Object.assign(clusterForm, {
@@ -960,6 +970,8 @@ const handleEdit = async (row: Cluster) => {
     // 更新行号
     updateLineCount()
   } catch (error: any) {
+    if (generation !== configGeneration) return
+    configSource.value = '读取已保存配置失败，请重新上传'
     ElMessage.error(error.response?.data?.message || '获取集群配置失败')
     // 即使失败也打开对话框，但不显示配置
     Object.assign(clusterForm, {
@@ -1293,35 +1305,44 @@ const handleUploadKubeConfig = () => {
   fileInputRef.value?.click()
 }
 
-// 处理文件选择
-const handleFileChange = (event: Event) => {
+const onConfigInput = () => {
+  configSource.value = '手动输入的配置'
+  updateLineCount()
+}
+
+// 文件读取期间禁止提交，切换文件或关闭对话框后丢弃过期结果。
+const handleFileChange = async (event: Event) => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
-
   if (!file) return
-
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    const content = e.target?.result as string
-    clusterForm.kubeConfig = content
-    updateLineCount()
-    ElMessage.success('文件读取成功')
-  }
-  reader.onerror = () => {
-    ElMessage.error('文件读取失败')
-  }
-  reader.readAsText(file)
-
-  // 清空 input value，允许重复上传同一文件
   target.value = ''
+  const generation = ++configGeneration
+  readingConfig.value = true
+  clusterForm.kubeConfig = ''
+  try {
+    const content = await file.text()
+    if (generation !== configGeneration) return
+    if (!content.trim()) throw new Error()
+    clusterForm.kubeConfig = content
+    configSource.value = `已选择文件 · ${file.name}`
+    formRef.value?.clearValidate('kubeConfig')
+  } catch {
+    if (generation === configGeneration) configSource.value = '文件为空或读取失败，请重新选择'
+  } finally {
+    if (generation === configGeneration) {
+      readingConfig.value = false
+      updateLineCount()
+    }
+  }
 }
 
 // 提交表单
 const handleSubmit = async () => {
-  if (!formRef.value) return
+  if (!formRef.value || readingConfig.value || submitLoading.value) return
+  const generation = configGeneration
 
   await formRef.value.validate(async (valid) => {
-    if (valid) {
+    if (valid && generation === configGeneration && !readingConfig.value && !submitLoading.value) {
       submitLoading.value = true
       try {
         let kubeConfig = clusterForm.kubeConfig
@@ -1403,7 +1424,7 @@ const handleSubmit = async () => {
           }
         }
 
-        dialogVisible.value = false
+        if (generation === configGeneration) dialogVisible.value = false
         loadClusters()
       } catch (error: any) {
         ElMessage.error(error.response?.data?.message || '操作失败')
@@ -1439,28 +1460,6 @@ users:
   user:
     token: ${token}
 `
-}
-
-// 测试连接
-const handleTestConnection = async (row: Cluster) => {
-  const loadingMsg = ElMessage.info({
-    message: '正在测试连接...',
-    duration: 0,
-    type: 'info'
-  })
-
-  try {
-    const result = await testClusterConnection(row.id)
-    loadingMsg.close()
-
-    // 重新加载列表以更新节点数
-    await loadClusters()
-
-    ElMessage.success(`连接成功！版本: ${result.version}`)
-  } catch (error: any) {
-    loadingMsg.close()
-    ElMessage.error(error.response?.data?.message || '连接失败')
-  }
 }
 
 // 删除集群
@@ -1752,6 +1751,10 @@ const handleCopyKubeConfig = async () => {
 
 // 关闭对话框
 const handleDialogClose = () => {
+  ++configGeneration
+  readingConfig.value = false
+  configSource.value = '粘贴或上传 KubeConfig'
+  lineCount.value = 1
   formRef.value?.resetFields()
   Object.assign(clusterForm, {
     name: '',

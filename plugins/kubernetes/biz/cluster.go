@@ -90,7 +90,7 @@ func (b *ClusterBiz) CreateCluster(ctx context.Context, req *CreateClusterReques
 
 	clientset, version, err := b.repo.TestConnection(testCluster)
 	if err != nil {
-		return nil, fmt.Errorf("测试集群连接失败: %w", err)
+		return nil, fmt.Errorf("提交的配置测试失败: %w", err)
 	}
 	_ = clientset
 
@@ -170,9 +170,12 @@ func (b *ClusterBiz) UpdateCluster(ctx context.Context, id uint, req *UpdateClus
 	// 测试连接
 	clientset, version, err := b.repo.TestConnection(cluster)
 	if err != nil {
-		// 连接失败，更新状态为失败
+		// 未保存的候选配置不能改变现有连接状态。
+		if req.KubeConfig != "" {
+			return nil, fmt.Errorf("提交的配置测试失败，已保留原配置: %w", err)
+		}
 		b.repo.UpdateStatus(id, models.ClusterStatusFailed)
-		return nil, fmt.Errorf("测试集群连接失败: %w", err)
+		return nil, fmt.Errorf("已保存配置测试失败: %w", err)
 	}
 	_ = clientset
 
@@ -226,7 +229,7 @@ func (b *ClusterBiz) TestClusterConnection(ctx context.Context, id uint) (string
 	if err != nil {
 		// 更新状态为失败
 		b.repo.UpdateStatus(id, models.ClusterStatusFailed)
-		return "", fmt.Errorf("连接失败: %w", err)
+		return "", fmt.Errorf("已保存配置测试失败: %w", err)
 	}
 
 	// 更新状态和版本

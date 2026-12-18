@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="delta2317"></a>
+## [v2.3.17 差分更新工具] - 2026-12-18
+
+### ✨ 新增功能
+- 开发机使用 Python 3 和 Go 生成 Linux ARM64 离线差分包。旧版与新版分别传入含 release-pack 的 ZIP 或已解压的 release-pack 目录。必须保留原始包，同版本重编译可能改变校验值。
+
+```powershell
+python scripts/delta/build.py old.zip new.zip update.tar.gz
+```
+
+### ⚡ 优化与修复
+- 按内容对齐后端二进制并压缩差值，仅携带变化的静态文件。保留服务器上传目录和旧版静态资源。生成时执行还原校验。
+- 仅支持标准安装路径 /opt/opshub/bin/opshub 和系统服务 opshub。前端比对 /usr/share/nginx/html 和 /usr/local/nginx/html 下的首页，仅更新匹配的目录。请先确认实际 Nginx 站点路径。
+
+### 🛠️ 构建与部署
+- 将差分包放在 /tmp，使用 root 在空目录解压，预检成功后更新。需要 Bash、tar、gzip、flock、cmp、sha256sum 和常规 Linux 工具。目标机无需 Python、Go、Git 或联网。解压和还原各需容纳一个后端文件。
+- 更新时保留备份并打印回滚命令，服务启动失败时自动尝试恢复。保留本次解压目录以备手动回滚。预检不匹配时请改用对应基线的补丁或原前后端包。
+
+```bash
+set -e
+work=$(mktemp -d /tmp/opshub.XXXXXXXX)
+tar -xzf /tmp/update.tar.gz -C "$work"
+bash "$work/delta/update.sh" check
+bash "$work/delta/update.sh"
+```
+
 <a id="v2317"></a>
 ## ✨ [v2.3.17] - 2026-12-18
 

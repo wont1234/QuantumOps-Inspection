@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -19,37 +18,14 @@ import (
 type capacityQuery func(context.Context, string) ([]promSample, error)
 
 func capacityPromService(items []v1.Service) (string, error) {
-	var endpoint string
-	for _, s := range items {
-		name := strings.ToLower(s.Name)
-		if s.Spec.Type == v1.ServiceTypeExternalName || s.Spec.ClusterIP == "" || s.Spec.ClusterIP == "None" || len(s.Spec.Selector) == 0 {
-			continue
-		}
-		if !strings.Contains(name, "prometheus") && s.Labels["app.kubernetes.io/name"] != "prometheus" {
-			continue
-		}
-		if strings.Contains(name, "operator") || strings.Contains(name, "exporter") || strings.Contains(name, "alertmanager") || strings.Contains(name, "adapter") {
-			continue
-		}
-		for _, p := range s.Spec.Ports {
-			if p.Protocol == v1.ProtocolUDP || p.Protocol == v1.ProtocolSCTP || p.Port != 9090 && p.Port != 80 && p.Port != 443 {
-				continue
-			}
-			protocol := "http"
-			if p.Port == 443 || strings.HasPrefix(p.Name, "https") {
-				protocol = "https"
-			}
-			key := fmt.Sprintf("/api/v1/namespaces/%s/services/%s:%s:%s/proxy/api/v1/query", s.Namespace, protocol, s.Name, p.Name)
-			if endpoint != "" && key != endpoint {
-				return "", errors.New("多个 Prometheus 入口，请手动关联")
-			}
-			endpoint = key
-		}
-	}
-	if endpoint == "" {
+	candidates := promEndpoints(items)
+	if len(candidates) == 0 {
 		return "", errors.New("未发现集群内 Prometheus，请手动关联")
 	}
-	return endpoint, nil
+	if len(candidates) > 1 {
+		return "", errors.New("多个 Prometheus 入口，请手动关联")
+	}
+	return candidates[0].Key + "/api/v1/query", nil
 }
 
 func clusterCapacityQuery(ctx context.Context, client kubernetes.Interface) (capacityQuery, error) {

@@ -249,6 +249,7 @@ func (h *DataSourceHandler) CreateDataSource(c *gin.Context) {
 		return
 	}
 
+	req.RegisteredClusterID = nil
 	normalizeDataSource(&req)
 	if req.Type == opsHubLogDataSourceType {
 		c.JSON(http.StatusBadRequest, gin.H{"code": http.StatusBadRequest, "message": "OpsHub 内置日志数据源由日志中心自动维护"})
@@ -290,6 +291,22 @@ func (h *DataSourceHandler) UpdateDataSource(c *gin.Context) {
 		return
 	}
 
+	if dataSource.RegisteredClusterID != nil {
+		if !h.promAdmin(c) {
+			return
+		}
+		if req.URL != dataSource.URL || req.Type != dataSource.Type || req.Name != dataSource.Name {
+			c.JSON(400, gin.H{"code": 400, "message": "集群同步数据源仅支持启停"})
+			return
+		}
+		if err := h.db.Model(&dataSource).Update("enabled", req.Enabled).Error; err != nil {
+			c.JSON(500, gin.H{"code": 500, "message": "更新失败"})
+			return
+		}
+		invalidateClusterNodesCache()
+		c.JSON(200, gin.H{"code": 0, "data": dataSource})
+		return
+	}
 	normalizeDataSource(&req)
 	if err := validateDataSource(&req); err != nil {
 		c.JSON(400, gin.H{"code": 400, "message": err.Error()})
@@ -341,6 +358,10 @@ func (h *DataSourceHandler) DeleteDataSource(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"code": http.StatusNotFound, "message": "数据源不存在"})
 		return
 	}
+	if datasource.RegisteredClusterID != nil {
+		h.deleteRegistered(c, id)
+		return
+	}
 	if datasource.Type == opsHubLogDataSourceType {
 		c.JSON(http.StatusBadRequest, gin.H{"code": http.StatusBadRequest, "message": "OpsHub 内置日志数据源不能在监控中心删除"})
 		return
@@ -368,7 +389,7 @@ func (h *DataSourceHandler) TestDataSource(c *gin.Context) {
 	if err != nil {
 		dataSource.Status = "abnormal"
 		dataSource.LastError = err.Error()
-		_ = h.db.Save(dataSource).Error
+		_ = h.db.Model(dataSource).Select("status", "last_test_at", "last_error").Updates(dataSource).Error
 		c.JSON(200, gin.H{
 			"code":    0,
 			"message": "测试完成",
@@ -383,7 +404,7 @@ func (h *DataSourceHandler) TestDataSource(c *gin.Context) {
 
 	dataSource.Status = "normal"
 	dataSource.LastError = ""
-	_ = h.db.Save(dataSource).Error
+	_ = h.db.Model(dataSource).Select("status", "last_test_at", "last_error").Updates(dataSource).Error
 	c.JSON(200, gin.H{
 		"code":    0,
 		"message": "测试成功",
@@ -683,6 +704,10 @@ func validateRemoteWriteConfig(ds *model.DataSource) error {
 }
 
 func (h *DataSourceHandler) testDataSource(ctx context.Context, ds *model.DataSource) error {
+	if ds.RegisteredClusterID != nil {
+		_, _, err := h.doDataSourceRequest(ctx, ds, http.MethodGet, "/api/v1/query", map[string]string{"query": "vector(1)"}, nil)
+		return err
+	}
 	switch ds.Type {
 	case "prometheus", "victoriametrics", "alertmanager":
 		if strings.Contains(strings.ToLower(ds.URL), "alertmanager") || strings.Contains(strings.ToLower(ds.Name), "alertmanager") || ds.Type == "alertmanager" {
@@ -1001,6 +1026,9 @@ func (h *DataSourceHandler) doDataSourceRequest(ctx context.Context, ds *model.D
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	if ds.RegisteredClusterID != nil {
+		return h.registeredQuery(reqCtx, ds, method, path, params)
+	}
 	var req *http.Request
 	var err error
 	var client *http.Client
@@ -1104,6 +1132,14 @@ func (h *DataSourceHandler) doDataSourceRequest(ctx context.Context, ds *model.D
 			return nil, 0, err
 		}
 		client = newMonitorHTTPClient(timeout, ds.SkipTLSVerify || ds.UseKubeProxy || strings.Contains(ds.URL, "/api/v1/namespaces/"))
+	}
+	// 首次请求也要携带 PromQL、时间范围等参数，不能只在 404 重试时追加。
+	if len(params) > 0 {
+		q := req.URL.Query()
+		for k, v := range params {
+			q.Set(k, v)
+		}
+		req.URL.RawQuery = q.Encode()
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -9583,16 +9619,16 @@ type NodeStatusDetail struct {
 }
 
 type ClusterNodeGroup struct {
-	Cluster     string             `json:"cluster"`
-	OnlineCount int                `json:"onlineCount"`
-	OfflineCount int               `json:"offlineCount"`
-	Nodes       []NodeStatusDetail `json:"nodes"`
+	Cluster      string             `json:"cluster"`
+	OnlineCount  int                `json:"onlineCount"`
+	OfflineCount int                `json:"offlineCount"`
+	Nodes        []NodeStatusDetail `json:"nodes"`
 }
 
 func getDSClusterDisplayName(ds *model.DataSource) string {
 	clusterName := strings.TrimSpace(ds.ClusterName)
 	dsName := strings.TrimSpace(ds.Name)
-	
+
 	if clusterName != "" && dsName != "" && clusterName != dsName {
 		return fmt.Sprintf("%s (%s)", clusterName, dsName)
 	}
@@ -10216,4 +10252,3 @@ func (h *DataSourceHandler) ExportNodeOfflineEventsCSV(c *gin.Context) {
 	c.Header("Content-Type", "text/csv; charset=utf-8")
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
 }
-

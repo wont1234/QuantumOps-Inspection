@@ -5,6 +5,7 @@ export type DataSourceAuthType = 'none' | 'basic' | 'bearer'
 export type ProbeProtocol = 'http' | 'icmp' | 'tcp' | 'ssl'
 
 export interface MonitorDataSource {
+  registeredClusterId?: number
   id?: number
   name: string
   type: DataSourceType
@@ -35,6 +36,39 @@ export interface MonitorDataSource {
   description?: string
   createdAt?: string
   updatedAt?: string
+}
+
+export interface RegisteredCluster {
+  id: number
+  name: string
+  monitorDatasourceId?: number
+  status: number
+}
+
+export interface PromEndpoint {
+  key: string
+  namespace: string
+  service: string
+  port: number
+}
+
+export interface PromSyncResult {
+  state: 'ready' | 'synced' | 'empty' | 'failed' | 'bound'
+  message: string
+  options: PromEndpoint[] | null
+}
+
+const syncURL = '/api/v1/plugins/monitor/datasources/registered-prometheus'
+
+export function registeredPromClusters(signal: AbortSignal) {
+  return request<RegisteredCluster[]>({ url: syncURL, method: 'get', signal, headers: { 'X-Silent-Error': '1' } })
+}
+
+export function syncRegisteredProm(id: number, signal: AbortSignal, endpoint?: PromEndpoint) {
+  return request<PromSyncResult>({
+    url: syncURL, method: 'post', signal, headers: { 'X-Silent-Error': '1' },
+    data: { id, apply: !!endpoint, key: endpoint?.key, port: endpoint?.port }
+  })
 }
 
 export interface DiscoverPrometheusPayload {

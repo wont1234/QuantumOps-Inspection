@@ -224,6 +224,9 @@ func (s *InspectionService) bindBestDatasource(ctx context.Context, cluster k8sm
 	bestHits := 0
 	tiedNames := []string{}
 	for index, snapshot := range snapshots {
+		if id := snapshot.datasource.RegisteredClusterID; id != nil && *id != cluster.ID {
+			continue
+		}
 		if snapshot.err != nil {
 			continue
 		}

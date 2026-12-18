@@ -11,6 +11,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <PromClusterSync v-if="isClusterAdmin" @updated="loadData" />
         <el-button type="primary" @click="handleAdd">
           <el-icon><Plus /></el-icon>
           新增数据源
@@ -102,7 +103,12 @@
         class="modern-table"
         :header-cell-style="{ background: '#fafbfc', color: '#606266', fontWeight: '600' }"
       >
-        <el-table-column label="名称" prop="name" min-width="180" show-overflow-tooltip />
+        <el-table-column label="名称" prop="name" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ row.name }}
+            <div v-if="row.registeredClusterId" class="text-xs text-slate-500">集群同步 · {{ row.kubeNamespace }}</div>
+          </template>
+        </el-table-column>
 
         <el-table-column label="类型" width="150" align="center">
           <template #default="{ row }">
@@ -148,7 +154,7 @@
 
         <el-table-column label="启用" width="90" align="center">
           <template #default="{ row }">
-            <el-switch v-model="row.enabled" @change="handleEnabledChange(row)" />
+            <el-switch v-model="row.enabled" :disabled="!!row.registeredClusterId && !isClusterAdmin" @change="handleEnabledChange(row)" />
           </template>
         </el-table-column>
 
@@ -165,12 +171,12 @@
                   <el-icon><View /></el-icon>
                 </el-button>
               </el-tooltip>
-              <el-tooltip content="编辑" placement="top">
+              <el-tooltip v-if="!row.registeredClusterId" content="编辑" placement="top">
                 <el-button link class="action-btn action-edit" @click="handleEdit(row)">
                   <el-icon><Edit /></el-icon>
                 </el-button>
               </el-tooltip>
-              <el-tooltip content="删除" placement="top">
+              <el-tooltip v-if="!row.registeredClusterId || isClusterAdmin" content="删除" placement="top">
                 <el-button link class="action-btn action-delete" @click="handleDelete(row)">
                   <el-icon><Delete /></el-icon>
                 </el-button>
@@ -601,6 +607,8 @@
 </template>
 
 <script setup lang="ts">
+import PromClusterSync from './PromClusterSync.vue'
+import { useUserStore } from '@/stores/user'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -664,6 +672,11 @@ interface DataSourceForm {
   description: string
 }
 
+const userStore = useUserStore()
+const isClusterAdmin = computed(() => {
+  const roles = userStore.userInfo?.roles
+  return Array.isArray(roles) && roles.some(role => role.code === 'admin')
+})
 const discoveringProm = ref(false)
 
 const handleDiscoverPrometheus = async () => {
@@ -1458,7 +1471,7 @@ const clipText = (value: string, max = 80) => value.length > max ? `${value.slic
 
 const handleDelete = async (row: MonitorDataSource) => {
   if (!row.id) return
-  await ElMessageBox.confirm(`确定删除数据源「${row.name}」吗？`, '删除确认', {
+  await ElMessageBox.confirm(`确定删除数据源「${row.name}」吗？${row.registeredClusterId ? "同时解除对应巡检关联。" : ""}`, '删除确认', {
     type: 'warning',
     confirmButtonText: '删除',
     cancelButtonText: '取消'
@@ -1533,6 +1546,8 @@ onMounted(() => {
   color: #71717A;
   font-size: 13px;
 }
+
+.header-actions { flex-wrap: wrap; }
 
 .header-actions,
 .search-inputs,

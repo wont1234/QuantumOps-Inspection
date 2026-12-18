@@ -4,6 +4,7 @@ import "time"
 
 // DataSource stores external observability backends such as Prometheus, Loki, VictoriaMetrics, and Elasticsearch.
 type DataSource struct {
+	RegisteredClusterID      *uint      `gorm:"column:registered_cluster_id;uniqueIndex" json:"registeredClusterId,omitempty"`
 	ID                       uint       `gorm:"primarykey" json:"id"`
 	Name                     string     `gorm:"type:varchar(100);not null" json:"name"`
 	Type                     string     `gorm:"type:varchar(32);not null;index" json:"type"`

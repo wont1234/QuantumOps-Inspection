@@ -20,6 +20,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -41,20 +42,21 @@ import (
 // monitorDataSource 轻量映射 monitor 插件的 monitor_datasources 表。
 // 通过 DB 只读关联，避免 kubernetes -> monitor 的 import 依赖。
 type monitorDataSource struct {
-	ID            uint   `gorm:"primarykey"`
-	Name          string `gorm:"column:name"`
-	URL           string `gorm:"column:url"`
-	AuthType      string `gorm:"column:auth_type"`
-	Username      string `gorm:"column:username"`
-	Password      string `gorm:"column:password"`
-	Token         string `gorm:"column:token"`
-	Headers       string `gorm:"column:headers"`
-	Timeout       int    `gorm:"column:timeout"`
-	SkipTLSVerify bool   `gorm:"column:skip_tls_verify"`
-	Enabled       bool   `gorm:"column:enabled"`
-	Kubeconfig    string `gorm:"column:kubeconfig"`
-	KubeNamespace string `gorm:"column:kube_namespace"`
-	UseKubeProxy  bool   `gorm:"column:use_kube_proxy"`
+	RegisteredClusterID *uint  `gorm:"column:registered_cluster_id"`
+	ID                  uint   `gorm:"primarykey"`
+	Name                string `gorm:"column:name"`
+	URL                 string `gorm:"column:url"`
+	AuthType            string `gorm:"column:auth_type"`
+	Username            string `gorm:"column:username"`
+	Password            string `gorm:"column:password"`
+	Token               string `gorm:"column:token"`
+	Headers             string `gorm:"column:headers"`
+	Timeout             int    `gorm:"column:timeout"`
+	SkipTLSVerify       bool   `gorm:"column:skip_tls_verify"`
+	Enabled             bool   `gorm:"column:enabled"`
+	Kubeconfig          string `gorm:"column:kubeconfig"`
+	KubeNamespace       string `gorm:"column:kube_namespace"`
+	UseKubeProxy        bool   `gorm:"column:use_kube_proxy"`
 }
 
 func (monitorDataSource) TableName() string { return "monitor_datasources" }
@@ -291,6 +293,15 @@ func (s *InspectionService) queryPromQL(ctx context.Context, dsID uint, query st
 	timeout := time.Duration(ds.Timeout) * time.Second
 	if timeout <= 0 {
 		timeout = 10 * time.Second
+	}
+	if ds.RegisteredClusterID != nil {
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		data, _, err := RegisteredPromRequest(ctx, s.db, *ds.RegisteredClusterID, ds.URL, "/api/v1/query", map[string]string{"query": query})
+		if err != nil {
+			return nil, err
+		}
+		return parsePromSamples(bytes.NewReader(data))
 	}
 	useKubeProxy := ds.UseKubeProxy && strings.TrimSpace(ds.Kubeconfig) != ""
 	kubeHost := ""

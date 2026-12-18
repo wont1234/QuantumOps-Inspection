@@ -55,7 +55,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 			inspections.PUT("/schedules/:id", inspectionHandler.UpdateSchedule)
 			inspections.DELETE("/schedules/:id", inspectionHandler.DeleteSchedule)
 			inspections.POST("/schedules/:id/run", inspectionHandler.RunSchedule)
-			
+
 			// 报告管理
 			inspections.GET("/reports", inspectionHandler.ListReports)
 			inspections.GET("/reports/stats", inspectionHandler.GetReportStats)
@@ -65,7 +65,7 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 			inspections.GET("/reports/:id/export", inspectionHandler.ExportReportCSV)
 			inspections.DELETE("/reports/:id", inspectionHandler.DeleteReport)
 			inspections.DELETE("/reports/clean", inspectionHandler.ClearReports)
-			
+
 			// 手动巡检
 			inspections.POST("/run", inspectionHandler.RunManualInspection)
 		}
@@ -98,6 +98,8 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 			dataSources.POST("/:id/test", dataSourceHandler.TestDataSource) // 测试数据源连通性
 			dataSources.POST("/:id/remote-write-test", dataSourceHandler.TestDataSourceRemoteWrite)
 			dataSources.POST("/:id/query", dataSourceHandler.QueryDataSource) // 查询测试
+			dataSources.GET("/registered-prometheus", dataSourceHandler.RegisteredPromClusters)
+			dataSources.POST("/registered-prometheus", dataSourceHandler.SyncRegisteredProm)
 			dataSources.POST("/discover-prometheus", dataSourceHandler.DiscoverKubePrometheus)
 			dataSources.GET("/:id/indices", dataSourceHandler.ListDataSourceIndices)
 			dataSources.GET("/:id/suggestions", dataSourceHandler.SuggestDataSource)
@@ -121,11 +123,11 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		monitorGroup.GET("/middleware-discovery", dataSourceHandler.DiscoverMiddleware)
 		mwTargets := monitorGroup.Group("/middleware-targets")
 		{
-			mwTargets.GET("", dataSourceHandler.ListMiddlewareTargets)                 // 获取测试目标列表
-			mwTargets.POST("", dataSourceHandler.CreateMiddlewareTarget)               // 新建测试目标
-			mwTargets.PUT("/:id", dataSourceHandler.UpdateMiddlewareTarget)            // 更新测试目标
-			mwTargets.DELETE("/:id", dataSourceHandler.DeleteMiddlewareTarget)         // 删除测试目标
-			mwTargets.POST("/:id/test", dataSourceHandler.TestMiddlewareTarget)        // 用已存目标执行测试
+			mwTargets.GET("", dataSourceHandler.ListMiddlewareTargets)                       // 获取测试目标列表
+			mwTargets.POST("", dataSourceHandler.CreateMiddlewareTarget)                     // 新建测试目标
+			mwTargets.PUT("/:id", dataSourceHandler.UpdateMiddlewareTarget)                  // 更新测试目标
+			mwTargets.DELETE("/:id", dataSourceHandler.DeleteMiddlewareTarget)               // 删除测试目标
+			mwTargets.POST("/:id/test", dataSourceHandler.TestMiddlewareTarget)              // 用已存目标执行测试
 			mwTargets.GET("/:id/histories", dataSourceHandler.ListMiddlewareTargetHistories) // 获取测试历史
 		}
 

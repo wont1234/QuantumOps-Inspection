@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2324"></a>
+## 🛠️ [v2.3.24] - 2026-12-22
+
+### ⚡ 优化与修复
+- Windows 个人告警中转服务完成本地配置、DPAPI 和绑定检查后才报告运行中。细分服务退出码并记录可写目录中的启动错误。新增 --config-dir 和不联网的 --check。
+
+### 🛠️ 构建与部署
+- 仅更新 Windows x64 中转程序，保留 v2.3.22 / v2.3.23 平台和绑定。详见[服务检查及回退](docs/alert-relay-windows.md)。
+
 <a id="v2323"></a>
 ## ✨ [v2.3.23] - 2026-12-22
 

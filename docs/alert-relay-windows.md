@@ -1,4 +1,37 @@
-# OpsHub v2.3.22 个人告警中转
+# Stratos 个人告警中转 · Windows v2.3.24
+
+## 已配对用户升级
+
+仅替换 Windows 程序，兼容平台 v2.3.22 / v2.3.23。保留原服务账号、令牌和 relay.dat。无需重新执行 Linux 升级或配对。服务端程序目录应仅允许管理员修改。请在原绑定账号下执行离线检查，确认个人绑定为 true。示例使用无空格的本机目录，需按实际位置调整。
+
+```powershell
+C:\OpsHubRelay\v2324\opshub-alert-relay.exe --check --config-dir "$env:APPDATA\OpsHubAlertRelay"
+```
+
+先退出原前台实例，停止旧服务。管理员 PowerShell 中核实服务账号与绑定账号一致，按实际账号修改下方 USER。服务配置也可省略 --config-dir，自动使用服务账号的漫游配置目录。
+
+```powershell
+sc.exe config OpsHubAlertRelay binPath= "C:\OpsHubRelay\v2324\opshub-alert-relay.exe --config-dir C:\Users\USER\AppData\Roaming\OpsHubAlertRelay"
+Start-Service OpsHubAlertRelay
+Start-Sleep -Seconds 8
+Get-CimInstance Win32_Service -Filter "Name='OpsHubAlertRelay'" | Format-List State,StartName,ExitCode,ServiceSpecificExitCode,ProcessId
+Get-Content "$env:APPDATA\OpsHubAlertRelay\relay.log" -Encoding UTF8 -Tail 12
+```
+
+Running 表示本地初始化完成。确认新认证日志和平台心跳后，再执行 `sc.exe config OpsHubAlertRelay start= delayed-auto`。如需要回退，停止服务后将 binPath 恢复为原 EXE 路径，不带额外参数。回退无需重置令牌。
+
+| ServiceSpecificExitCode | 检查内容 |
+|---|---|
+| 101 | 配置目录不存在或不可访问 |
+| 102 | 已有实例或互斥锁权限异常 |
+| 103 | relay.dat 缺失或读取失败 |
+| 104 | DPAPI 解密失败，检查绑定账号与用户配置文件 |
+| 105 | 配置内容损坏或不完整 |
+| 106 | 尚未完成个人绑定 |
+| 107 | 日志文件写入失败 |
+| 108 | 其他启动错误 |
+
+## 全新安装
 
 Linux ARM64 保留采集和告警队列。常开的 Windows x64 主动访问 OpsHub 和企业微信，Windows 无需开放入站端口，无需 Git、Python 或 Go。仅使用一台中转机，机器人限制为本人可用，勿同时运行其他连接此机器人的程序。
 

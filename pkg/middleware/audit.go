@@ -136,6 +136,9 @@ func sampleAuditBody(request *http.Request) *auditBodySample {
 
 // shouldSkipLog 判断是否跳过记录日志
 func shouldSkipLog(path string) bool {
+	if path == "/api/v1/public/alert-relay/exchange" {
+		return true
+	}
 	// 跳过健康检查、静态资源等
 	skipPaths := []string{
 		"/health",

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"github.com/ydcloud-dy/opshub/pkg/alertrelay"
 	"math"
 	"regexp"
 	"sort"
@@ -163,6 +165,7 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 				prior, _ := raw.(capacitySnapshot)
 				trackCapacity(snap.at, snap.rows, prior)
 				s.capacity.Store(c.ID, snap)
+				s.relayCapacity(c.ID, snap.rows)
 			}
 		}(c)
 	}
@@ -285,6 +288,27 @@ func (r *CapacityRow) classify() {
 	case pct >= 85 || r.Hours >= 0 && r.Hours <= 72:
 		r.Level = 1
 	}
+}
+
+func (s *InspectionService) relayCapacity(id uint, rows []CapacityRow) {
+	samples := make([]alertrelay.Sample, 0, len(rows))
+	for _, r := range rows {
+		if r.State != "active" || r.specialStorage() || r.UsedPct < 0 && r.Level == 0 {
+			continue
+		}
+		detail := r.Namespace + "/" + r.Claim
+		if r.UsedPct >= 0 {
+			detail += fmt.Sprintf(" 空间 %.1f%%，余 %.2f GiB", r.UsedPct, r.Free/(1<<30))
+		}
+		if r.InodePct >= 0 {
+			detail += fmt.Sprintf(" inode %.1f%%", r.InodePct)
+		}
+		if r.Hours >= 0 && r.Hours <= 72 {
+			detail += fmt.Sprintf(" 预计 %.1f 小时耗尽", r.Hours)
+		}
+		samples = append(samples, alertrelay.Sample{Identity: r.Namespace + "/" + r.Claim + "/" + r.uid, Kind: "PVC", Cluster: r.Cluster, Detail: detail, Level: r.Level, Immediate: math.Max(r.UsedPct, r.InodePct) >= 95})
+	}
+	alertrelay.Observe(s.db, fmt.Sprintf("pvc-%d", id), samples)
 }
 
 func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, id uint) capacitySnapshot {

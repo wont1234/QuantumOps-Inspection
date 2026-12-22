@@ -14,6 +14,7 @@
         <el-input v-model="keyword" clearable placeholder="搜索通知对象" class="head-search" @keyup.enter="loadObjects">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
+        <AlertRelay />
         <el-button @click="loadAll">
           <el-icon><Refresh /></el-icon>
           刷新
@@ -357,6 +358,7 @@
 </template>
 
 <script setup lang="ts">
+import AlertRelay from './AlertRelay.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'

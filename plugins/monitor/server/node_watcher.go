@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/ydcloud-dy/opshub/pkg/alertrelay"
 	"github.com/ydcloud-dy/opshub/plugins/monitor/model"
 	"gorm.io/gorm"
 )
@@ -40,10 +41,10 @@ type nodeAlertRecord struct {
 type NodeWatcher struct {
 	db            *gorm.DB
 	dsHandler     *DataSourceHandler
-	lastSnapshot  map[string]int // key: cluster|nodeIP -> status (1: online, 0: offline)
+	lastSnapshot  map[string]int             // key: cluster|nodeIP -> status (1: online, 0: offline)
 	alertHistory  map[string]nodeAlertRecord // key: cluster|nodeIP -> alert record (for deduplication & cooldown)
-	missingCount  map[string]int  // key: cluster|nodeIP -> 连续从指标中缺失的轮数（差集离线检测）
-	nodeDS        map[string]uint // key: cluster|nodeIP -> 最近发现该节点的数据源ID（数据源故障时跳过缺失判定）
+	missingCount  map[string]int             // key: cluster|nodeIP -> 连续从指标中缺失的轮数（差集离线检测）
+	nodeDS        map[string]uint            // key: cluster|nodeIP -> 最近发现该节点的数据源ID（数据源故障时跳过缺失判定）
 	snapshotMu    sync.RWMutex
 	isInitialized bool
 	stopChan      chan struct{}
@@ -116,6 +117,7 @@ type detectedNodeInfo struct {
 	DataSourceID  uint
 	Reason        string
 	ReasonDetail  string
+	ResourceOK    bool
 	CPUPercent    float64
 	MemoryPercent float64
 	AlertLevel    string // "normal", "warning", "critical"
@@ -135,6 +137,10 @@ func (w *NodeWatcher) checkAllNodes() {
 	}
 
 	currentNodeMap := make(map[string]detectedNodeInfo)
+	enabledDS := make(map[uint]bool)
+	for _, ds := range dataSources {
+		enabledDS[ds.ID] = true
+	}
 	failedDS := make(map[uint]bool) // 本轮查询完全失败的数据源（其节点不参与缺失判定，防止 Prometheus 故障引发全员误报）
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -166,6 +172,7 @@ func (w *NodeWatcher) checkAllNodes() {
 
 	wg.Wait()
 
+	defer w.relayNodes(currentNodeMap)
 	w.snapshotMu.Lock()
 	defer w.snapshotMu.Unlock()
 
@@ -262,10 +269,15 @@ func (w *NodeWatcher) checkAllNodes() {
 			w.missingCount[key] = 0
 			continue
 		}
-		if dsID, ok := w.nodeDS[key]; ok && failedDS[dsID] {
+		if dsID, ok := w.nodeDS[key]; ok && (failedDS[dsID] || !enabledDS[dsID]) {
 			continue
 		}
 		w.missingCount[key]++
+		if w.missingCount[key] >= 2 {
+			if parts := strings.SplitN(key, "|", 2); len(parts) == 2 {
+				currentNodeMap[key] = detectedNodeInfo{Cluster: parts[0], NodeIP: parts[1], DataSourceID: w.nodeDS[key], Reason: "MetricsLost"}
+			}
+		}
 		if lastStatus == 1 && w.missingCount[key] >= 2 {
 			parts := strings.SplitN(key, "|", 2)
 			if len(parts) != 2 {
@@ -283,6 +295,27 @@ func (w *NodeWatcher) checkAllNodes() {
 			}, now)
 		}
 	}
+}
+
+func (w *NodeWatcher) relayNodes(nodes map[string]detectedNodeInfo) {
+	samples := make([]alertrelay.Sample, 0, len(nodes)*2)
+	for _, n := range nodes {
+		key := fmt.Sprintf("%d/%s/%s", n.DataSourceID, n.Cluster, n.NodeIP)
+		s := alertrelay.Sample{Identity: key, Cluster: n.Cluster, Kind: "Node", Detail: n.NodeIP + " " + n.Reason}
+		if n.Status == 0 {
+			s.Level = 3
+		}
+		samples = append(samples, s)
+		if n.Status == 1 && (n.ResourceOK || n.AlertLevel == "critical") {
+			s.Kind = "CPU/内存"
+			s.Detail = fmt.Sprintf("%s CPU %.1f%% 内存 %.1f%%", n.NodeIP, n.CPUPercent, n.MemoryPercent)
+			if n.AlertLevel == "critical" {
+				s.Level = 2
+			}
+			samples = append(samples, s)
+		}
+	}
+	alertrelay.Observe(w.db, "nodes", samples)
 }
 
 // inspectDataSourceNodes 查询数据源节点并判断离线原因
@@ -322,7 +355,7 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 				target = s.metric["instance"]
 			}
 			ip := extractBareIP(target)
-			if ip != "" && s.value > 0 {
+			if ip != "" && s.value >= 0 {
 				cpuUsageMap[ip] = s.value
 			}
 		}
@@ -339,7 +372,7 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 				target = s.metric["instance"]
 			}
 			ip := extractBareIP(target)
-			if ip != "" && s.value > 0 {
+			if ip != "" && s.value >= 0 {
 				memUsageMap[ip] = s.value
 			}
 		}
@@ -428,8 +461,8 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 				}
 			}
 
-			cpuVal := cpuUsageMap[nodeIP]
-			memVal := memUsageMap[nodeIP]
+			cpuVal, cpuOK := cpuUsageMap[nodeIP]
+			memVal, memOK := memUsageMap[nodeIP]
 			alertLevel := "normal"
 			if cpuVal >= 85.0 || memVal >= 85.0 {
 				alertLevel = "critical"
@@ -440,15 +473,15 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 			key := fmt.Sprintf("%s|%s", clusterName, nodeIP)
 			if existing, ok := tempMap[key]; !ok || status == 1 || existing.Status == 0 {
 				tempMap[key] = detectedNodeInfo{
-					Cluster:       clusterName,
-					NodeIP:        nodeIP,
-					Instance:      rawInstance,
-					Job:           displayJob,
-					Status:        status,
-					DataSourceID:  ds.ID,
-					Reason:        reason,
-					ReasonDetail:  reasonDetail,
-					CPUPercent:    cpuVal,
+					Cluster:      clusterName,
+					NodeIP:       nodeIP,
+					Instance:     rawInstance,
+					Job:          displayJob,
+					Status:       status,
+					DataSourceID: ds.ID,
+					Reason:       reason,
+					ReasonDetail: reasonDetail,
+					ResourceOK:   cpuOK && memOK, CPUPercent: cpuVal,
 					MemoryPercent: memVal,
 					AlertLevel:    alertLevel,
 				}

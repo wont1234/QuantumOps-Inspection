@@ -1,0 +1,310 @@
+// Package alertrelay 只处理 PVC 和节点采样，保持已有页面广播与通知渠道独立。
+package alertrelay
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"log"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/ydcloud-dy/opshub/pkg/relaywire"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type RelayConfig struct {
+	Binding   string `json:"-"`
+	ID        uint
+	Salt      string `json:"-"`
+	Enabled   bool   `json:"enabled"`
+	PVC       bool   `json:"pvc"`
+	Node      bool   `json:"node"`
+	Resources bool   `json:"resources"`
+	LastPoll  int64  `json:"lastPoll"`
+	Sequence  int64  `json:"-"`
+	Status    string `json:"status"`
+	Tested    bool   `json:"tested"`
+}
+type RelayIncident struct {
+	KeyID       string `gorm:"primaryKey;size:64"`
+	Scope       string `gorm:"size:96;index"`
+	Cluster     string
+	Kind        string
+	Detail      string `gorm:"type:text"`
+	Level       int
+	First       int64
+	Seen        int64 `gorm:"index"`
+	Confirmed   int
+	Sent        int
+	SentAt      int64
+	NextTry     int64
+	Attempts    int
+	LeasedLevel int
+	LeasedText  string `gorm:"type:text"`
+	Lease       string `gorm:"size:32;index"`
+	Until       int64
+}
+type RelayRecord struct {
+	ID      uint   `json:"id"`
+	At      int64  `json:"at" gorm:"index"`
+	Cluster string `json:"cluster"`
+	Kind    string `json:"kind"`
+	Detail  string `json:"detail" gorm:"type:text"`
+	Result  string `json:"result"`
+}
+
+type Sample struct {
+	Identity, Cluster, Kind, Detail string
+	Level                           int
+	Immediate                       bool
+}
+
+func allowed(c RelayConfig, kind string) bool {
+	switch kind {
+	case "test":
+		return true
+	case "PVC":
+		return c.Enabled && c.PVC
+	case "Node":
+		return c.Enabled && c.Node
+	case "CPU/内存":
+		return c.Enabled && c.Resources
+	}
+	return false
+}
+func locked(db *gorm.DB, c *RelayConfig) error {
+	return db.Clauses(clause.Locking{Strength: "UPDATE"}).First(c, 1).Error
+}
+func maxAge(kind string) int64 {
+	switch kind {
+	case "PVC":
+		return 720
+	case "test":
+		return 300
+	}
+	return 150
+}
+
+func (i *RelayIncident) observe(s Sample, now int64) {
+	if i.Level != s.Level || now-i.Seen > maxAge(s.Kind) {
+		i.First = now
+		i.Attempts, i.NextTry = 0, 0
+		i.Confirmed = 0
+	}
+	i.Seen = now
+	i.Level = s.Level
+	i.Cluster = s.Cluster
+	i.Detail = s.Detail
+	i.Confirmed++
+	if s.Immediate && s.Level == 3 {
+		i.Confirmed = 2
+	}
+}
+
+func (i RelayIncident) due(now int64) bool {
+	if now-i.Seen > maxAge(i.Kind) || i.Until > now || i.NextTry > now {
+		return false
+	}
+	if i.Kind == "test" {
+		return true
+	}
+	if i.Level == 0 {
+		return i.Sent > 0 && i.Confirmed >= 2
+	}
+	if i.Sent >= i.Level {
+		interval := int64(14400)
+		if i.Level == 3 || i.Kind == "Node" {
+			interval = 1800
+		}
+		if now-i.SentAt < interval {
+			return false
+		}
+	}
+	switch i.Kind {
+	case "PVC":
+		return i.Level == 3 && i.Confirmed >= 2 || i.Level == 2 && now-i.First >= 600 && i.Confirmed >= 2
+	case "Node":
+		return now-i.First >= 60 && i.Confirmed >= 2
+	case "CPU/内存":
+		return now-i.First >= 300 && i.Confirmed >= 2
+	}
+	return false
+}
+
+// 同一轮只读取一次现有事件，正常对象不落库。缺失样本不作为恢复。
+func Observe(db *gorm.DB, scope string, samples []Sample) {
+	if db == nil || len(samples) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cfg RelayConfig
+		if err := locked(tx, &cfg); err != nil {
+			return err
+		}
+		if !cfg.Enabled {
+			return nil
+		}
+		now := time.Now().Unix()
+		var items []RelayIncident
+		if err := tx.Where("scope = ?", scope).Find(&items).Error; err != nil {
+			return err
+		}
+		old := map[string]RelayIncident{}
+		for _, i := range items {
+			old[i.KeyID] = i
+		}
+		var changes []RelayIncident
+		var remove []string
+		for _, s := range samples {
+			if !allowed(cfg, s.Kind) {
+				continue
+			}
+			key := fmt.Sprintf("%x", sha256.Sum256([]byte(scope+"\x00"+s.Kind+"\x00"+s.Identity)))
+			i, found := old[key]
+			if !found {
+				if s.Level == 0 || s.Kind == "PVC" && s.Level == 1 {
+					continue
+				}
+				i = RelayIncident{KeyID: key, Scope: scope, Kind: s.Kind}
+			}
+			i.observe(s, now)
+			if (i.Level == 0 || i.Kind == "PVC" && i.Level == 1) && i.Sent == 0 && i.Until <= now {
+				remove = append(remove, key)
+				continue
+			}
+			changes = append(changes, i)
+		}
+		if len(remove) > 0 {
+			if err := tx.Delete(&RelayIncident{}, "key_id IN ?", remove).Error; err != nil {
+				return err
+			}
+		}
+		if len(changes) > 0 {
+			return tx.Clauses(clause.OnConflict{UpdateAll: true}).CreateInBatches(changes, 100).Error
+		}
+		return nil
+	})
+	if err != nil {
+		log.Print("告警中转采样写入失败，请检查数据库")
+	}
+}
+
+func safeText(s string) string {
+	v := strings.NewReplacer("\n", " ", "\r", " ", "@", "＠", "<", "＜", ">", "＞", "[", "［", "]", "］", "`", "'").Replace(s)
+	if a := []rune(v); len(a) > 220 {
+		return string(a[:217]) + "…"
+	}
+	return v
+}
+
+func message(i RelayIncident) string {
+	if i.Kind == "test" {
+		return "test"
+	}
+	label := []string{"恢复", "预警", "严重", "紧急"}[i.Level]
+	if i.Kind == "Node" && i.Level > 0 {
+		label = "离线"
+	}
+	return fmt.Sprintf("**OpsHub · %s %s**\n%s", i.Kind, label, safeText(i.Cluster))
+}
+
+// 同集群同类型同等级合并，租约过期后可重新领取。
+func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error {
+	var list []RelayIncident
+	if err := tx.Where("seen >= ? AND `until` <= ? AND next_try <= ?", now-720, now, now).Find(&list).Error; err != nil {
+		return err
+	}
+	sort.Slice(list, func(a, b int) bool {
+		x, y := list[a], list[b]
+		if (x.Kind == "test") != (y.Kind == "test") {
+			return x.Kind == "test"
+		}
+		if x.Level != y.Level {
+			return x.Level > y.Level
+		}
+		if x.First != y.First {
+			return x.First < y.First
+		}
+		return x.KeyID < y.KeyID
+	})
+	var keys []string
+	var first RelayIncident
+	for _, i := range list {
+		if !allowed(c, i.Kind) || !i.due(now) {
+			continue
+		}
+		if len(keys) == 0 {
+			first = i
+			out.Text = message(i)
+		}
+		if i.Cluster != first.Cluster || i.Kind != first.Kind || i.Level != first.Level {
+			continue
+		}
+		if i.Kind != "test" {
+			line := "\n- " + safeText(i.Detail)
+			if len(out.Text)+len(line) > 3500 {
+				break
+			}
+			out.Text += line
+		}
+		keys = append(keys, i.KeyID)
+		if len(keys) == 8 || i.Kind == "test" {
+			break
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	out.Receipt = relaywire.ID()
+	return tx.Model(&RelayIncident{}).Where("key_id IN ?", keys).Updates(map[string]any{"lease": out.Receipt, "until": now + 120, "leased_level": first.Level, "leased_text": out.Text}).Error
+}
+
+func acknowledge(tx *gorm.DB, p relaywire.Poll, now int64) error {
+	if p.Receipt == "" {
+		return nil
+	}
+	var items []RelayIncident
+	if err := tx.Where("lease = ?", p.Receipt).Find(&items).Error; err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	first := items[0]
+	result := "发送失败，等待重试"
+	for _, i := range items {
+		i.Lease, i.Until = "", 0
+		if p.Result == "ok" {
+			result = "企微已确认"
+			i.Sent, i.SentAt = i.LeasedLevel, now
+			i.Attempts, i.NextTry = 0, 0
+			if i.Kind == "test" {
+				if err := tx.Model(&RelayConfig{}).Where("id=1").Update("tested", true).Error; err != nil {
+					return err
+				}
+			}
+			if i.Kind == "test" || i.Level == 0 && i.Sent == 0 {
+				if err := tx.Delete(&i).Error; err != nil {
+					return err
+				}
+				continue
+			}
+		} else {
+			i.Attempts++
+			i.NextTry = now + int64(30<<min(5, i.Attempts-1))
+			if p.Result == "uncertain" {
+				result = "企微回执超时，可能重复投递"
+			}
+		}
+		i.LeasedText = ""
+		if err := tx.Save(&i).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Create(&RelayRecord{At: now, Cluster: first.Cluster, Kind: first.Kind, Detail: first.LeasedText, Result: result}).Error
+}

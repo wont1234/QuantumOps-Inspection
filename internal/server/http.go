@@ -22,6 +22,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/ydcloud-dy/opshub/pkg/alertrelay"
 	"net/http"
 	"time"
 
@@ -221,6 +222,7 @@ func (s *HTTPServer) registerRoutes(router *gin.Engine, jwtSecret string) {
 	v1 := router.Group("/api/v1")
 	v1.Use(authMiddleware.AuthRequired())
 	v1.Use(authMiddleware.ReadonlyUserRequired())
+	alertrelay.Register(s.db, jwtSecret, v1, public, authMiddleware.RequireAdmin())
 	{
 		// Audit 路由
 		auditHTTPServer := auditserver.NewHTTPService(operationLogService, loginLogService, dataLogService)

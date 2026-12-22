@@ -28,6 +28,16 @@ type capacitySnapshot struct {
 }
 
 type CapacityRow struct {
+	fallback      bool
+	State         string `json:"state"`
+	Reason        string `json:"reason,omitempty"`
+	PV            string `json:"pv"`
+	Requested     int64  `json:"requested"`
+	CreatedAt     int64  `json:"createdAt"`
+	LastActive    int64  `json:"lastActive"`
+	IdleSince     int64  `json:"idleSince"`
+	uid           string
+	targets       map[string]string
 	MissingReason string `json:"missingReason,omitempty"`
 	created       time.Time
 	Source        string  `json:"source"`
@@ -47,6 +57,7 @@ type CapacityRow struct {
 }
 
 type CapacityCluster struct {
+	capacityCounts
 	Origin  string `json:"origin"`
 	ID      uint   `json:"id"`
 	Name    string `json:"name"`
@@ -57,6 +68,7 @@ type CapacityCluster struct {
 }
 
 type CapacityPage struct {
+	capacityCounts
 	Clusters []CapacityCluster `json:"clusters"`
 	Rows     []CapacityRow     `json:"rows"`
 	Total    int               `json:"total"`
@@ -145,6 +157,9 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 			snap.source = source
 			snap.at = time.Now()
 			if ctx.Err() == nil {
+				raw, _ := s.capacity.Load(c.ID)
+				prior, _ := raw.(capacitySnapshot)
+				trackCapacity(snap.at, snap.rows, prior)
 				s.capacity.Store(c.ID, snap)
 			}
 		}(c)
@@ -215,7 +230,7 @@ func capacityEngine(p *v1.PersistentVolumeClaim, pod string) string {
 			return kind
 		}
 	}
-	if pgName.MatchString(text) {
+	if pgName.MatchString(text) || strings.HasPrefix(p.Name, "pgdata-") {
 		return "Postgres"
 	}
 	return "其他"
@@ -318,6 +333,15 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 			}
 		}
 	}
+	sub, cancel := context.WithTimeout(ctx, 10*time.Second)
+	refs, podErr := podVolumeIndex(sub, client)
+	cancel()
+	if podErr != nil {
+		if issue != "" {
+			issue += "；"
+		}
+		issue += "Pod 清单不完整，引用待核实"
+	}
 	opts := metav1.ListOptions{Limit: 500}
 	for {
 		list, e := client.CoreV1().PersistentVolumeClaims("").List(ctx, opts)
@@ -332,6 +356,8 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 			key := p.Namespace + "/" + p.Name
 			row := capacityRow(p, current[key], map[int]*volumeStats{1: history[1][key], 6: history[6][key]}, time.Now())
 			row.Cluster = c.Name
+			row.CreatedAt = p.CreationTimestamp.Unix()
+			row.bindVolume(p, refs[key], podErr == nil)
 			rows = append(rows, row)
 		}
 		if list.Continue == "" {
@@ -346,9 +372,9 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 			continue
 		}
 		switch {
+		case r.State != "active":
+			r.MissingReason = r.Reason
 		case r.MissingReason != "":
-		case msg != "":
-			r.MissingReason = "节点统计不完整"
 		case r.Pod != "":
 			r.MissingReason = "Pod 已关联，节点未返回卷容量"
 		default:
@@ -413,13 +439,14 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 			summary.Issue = snap.issue
 			summary.Total = len(snap.rows)
 			for _, r := range snap.rows {
+				summary.count(r)
 				if r.UsedPct < 0 {
 					summary.Missing++
 				}
 				if filter != 0 && filter != c.ID {
 					continue
 				}
-				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class}, " ")), search) {
+				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class, r.PV, r.Reason}, " ")), search) {
 					continue
 				}
 				result.Total++
@@ -432,7 +459,8 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 				if r.UsedPct < 0 {
 					result.Missing++
 				}
-				if scope == "missing" && r.UsedPct >= 0 || scope == "risk" && r.Level == 0 {
+				group := result.count(r)
+				if scope == "risk" && r.Level == 0 || scope != "risk" && scope != "all" && scope != group {
 					continue
 				}
 				matched = append(matched, r)

@@ -113,7 +113,22 @@ func PromProxyRequest(ctx context.Context, cfg *rest.Config, endpoint, path stri
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, resp.StatusCode, fmt.Errorf("集群代理返回 HTTP %d，请检查 services/proxy 权限和服务端口", resp.StatusCode)
+		switch resp.StatusCode {
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return nil, resp.StatusCode, fmt.Errorf("集群代理 HTTP %d，请核对集群凭据和 services/proxy 权限", resp.StatusCode)
+		case http.StatusServiceUnavailable:
+			var status metav1.Status
+			_ = json.NewDecoder(io.LimitReader(resp.Body, 8192)).Decode(&status)
+			switch {
+			case strings.Contains(status.Message, "no endpoints available"):
+				return nil, 503, errors.New("集群代理 HTTP 503，Service 无可用后端，请核对 Endpoints、端口及 Pod 就绪状态")
+			case strings.Contains(status.Message, "no service port"):
+				return nil, 503, errors.New("集群代理 HTTP 503，Service 端口不匹配，请重新发现入口")
+			default:
+				return nil, 503, errors.New("集群代理 HTTP 503，服务暂不可用，请检查 Prometheus 就绪状态及代理链路")
+			}
+		}
+		return nil, resp.StatusCode, fmt.Errorf("集群代理返回 HTTP %d，请检查服务入口", resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, (32<<20)+1))
 	if err != nil || len(data) > 32<<20 {

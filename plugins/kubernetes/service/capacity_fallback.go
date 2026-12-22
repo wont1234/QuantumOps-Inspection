@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -49,7 +50,7 @@ func clusterCapacityQuery(ctx context.Context, client kubernetes.Interface) (cap
 
 type nodeVolumeSummary struct {
 	Pods []struct {
-		Ref     struct{ Name, Namespace string } `json:"podRef"`
+		Ref     struct{ Name, Namespace, UID string } `json:"podRef"`
 		Volumes []struct {
 			PVC                                               *struct{ Name, Namespace string } `json:"pvcRef"`
 			Time                                              time.Time
@@ -59,7 +60,7 @@ type nodeVolumeSummary struct {
 }
 
 // 仅补齐没有空间指标的卷。只采用带 PVC 归属和有效时间的文件系统统计。
-func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVolumeSummary, now time.Time) {
+func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVolumeSummary, now time.Time, node string) {
 	for _, pod := range summary.Pods {
 		for _, v := range pod.Volumes {
 			if v.PVC == nil || v.PVC.Namespace != pod.Ref.Namespace {
@@ -70,6 +71,10 @@ func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVo
 				continue
 			}
 			row := &rows[i]
+			uid, ok := row.targets[node+"/"+pod.Ref.Name]
+			if row.State != "unknown" && (!ok || uid != "" && uid != pod.Ref.UID) {
+				continue
+			}
 			if row.Pod == "" {
 				row.Pod = pod.Ref.Name
 			}
@@ -107,33 +112,53 @@ func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVo
 
 func supplementCapacity(ctx context.Context, client kubernetes.Interface, rows []CapacityRow) string {
 	missing := map[string]int{}
+	nodes := map[string]bool{}
+	fallback := false
 	for i, r := range rows {
-		if r.UsedPct < 0 {
+		if r.State == "unknown" && r.UsedPct < 0 && r.fallback {
+			fallback = true
 			missing[r.Namespace+"/"+r.Claim] = i
 		}
+		if len(r.targets) == 0 {
+			continue
+		}
+		missing[r.Namespace+"/"+r.Claim] = i
+		for target := range r.targets {
+			node, _, _ := strings.Cut(target, "/")
+			nodes[node] = true
+		}
 	}
-	if len(missing) == 0 {
+	// 无权列 Pod 时保留原有补采路径，不据此判定活跃或闲置。
+	if fallback {
+		list, err := client.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return "无法读取节点清单"
+		}
+		for _, node := range list.Items {
+			nodes[node.Name] = true
+		}
+	}
+	if len(nodes) == 0 {
 		return ""
 	}
-	nodes, err := client.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
-	if err != nil || len(nodes.Items) == 0 {
-		return "无法取得节点清单"
-	}
-	jobs := make(chan string, len(nodes.Items))
-	for _, node := range nodes.Items {
-		jobs <- node.Name
+	jobs := make(chan string, len(nodes))
+	for node := range nodes {
+		jobs <- node
 	}
 	close(jobs)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	failed := 0
+	failed := map[string]bool{}
 	for i := 0; i < 3; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for node := range jobs {
 				if ctx.Err() != nil {
-					return
+					mu.Lock()
+					failed[node] = true
+					mu.Unlock()
+					continue
 				}
 				sub, cancel := context.WithTimeout(ctx, 3*time.Second)
 				stream, err := client.CoreV1().RESTClient().Get().Resource("nodes").Name(node).SubResource("proxy").Suffix("stats", "summary").Stream(sub)
@@ -145,17 +170,30 @@ func supplementCapacity(ctx context.Context, client kubernetes.Interface, rows [
 				cancel()
 				mu.Lock()
 				if err != nil {
-					failed++
+					failed[node] = true
 				} else {
-					mergeNodeVolumes(rows, missing, summary, time.Now())
+					mergeNodeVolumes(rows, missing, summary, time.Now(), node)
 				}
 				mu.Unlock()
 			}
 		}()
 	}
 	wg.Wait()
-	if failed+len(jobs) > 0 {
-		return fmt.Sprintf("%d 个节点未取得 Kubelet 统计", failed+len(jobs))
+	if len(failed) > 0 {
+		for i := range rows {
+			r := &rows[i]
+			if r.UsedPct >= 0 || r.MissingReason != "" {
+				continue
+			}
+			for target := range r.targets {
+				node, _, _ := strings.Cut(target, "/")
+				if failed[node] {
+					r.MissingReason = "关联节点 Kubelet 统计读取失败"
+					break
+				}
+			}
+		}
+		return fmt.Sprintf("%d 个节点未取得 Kubelet 统计", len(failed))
 	}
 	return ""
 }

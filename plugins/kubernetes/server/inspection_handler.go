@@ -427,7 +427,7 @@ func (h *InspectionHandler) Capacity(c *gin.Context) {
 	page, e1 := strconv.Atoi(c.DefaultQuery("page", "1"))
 	id, e2 := strconv.ParseUint(c.DefaultQuery("cluster", "0"), 10, 32)
 	scope := c.DefaultQuery("scope", "risk")
-	if e1 != nil || page < 1 || page > 1000000 || e2 != nil || (scope != "risk" && scope != "all" && scope != "missing") {
+	if e1 != nil || page < 1 || page > 1000000 || e2 != nil || (scope != "risk" && scope != "all" && scope != "missing" && scope != "idle" && scope != "abnormal" && scope != "unknown") {
 		c.JSON(400, gin.H{"code": 400, "message": "容量筛选条件无效"})
 		return
 	}

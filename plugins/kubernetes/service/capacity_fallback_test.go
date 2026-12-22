@@ -32,6 +32,8 @@ func TestCapacityProxyFallback(t *testing.T) {
 			fmt.Fprint(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"namespace":"dev","persistentvolumeclaim":"a","__name__":"kubelet_volume_stats_capacity_bytes"},"value":[0,"100"]},{"metric":{"namespace":"dev","persistentvolumeclaim":"a","__name__":"kubelet_volume_stats_available_bytes"},"value":[0,"60"]}]}}`)
 		case "/api/v1/persistentvolumeclaims":
 			fmt.Fprint(w, `{"items":[{"metadata":{"namespace":"dev","name":"a"},"status":{"phase":"Bound"}},{"metadata":{"namespace":"dev","name":"b"},"status":{"phase":"Bound"}},{"metadata":{"namespace":"prod","name":"b"},"status":{"phase":"Bound"}}]}`)
+		case "/api/v1/pods":
+			fmt.Fprint(w, `{"items":[{"metadata":{"namespace":"dev","name":"db-0"},"spec":{"nodeName":"worker","containers":[{"name":"db","volumeMounts":[{"name":"data","mountPath":"/data"}]}],"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"b"}}]},"status":{"containerStatuses":[{"name":"db","state":{"running":{}}}]}}]}`)
 		case "/api/v1/nodes":
 			fmt.Fprint(w, `{"items":[{"metadata":{"name":"worker"}}]}`)
 		case "/api/v1/nodes/worker/proxy/stats/summary":

@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2321"></a>
+## ✨ [v2.3.21] - 2026-12-22
+
+### ✨ 新增功能
+- Kubernetes → 集群巡检 → PVC 容量监控新增特殊存储视图。支持检索 CSI 驱动，标识对象存储、本地 LVM、云硬盘、Ceph RBD 和 NFS。容量接口新增 `scope=special`、`special` 计数及行字段 `driver` 和 `storageKind`。
+- 活跃文件系统覆盖率排除已识别对象存储和原始块设备。特殊存储仍可按引用状态列入运行异常、闲置候选或待核实，分类计数有交集。面板不监测对象存储桶配额。
+
+### ⚡ 优化与修复
+- 分页读取 PV，按卷名及绑定的命名空间、PVC 名和 UID 核对。只将 `object.csi.aliyun.com` 和 `ru.yandex.s3.csi` 识别为对象存储，忽略其虚拟文件系统水位，不再尝试节点补采或预测耗尽时间。
+- 读取 PV 失败时在采集详情提示并保留原采集逻辑。未识别的驱动继续参与常规监控，不根据存储类名称排除。
+
+### 🛠️ 构建与部署
+- Linux ARM64 从 v2.3.20 升级时，在独立目录解压 `opshub-delta-arm64-2.3.20-2.3.21.tar.gz`，以 root 运行 `bash delta/update.sh check && bash delta/update.sh`。保留解压目录和输出的回滚命令。升级将短暂重启 OpsHub，闲置连续观察时间重新计算。
+- 已注册集群的凭据需具备列出 PV 的权限。无需数据库迁移或更改集群存储配置。
+
 <a id="v2320"></a>
 ## ✨ [v2.3.20] - 2026-12-22
 

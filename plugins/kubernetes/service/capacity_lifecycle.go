@@ -155,6 +155,7 @@ func trackCapacity(now time.Time, rows []CapacityRow, prior capacitySnapshot) {
 }
 
 type capacityCounts struct {
+	Special    int   `json:"special"`
 	Active     int   `json:"active"`
 	Gaps       int   `json:"gaps"`
 	Idle       int   `json:"idle"`
@@ -164,19 +165,27 @@ type capacityCounts struct {
 }
 
 func (c *capacityCounts) count(r CapacityRow) string {
+	if r.specialStorage() {
+		c.Special++
+	}
 	switch r.State {
 	case "idle":
 		c.Idle++
 		c.IdleBytes += r.Requested
 		return "idle"
 	case "active":
+		if r.specialStorage() {
+			return "special"
+		}
 		c.Active++
 		if r.UsedPct < 0 {
 			c.Gaps++
 			return "missing"
 		}
 		return "healthy"
-	case "unknown", "block", "":
+	case "block":
+		return "special"
+	case "unknown", "":
 		c.Unverified++
 		return "unknown"
 	default:

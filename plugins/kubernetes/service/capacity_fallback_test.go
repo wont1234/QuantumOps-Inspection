@@ -30,6 +30,8 @@ func TestCapacityProxyFallback(t *testing.T) {
 				t.Error("empty query")
 			}
 			fmt.Fprint(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"namespace":"dev","persistentvolumeclaim":"a","__name__":"kubelet_volume_stats_capacity_bytes"},"value":[0,"100"]},{"metric":{"namespace":"dev","persistentvolumeclaim":"a","__name__":"kubelet_volume_stats_available_bytes"},"value":[0,"60"]}]}}`)
+		case "/api/v1/persistentvolumes":
+			fmt.Fprint(w, `{"items":[]}`)
 		case "/api/v1/persistentvolumeclaims":
 			fmt.Fprint(w, `{"items":[{"metadata":{"namespace":"dev","name":"a"},"status":{"phase":"Bound"}},{"metadata":{"namespace":"dev","name":"b"},"status":{"phase":"Bound"}},{"metadata":{"namespace":"prod","name":"b"},"status":{"phase":"Bound"}}]}`)
 		case "/api/v1/pods":

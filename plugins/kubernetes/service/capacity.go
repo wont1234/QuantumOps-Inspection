@@ -28,6 +28,8 @@ type capacitySnapshot struct {
 }
 
 type CapacityRow struct {
+	Driver        string `json:"driver"`
+	StorageKind   string `json:"storageKind"`
 	fallback      bool
 	State         string `json:"state"`
 	Reason        string `json:"reason,omitempty"`
@@ -342,6 +344,13 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 		}
 		issue += "Pod 清单不完整，引用待核实"
 	}
+	bindings, pvErr := capacityBindings(ctx, client)
+	if pvErr != nil {
+		if issue != "" {
+			issue += "；"
+		}
+		issue += "无法读取 PV，未按驱动排除对象存储"
+	}
 	opts := metav1.ListOptions{Limit: 500}
 	for {
 		list, e := client.CoreV1().PersistentVolumeClaims("").List(ctx, opts)
@@ -358,6 +367,7 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 			row.Cluster = c.Name
 			row.CreatedAt = p.CreationTimestamp.Unix()
 			row.bindVolume(p, refs[key], podErr == nil)
+			row.classifyStorage(bindings[row.PV])
 			rows = append(rows, row)
 		}
 		if list.Continue == "" {
@@ -368,7 +378,7 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 	msg := supplementCapacity(ctx, client, rows)
 	for i := range rows {
 		r := &rows[i]
-		if r.UsedPct >= 0 {
+		if r.UsedPct >= 0 || r.specialStorage() {
 			continue
 		}
 		switch {
@@ -446,7 +456,7 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 				if filter != 0 && filter != c.ID {
 					continue
 				}
-				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class, r.PV, r.Reason}, " ")), search) {
+				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class, r.PV, r.Reason, r.Driver, r.StorageKind}, " ")), search) {
 					continue
 				}
 				result.Total++
@@ -460,7 +470,8 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 					result.Missing++
 				}
 				group := result.count(r)
-				if scope == "risk" && r.Level == 0 || scope != "risk" && scope != "all" && scope != group {
+				match := scope == "all" || scope == group || scope == "special" && r.specialStorage() || scope == "risk" && r.Level > 0
+				if !match {
 					continue
 				}
 				matched = append(matched, r)

@@ -296,15 +296,32 @@ func (s *InspectionService) relayCapacity(id uint, rows []CapacityRow) {
 		if r.State != "active" || r.specialStorage() || r.UsedPct < 0 && r.Level == 0 {
 			continue
 		}
-		detail := r.Namespace + "/" + r.Claim
+		detail := "PVC " + r.Namespace + "/" + r.Claim + " · " + r.Engine
 		if r.UsedPct >= 0 {
-			detail += fmt.Sprintf(" 空间 %.1f%%，余 %.2f GiB", r.UsedPct, r.Free/(1<<30))
+			detail += fmt.Sprintf("\n空间 %.1f%% · 剩余 %.2f / %.2f GiB", r.UsedPct, r.Free/(1<<30), r.Size/(1<<30))
 		}
 		if r.InodePct >= 0 {
-			detail += fmt.Sprintf(" inode %.1f%%", r.InodePct)
+			detail += fmt.Sprintf(" · inode %.1f%%", r.InodePct)
 		}
 		if r.Hours >= 0 && r.Hours <= 72 {
-			detail += fmt.Sprintf(" 预计 %.1f 小时耗尽", r.Hours)
+			detail += fmt.Sprintf("\n预计 %.1f 小时耗尽", r.Hours)
+			if r.Window > 0 {
+				detail += fmt.Sprintf("（近 %d 小时趋势）", r.Window)
+			}
+		}
+		if r.Level >= 2 {
+			threshold, limit := 90, 24
+			if r.Level == 3 {
+				threshold, limit = 95, 6
+			}
+			switch {
+			case r.UsedPct >= float64(threshold):
+				detail += fmt.Sprintf("\n触发 空间使用率 ≥ %d%%", threshold)
+			case r.InodePct >= float64(threshold):
+				detail += fmt.Sprintf("\n触发 inode 使用率 ≥ %d%%", threshold)
+			default:
+				detail += fmt.Sprintf("\n触发 预计剩余时间 ≤ %d 小时", limit)
+			}
 		}
 		samples = append(samples, alertrelay.Sample{Identity: r.Namespace + "/" + r.Claim + "/" + r.uid, Kind: "PVC", Cluster: r.Cluster, Detail: detail, Level: r.Level, Immediate: math.Max(r.UsedPct, r.InodePct) >= 95})
 	}

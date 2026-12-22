@@ -35,6 +35,7 @@ type RelayIncident struct {
 	Kind        string
 	Detail      string `gorm:"type:text"`
 	Level       int
+	Started     int64
 	First       int64
 	Seen        int64 `gorm:"index"`
 	Confirmed   int
@@ -89,6 +90,12 @@ func maxAge(kind string) int64 {
 }
 
 func (i *RelayIncident) observe(s Sample, now int64) {
+	if s.Level > 0 && (i.Started == 0 || i.Level == 0 || now-i.Seen > maxAge(s.Kind)) {
+		i.Started = now
+		if i.Seen > 0 && i.Level > 0 && now-i.Seen <= maxAge(s.Kind) && i.First > 0 {
+			i.Started = i.First
+		}
+	}
 	if i.Level != s.Level || now-i.Seen > maxAge(s.Kind) {
 		i.First = now
 		i.Attempts, i.NextTry = 0, 0
@@ -202,15 +209,54 @@ func safeText(s string) string {
 	return v
 }
 
-func message(i RelayIncident) string {
+func message(items []RelayIncident, now int64) string {
+	i := items[0]
 	if i.Kind == "test" {
 		return "test"
 	}
-	label := []string{"恢复", "预警", "严重", "紧急"}[i.Level]
-	if i.Kind == "Node" && i.Level > 0 {
-		label = "离线"
+	kind, advice := "存储容量", "核对写入增速、保留策略与扩容能力"
+	switch i.Kind {
+	case "Node":
+		kind, advice = "节点状态", "检查节点 Ready 条件、kubelet 日志与网络"
+	case "CPU/内存":
+		kind, advice = "节点资源", "检查高负载工作负载和资源限制"
 	}
-	return fmt.Sprintf("**OpsHub · %s %s**\n%s", i.Kind, label, safeText(i.Cluster))
+	label := []string{"🟢 已恢复", "🟡 预警", "🟠 严重", "🔴 紧急"}[i.Level]
+	text := fmt.Sprintf("**%s｜Stratos · %s**\n集群 %s", label, kind, safeText(i.Cluster))
+	multi := len(items) > 1
+	if multi {
+		text += fmt.Sprintf(" · %d 项", len(items))
+	}
+	for _, v := range items {
+		lines := strings.Split(v.Detail, "\n")
+		for j := range lines {
+			lines[j] = safeText(lines[j])
+		}
+		if multi {
+			text += "\n- " + strings.Join(lines, " · ")
+		} else {
+			text += "\n" + strings.Join(lines, "\n")
+		}
+		end := now
+		if v.Level == 0 {
+			end = v.First
+		}
+		if v.Started > 0 && end > v.Started {
+			if multi {
+				text += " · "
+			} else {
+				text += "\n"
+			}
+			text += fmt.Sprintf("持续 %d 分钟", (end-v.Started)/60)
+		}
+	}
+	if i.Level > 0 {
+		if i.Kind == "PVC" && !multi && strings.Contains(i.Detail, "· Elasticsearch") {
+			advice = "检查日志写入、索引保留策略及扩容能力"
+		}
+		text += "\n建议 " + advice
+	}
+	return text + "\n云枢运维平台 · " + time.Unix(now, 0).In(time.FixedZone("CST", 8*3600)).Format("2006-01-02 15:04") + " 北京时间"
 }
 
 // 同集群同类型同等级合并，租约过期后可重新领取。
@@ -233,6 +279,7 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 		return x.KeyID < y.KeyID
 	})
 	var keys []string
+	var group []RelayIncident
 	var first RelayIncident
 	for _, i := range list {
 		if !allowed(c, i.Kind) || !i.due(now) {
@@ -240,18 +287,17 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 		}
 		if len(keys) == 0 {
 			first = i
-			out.Text = message(i)
+
 		}
 		if i.Cluster != first.Cluster || i.Kind != first.Kind || i.Level != first.Level {
 			continue
 		}
-		if i.Kind != "test" {
-			line := "\n- " + safeText(i.Detail)
-			if len(out.Text)+len(line) > 3500 {
-				break
-			}
-			out.Text += line
+		group = append(group, i)
+		body := message(group, now)
+		if len(body) > 3500 && len(keys) > 0 {
+			break
 		}
+		out.Text = body
 		keys = append(keys, i.KeyID)
 		if len(keys) == 8 || i.Kind == "test" {
 			break

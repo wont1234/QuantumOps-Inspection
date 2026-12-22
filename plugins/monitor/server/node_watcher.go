@@ -275,7 +275,7 @@ func (w *NodeWatcher) checkAllNodes() {
 		w.missingCount[key]++
 		if w.missingCount[key] >= 2 {
 			if parts := strings.SplitN(key, "|", 2); len(parts) == 2 {
-				currentNodeMap[key] = detectedNodeInfo{Cluster: parts[0], NodeIP: parts[1], DataSourceID: w.nodeDS[key], Reason: "MetricsLost"}
+				currentNodeMap[key] = detectedNodeInfo{Cluster: parts[0], NodeIP: parts[1], DataSourceID: w.nodeDS[key], Reason: "MetricsLost", ReasonDetail: "节点指标连续缺失，请检查采集链路与节点心跳"}
 			}
 		}
 		if lastStatus == 1 && w.missingCount[key] >= 2 {
@@ -301,9 +301,13 @@ func (w *NodeWatcher) relayNodes(nodes map[string]detectedNodeInfo) {
 	samples := make([]alertrelay.Sample, 0, len(nodes)*2)
 	for _, n := range nodes {
 		key := fmt.Sprintf("%d/%s/%s", n.DataSourceID, n.Cluster, n.NodeIP)
-		s := alertrelay.Sample{Identity: key, Cluster: n.Cluster, Kind: "Node", Detail: n.NodeIP + " " + n.Reason}
+		s := alertrelay.Sample{Identity: key, Cluster: n.Cluster, Kind: "Node", Detail: "节点 " + n.NodeIP}
 		if n.Status == 0 {
 			s.Level = 3
+			if n.Instance != "" && n.Instance != n.NodeIP {
+				s.Detail += " · " + n.Instance
+			}
+			s.Detail += "\n状态 " + n.Reason + " · " + n.ReasonDetail
 		}
 		samples = append(samples, s)
 		if n.Status == 1 && (n.ResourceOK || n.AlertLevel == "critical") {
@@ -440,12 +444,15 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 				continue
 			}
 
-			reason := "KubeletLost"
-			reasonDetail := "Kubelet 心跳失联或主机离线"
+			reason := "TargetDown"
+			reasonDetail := "Prometheus 目标不可用，请核对采集端点"
 			if status == 0 {
-				if condReason, hasCond := conditionReasons[nodeIP]; hasCond {
-					reason = condReason
-					reasonDetail = fmt.Sprintf("Node Condition 异常: %s", condReason)
+				if qPlan.isK8sStatus && (metric["node"] != "" || metric["kubernetes_node"] != "") {
+					reason = "NodeNotReady"
+					reasonDetail = "Prometheus 显示 Ready 非正常（False 或 Unknown）"
+				}
+				if condReason, ok := conditionReasons[nodeIP]; ok {
+					reasonDetail += " · " + condReason
 				}
 			} else {
 				reason = "Ready"
@@ -497,6 +504,9 @@ func (w *NodeWatcher) inspectDataSourceNodes(ctx context.Context, ds *model.Data
 		}
 	}
 
+	if ds.RegisteredClusterID != nil {
+		w.enrichNotReady(ctx, *ds.RegisteredClusterID, nodes)
+	}
 	return nodes, anyQueryOK
 }
 

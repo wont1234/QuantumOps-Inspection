@@ -1,5 +1,9 @@
 export type Change = { at: number; level: number; used: number; hours: number; inode: number }
 export type Volume = {
+  category: string
+  severePct: number
+  trigger?: string
+  delay: number
   clusterId: number
   cluster: string
   namespace: string

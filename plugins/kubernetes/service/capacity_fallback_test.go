@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/ydcloud-dy/opshub/pkg/alertrelay"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -54,7 +55,7 @@ func TestCapacityProxyFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := &InspectionService{clusterService: &ClusterService{clientsetCache: map[string]*kubernetes.Clientset{"1-admin": client}}}
-	snap := svc.readCapacity(context.Background(), models.Cluster{ID: 1, Name: "dbs"}, 0)
+	snap := svc.readCapacity(context.Background(), models.Cluster{ID: 1, Name: "dbs"}, 0, alertrelay.DefaultVolumePolicy())
 	if snap.issue != "" || len(snap.rows) != 3 {
 		t.Fatalf("%+v", snap)
 	}

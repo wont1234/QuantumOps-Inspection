@@ -35,11 +35,11 @@
           </div>
           <p class="mt-2">确认本人已收到 test 再开启。选中来源将覆盖全部受监控集群，消息包含集群名、节点地址或卷名及水位。</p>
           <div class="mt-2 grid gap-1">
-            <el-checkbox v-model="form.pvc">PVC 严重持续 10 分钟，紧急水位立即，趋势复核</el-checkbox>
+            <el-checkbox v-model="form.pvc">PVC 容量风险（在中间件监控 → 告警策略配置）</el-checkbox>
             <el-checkbox v-model="form.node">节点离线持续 1 分钟</el-checkbox>
             <el-checkbox v-model="form.resources">节点 CPU 或内存 ≥ 85% 持续 5 分钟</el-checkbox>
           </div>
-          <p class="my-2 text-xs leading-5 text-slate-600">同集群同类风险合并。离线和紧急每 30 分钟提醒，严重每 4 小时提醒。连续两次正常后通知恢复。停用来源将取消其待发事件。</p>
+          <p class="my-2 text-xs leading-5 text-slate-600">同集群同类风险合并。PVC 按分类策略提醒，节点离线每 30 分钟、CPU 或内存每 4 小时提醒。连续两次正常后通知恢复。停用来源将取消其待发事件。</p>
           <el-button type="primary" :loading="busy" @click="control('save')">保存策略</el-button>
         </section>
         <div class="flex items-center justify-between">
@@ -68,7 +68,7 @@ interface Snapshot {
   records: {id:number; at:number; cluster:string; kind:string; result:string; detail:string}[]
 }
 const adminStore = useUserStore()
-const admin = computed(() => adminStore.userInfo?.roles?.some(r => r.code === 'admin'))
+const admin = computed(() => adminStore.userInfo?.roles?.some((r: { code: string }) => r.code === 'admin'))
 const visible = ref(false)
 const snapshot = ref<Snapshot>()
 const form = reactive<Policy>({enabled:false,pvc:true,node:true,resources:false})

@@ -32,6 +32,8 @@ func Register(db *gorm.DB, secret string, private, public *gin.RouterGroup, admi
 	}
 	a := api{db, secret}
 	g := private.Group("/alert-relay", admin)
+	g.GET("/volume-policy", a.volumePolicy)
+	g.POST("/volume-policy", a.volumePolicy)
 	g.GET("", a.status)
 	g.POST("", a.control)
 	public.POST("/alert-relay/exchange", a.exchange)
@@ -54,6 +56,9 @@ func (a api) status(c *gin.Context) {
 	}
 	n := 0
 	for _, i := range items {
+		if i.Kind == "PVC" && i.PolicyVersion != cfg.PolicyVersion {
+			continue
+		}
 		if now-i.Seen <= maxAge(i.Kind) && (i.due(now) || i.Until > now || i.NextTry > now) {
 			n++
 		}
@@ -81,7 +86,7 @@ func (a api) control(c *gin.Context) {
 		}
 		switch req.Action {
 		case "rotate", "revoke":
-			cfg = RelayConfig{ID: 1, PVC: true, Node: true}
+			cfg = RelayConfig{ID: 1, PVC: true, Node: true, PolicyText: cfg.PolicyText, PolicyVersion: cfg.PolicyVersion}
 			if req.Action == "rotate" {
 				cfg.Salt = relaywire.ID()
 				token = a.token(cfg)

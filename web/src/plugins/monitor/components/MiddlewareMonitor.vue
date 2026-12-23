@@ -17,6 +17,7 @@ import {
   CircleCheck,
 } from 'lucide-vue-next'
 import request from '@/utils/request'
+import VolumePolicy from './VolumePolicy.vue'
 import {
   aggregate,
   levels,
@@ -370,6 +371,7 @@ onDeactivated(stop)
       >
         集群覆盖 {{ issues ? '· ' + issues + ' 个提示' : '' }} ↗
       </button>
+      <VolumePolicy :rows="data.rows" />
       <el-button :loading="busy" @click="load"><RefreshCw v-if="!busy" :size="14" class="mr-2" />刷新</el-button>
     </header>
     <div v-if="failed" role="alert" class="box p-4 text-rose-700">快照读取失败，请检查权限或稍后刷新。</div>
@@ -713,6 +715,14 @@ onDeactivated(stop)
             <span v-if="volume.window" class="text-xs">近 {{ volume.window }} 小时趋势</span>
           </div>
         </div>
+        <div v-if="!special(volume)" class="rounded-lg bg-slate-50 p-3 text-xs leading-5">
+          <strong>{{ volume.category }} · {{ levels[risk(volume)] }}</strong>
+          <div v-if="volume.trigger">{{ volume.trigger }}</div>
+          <div v-if="eligible(volume) && volume.level >= 2">
+            {{ volume.delay ? '持续确认 ' + volume.delay + ' 分钟' : '本轮达到紧急水位' }} ·
+            是否推送取决于通知开关和去重状态
+          </div>
+        </div>
         <section v-if="!special(volume)">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <b>空间使用率</b>
@@ -737,18 +747,17 @@ onDeactivated(stop)
           <div v-else class="my-2">
             <svg viewBox="0 0 440 120" class="w-full" role="img" aria-label="空间使用率趋势">
               <g transform="translate(35,10)">
-                <g v-for="v in [0, 50, 90, 100]" :key="v">
-                  <line
-                    :y1="100 - v"
-                    :y2="100 - v"
-                    x2="400"
-                    :stroke="v === 90 ? '#fb923c' : '#e2e8f0'"
-                    stroke-dasharray="3 3"
-                  />
-                  <text v-if="v !== 90" x="-4" :y="103 - v" text-anchor="end" font-size="10" fill="#64748b">
-                    {{ v }}%
-                  </text>
+                <g v-for="v in [0, 50, 100]" :key="v">
+                  <line :y1="100 - v" :y2="100 - v" x2="400" stroke="#e2e8f0" stroke-dasharray="3 3" />
+                  <text x="-4" :y="103 - v" text-anchor="end" font-size="10" fill="#64748b">{{ v }}%</text>
                 </g>
+                <line
+                  x2="400"
+                  :y1="100 - volume.severePct"
+                  :y2="100 - volume.severePct"
+                  stroke="#fb923c"
+                  stroke-dasharray="4 3"
+                />
                 <path :d="chart.path" stroke="#2563eb" stroke-width="2" fill="none" />
                 <circle
                   v-for="p in chart.points"
@@ -767,7 +776,9 @@ onDeactivated(stop)
               >{{ stamp(chart.end) }}
             </div>
           </div>
-          <p class="text-xs text-slate-500">按本次运行的实际采样区间绘制，橙线为 90%。</p>
+          <p class="text-xs text-slate-500">
+            按本次运行的实际采样区间绘制，橙线为严重水位 {{ volume.severePct }}%。
+          </p>
         </section>
         <section>
           <h3 class="mb-2 font-semibold">资源信息</h3>

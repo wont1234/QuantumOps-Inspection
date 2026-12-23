@@ -45,6 +45,47 @@ func TestRelayEndToEnd(t *testing.T) {
 		}
 		return result.Data.Token
 	}
+	policyURL := srv.URL + "/api/v1/alert-relay/volume-policy"
+	readPolicy := func() alertrelay.VolumePolicy {
+		resp, e := http.Get(policyURL)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer resp.Body.Close()
+		var current struct {
+			Data struct{ Policy alertrelay.VolumePolicy }
+		}
+		if json.NewDecoder(resp.Body).Decode(&current) != nil || !current.Data.Policy.Valid() {
+			t.Fatal("policy read")
+		}
+		return current.Data.Policy
+	}
+	savePolicy := func(p alertrelay.VolumePolicy, code int) {
+		b, _ := json.Marshal(p)
+		resp, e := http.Post(policyURL, "application/json", strings.NewReader(string(b)))
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != code {
+			t.Fatalf("policy save %d expected %d", resp.StatusCode, code)
+		}
+	}
+	old := readPolicy()
+	next := old
+	next.Database.Severe = next.Database.Urgent
+	savePolicy(next, 400)
+	next = old
+	next.Database.Delay = 20
+	if old.Database.Delay == 20 {
+		next.Database.Delay = 15
+	}
+	savePolicy(next, 200)
+	savePolicy(old, 409)
+	active := readPolicy()
+	if active.Version != old.Version+1 || active.Database.Delay != next.Database.Delay {
+		t.Fatal("policy not persisted")
+	}
 	token := control(`{"action":"rotate"}`, 200)
 	a := agent{config: config{Platform: srv.URL, Token: token, BotID: "mock", Secret: "dummy"}, pair: "bind-it", expires: time.Now().Add(time.Minute), save: func(config) error { return nil }}
 	ctx, cancel := context.WithTimeout(context.Background(), 46*time.Second)
@@ -139,7 +180,7 @@ func TestRelayEndToEnd(t *testing.T) {
 	control(enable, 200)
 	samples := []alertrelay.Sample{}
 	for i := 0; i < 2; i++ {
-		samples = append(samples, alertrelay.Sample{Kind: "PVC", Cluster: "dbs", Identity: fmt.Sprint(i), Detail: fmt.Sprintf("volume-%d", i), Level: 3, Immediate: true})
+		samples = append(samples, alertrelay.Sample{Kind: "PVC", PolicyVersion: active.Version, RepeatSeconds: 7200, Cluster: "dbs", Identity: fmt.Sprint(i), Detail: fmt.Sprintf("volume-%d", i), Level: 3, Immediate: true})
 	}
 	observe := func() { alertrelay.Observe(db, "pvc-test", samples) }
 	observe()
@@ -147,11 +188,19 @@ func TestRelayEndToEnd(t *testing.T) {
 	if !strings.Contains(msg, "volume-0") || !strings.Contains(msg, "volume-1") {
 		t.Fatal(msg)
 	}
+	var cfg alertrelay.RelayConfig
+	if db.First(&cfg, 1).Error != nil || cfg.NextUrgent == 0 {
+		t.Fatal("missing urgent rate limit")
+	}
 	a.Result = "failed"
 	if poll() != "" {
 		t.Fatal("backoff")
 	}
 	db.Model(&alertrelay.RelayIncident{}).Where("scope=?", "pvc-test").Update("next_try", 0)
+	if poll() != "" {
+		t.Fatal("rate limit")
+	}
+	db.Model(&alertrelay.RelayConfig{}).Where("id=1").Update("next_urgent", 0)
 	if poll() != msg || poll() != "" {
 		t.Fatal("retry or dedup")
 	}
@@ -164,6 +213,11 @@ func TestRelayEndToEnd(t *testing.T) {
 		t.Fatal("recovery")
 	}
 	control(`{"action":"revoke"}`, 200)
+	if readPolicy() != active {
+		t.Fatal("policy lost on revoke")
+	}
+	old.Version = active.Version
+	savePolicy(old, 200)
 	if _, e := a.poll(ctx, "ready", true); e == nil {
 		t.Fatal("revoked token accepted")
 	}

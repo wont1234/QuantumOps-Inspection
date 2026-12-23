@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/ydcloud-dy/opshub/pkg/alertrelay"
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -13,7 +14,7 @@ func TestCapacityRisk(t *testing.T) {
 	at := time.Now()
 	claim := &v1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: "data-0", Labels: map[string]string{"apps.kubeblocks.io/component-name": "kingbase"}}}
 	stat := func(n, free float64) *volumeStats {
-		return &volumeStats{values: map[string]float64{"capacity_bytes": n, "available_bytes": free}}
+		return &volumeStats{values: map[string]float64{"capacity_bytes": n * (1 << 30), "available_bytes": free * (1 << 30)}}
 	}
 	for _, tt := range []struct {
 		name          string
@@ -24,16 +25,17 @@ func TestCapacityRisk(t *testing.T) {
 		{"unknown", nil, nil, nil, 0, -1},
 		{"bad", stat(0, 0), nil, nil, 0, -1},
 		{"full", stat(100, 0), nil, nil, 3, 0},
-		{"warn", stat(100, 15), nil, nil, 1, -1},
-		{"critical", stat(100, 10), nil, nil, 2, -1},
+		{"warn", stat(100, 20), nil, nil, 1, -1},
+		{"critical", stat(100, 15), nil, nil, 2, -1},
 		{"urgent", stat(100, 5), nil, nil, 3, -1},
 		{"burst", stat(100, 50), stat(100, 60), stat(100, 80), 3, 5},
-		{"sustained", stat(100, 40), stat(100, 39), stat(100, 60), 2, 12},
+		{"sustained", stat(100, 40), stat(100, 39), stat(100, 60), 3, 12},
 		{"resized", stat(200, 50), stat(100, 99), nil, 0, -1},
 		{"inode", &volumeStats{values: map[string]float64{"inodes": 100, "inodes_free": 4}}, nil, nil, 3, -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			row := capacityRow(claim, tt.now, map[int]*volumeStats{1: tt.one, 6: tt.six}, at)
+			row.applyPolicy(alertrelay.DefaultVolumePolicy())
 			if row.Level != tt.level || row.Hours != tt.eta || row.Engine != "Kingbase" {
 				t.Fatalf("%+v", row)
 			}

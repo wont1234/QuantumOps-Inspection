@@ -105,7 +105,6 @@ func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVo
 			if v.Inodes != nil && v.InodesFree != nil && *v.Inodes > 0 && *v.InodesFree <= *v.Inodes {
 				row.InodePct = max(row.InodePct, 100*(float64(*v.Inodes-*v.InodesFree)/float64(*v.Inodes)))
 			}
-			row.classify()
 		}
 	}
 }

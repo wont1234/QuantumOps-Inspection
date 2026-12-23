@@ -30,6 +30,10 @@ type capacitySnapshot struct {
 }
 
 type CapacityRow struct {
+	Category       string        `json:"category"`
+	SeverePct      int           `json:"severePct"`
+	Trigger        string        `json:"trigger,omitempty"`
+	Delay          int           `json:"delay"`
 	ClusterID      uint          `json:"clusterId"`
 	Node           string        `json:"node,omitempty"`
 	Expand         *bool         `json:"expand,omitempty"`
@@ -151,6 +155,10 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	policy, policyErr := alertrelay.LoadVolumePolicy(ctx, s.db)
+	if policyErr != nil {
+		policy = alertrelay.DefaultVolumePolicy()
+	}
 	active := map[uint]bool{}
 	slots := make(chan struct{}, 3)
 	var wg sync.WaitGroup
@@ -169,7 +177,7 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 			scoped, cancel := context.WithTimeout(ctx, 35*time.Second)
 			defer cancel()
 			source := capacitySource(c, counts)
-			snap := s.readCapacity(scoped, c, source)
+			snap := s.readCapacity(scoped, c, source, policy)
 			snap.source = source
 			snap.at = time.Now()
 			if ctx.Err() == nil {
@@ -178,9 +186,14 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 				if prior.source != source {
 					prior = capacitySnapshot{}
 				}
+				if policyErr != nil {
+					snap.issue += " 容量策略读取失败，本轮使用默认值展示并暂停新告警"
+				}
 				trackCapacity(snap.at, snap.rows, prior)
 				s.capacity.Store(c.ID, snap)
-				s.relayCapacity(c.ID, snap.rows)
+				if policyErr == nil {
+					s.relayCapacity(c.ID, snap.rows, policy)
+				}
 			}
 		}(c)
 	}
@@ -295,61 +308,21 @@ func capacityRow(p *v1.PersistentVolumeClaim, now *volumeStats, history map[int]
 			r.Hours = 0
 		}
 	}
-	r.classify()
 	return r
 }
 
-func (r *CapacityRow) classify() {
-	pct := math.Max(r.UsedPct, r.InodePct)
-	switch {
-	case pct >= 95 || r.Hours >= 0 && r.Hours <= 6:
-		r.Level = 3
-	case pct >= 90 || r.Hours >= 0 && r.Hours <= 24:
-		r.Level = 2
-	case pct >= 85 || r.Hours >= 0 && r.Hours <= 72:
-		r.Level = 1
-	}
-}
-
-func (s *InspectionService) relayCapacity(id uint, rows []CapacityRow) {
+func (s *InspectionService) relayCapacity(id uint, rows []CapacityRow, policy alertrelay.VolumePolicy) {
 	samples := make([]alertrelay.Sample, 0, len(rows))
 	for _, r := range rows {
 		if r.State != "active" || r.specialStorage() || r.UsedPct < 0 && r.Level == 0 {
 			continue
 		}
-		detail := r.alertIdentity()
-		if r.UsedPct >= 0 {
-			detail += fmt.Sprintf("\n空间 %.1f%% · 剩余 %.2f / %.2f GiB", r.UsedPct, r.Free/(1<<30), r.Size/(1<<30))
-		}
-		if r.InodePct >= 85 {
-			detail += fmt.Sprintf("\ninode %.1f%%", r.InodePct)
-		}
-		if r.Hours >= 0 && r.Hours <= 72 {
-			detail += fmt.Sprintf("\n预计 %.1f 小时耗尽", r.Hours)
-			if r.Window > 0 {
-				detail += fmt.Sprintf("（近 %d 小时趋势）", r.Window)
-			}
-		}
-		if r.Level >= 2 {
-			threshold, limit := 90, 24
-			if r.Level == 3 {
-				threshold, limit = 95, 6
-			}
-			switch {
-			case r.UsedPct >= float64(threshold):
-				detail += fmt.Sprintf("\n触发 空间使用率 ≥ %d%%", threshold)
-			case r.InodePct >= float64(threshold):
-				detail += fmt.Sprintf("\n触发 inode 使用率 ≥ %d%%", threshold)
-			default:
-				detail += fmt.Sprintf("\n触发 预计剩余时间 ≤ %d 小时", limit)
-			}
-		}
-		samples = append(samples, alertrelay.Sample{Identity: r.Namespace + "/" + r.Claim + "/" + r.uid, Kind: "PVC", Cluster: r.Cluster, Detail: detail, Level: r.Level, Immediate: math.Max(r.UsedPct, r.InodePct) >= 95})
+		samples = append(samples, r.volumeSample(policy))
 	}
 	alertrelay.Observe(s.db, fmt.Sprintf("pvc-%d", id), samples)
 }
 
-func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, id uint) capacitySnapshot {
+func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, id uint, policy alertrelay.VolumePolicy) capacitySnapshot {
 	client, err := s.clusterService.GetCachedClientset(ctx, c.ID)
 	if err != nil {
 		return capacitySnapshot{issue: "集群连接失败"}
@@ -441,6 +414,7 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 	msg := supplementCapacity(ctx, client, rows)
 	for i := range rows {
 		r := &rows[i]
+		r.applyPolicy(policy)
 		if r.UsedPct >= 0 || r.specialStorage() {
 			continue
 		}

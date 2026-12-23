@@ -16,37 +16,50 @@ import (
 )
 
 type RelayConfig struct {
-	Binding   string `json:"-"`
-	ID        uint
-	Salt      string `json:"-"`
-	Enabled   bool   `json:"enabled"`
-	PVC       bool   `json:"pvc"`
-	Node      bool   `json:"node"`
-	Resources bool   `json:"resources"`
-	LastPoll  int64  `json:"lastPoll"`
-	Sequence  int64  `json:"-"`
-	Status    string `json:"status"`
-	Tested    bool   `json:"tested"`
+	PolicyText    string `gorm:"type:text" json:"-"`
+	PolicyVersion uint64 `json:"-"`
+	NextPVC       int64  `json:"-"`
+	NextUrgent    int64  `json:"-"`
+	Binding       string `json:"-"`
+	ID            uint
+	Salt          string `json:"-"`
+	Enabled       bool   `json:"enabled"`
+	PVC           bool   `json:"pvc"`
+	Node          bool   `json:"node"`
+	Resources     bool   `json:"resources"`
+	LastPoll      int64  `json:"lastPoll"`
+	Sequence      int64  `json:"-"`
+	Status        string `json:"status"`
+	Tested        bool   `json:"tested"`
 }
 type RelayIncident struct {
-	KeyID       string `gorm:"primaryKey;size:64"`
-	Scope       string `gorm:"size:96;index"`
-	Cluster     string
-	Kind        string
-	Detail      string `gorm:"type:text"`
-	Level       int
-	Started     int64
-	First       int64
-	Seen        int64 `gorm:"index"`
-	Confirmed   int
-	Sent        int
-	SentAt      int64
-	NextTry     int64
-	Attempts    int
-	LeasedLevel int
-	LeasedText  string `gorm:"type:text"`
-	Lease       string `gorm:"size:32;index"`
-	Until       int64
+	PolicyVersion uint64
+	DelaySeconds  int64
+	RepeatSeconds int64
+	MeasuredFree  int64
+	SentFree      int64
+	LeasedFree    int64
+	NearFull      bool
+	Accelerated   bool
+	LeasedNear    bool
+	KeyID         string `gorm:"primaryKey;size:64"`
+	Scope         string `gorm:"size:96;index"`
+	Cluster       string
+	Kind          string
+	Detail        string `gorm:"type:text"`
+	Level         int
+	Started       int64
+	First         int64
+	Seen          int64 `gorm:"index"`
+	Confirmed     int
+	Sent          int
+	SentAt        int64
+	NextTry       int64
+	Attempts      int
+	LeasedLevel   int
+	LeasedText    string `gorm:"type:text"`
+	Lease         string `gorm:"size:32;index"`
+	Until         int64
 }
 type RelayRecord struct {
 	ID      uint   `json:"id"`
@@ -58,9 +71,12 @@ type RelayRecord struct {
 }
 
 type Sample struct {
-	Identity, Cluster, Kind, Detail string
-	Level                           int
-	Immediate                       bool
+	PolicyVersion                             uint64
+	DelaySeconds, RepeatSeconds, MeasuredFree int64
+	NearFull                                  bool
+	Identity, Cluster, Kind, Detail           string
+	Level                                     int
+	Immediate                                 bool
 }
 
 func allowed(c RelayConfig, kind string) bool {
@@ -96,11 +112,15 @@ func (i *RelayIncident) observe(s Sample, now int64) {
 			i.Started = i.First
 		}
 	}
-	if i.Level != s.Level || now-i.Seen > maxAge(s.Kind) {
+	// 同等级触发原因切换时沿用连续异常时长，避免两个门槛之间反复重置计时。
+	if i.Level != s.Level || now-i.Seen > maxAge(s.Kind) || i.PolicyVersion != s.PolicyVersion {
 		i.First = now
 		i.Attempts, i.NextTry = 0, 0
 		i.Confirmed = 0
 	}
+	i.PolicyVersion = s.PolicyVersion
+	i.DelaySeconds, i.RepeatSeconds = s.DelaySeconds, s.RepeatSeconds
+	i.MeasuredFree, i.NearFull = s.MeasuredFree, s.NearFull
 	i.Seen = now
 	i.Level = s.Level
 	i.Cluster = s.Cluster
@@ -126,12 +146,23 @@ func (i RelayIncident) due(now int64) bool {
 		if i.Level == 3 || i.Kind == "Node" {
 			interval = 1800
 		}
+		if i.Kind == "PVC" && i.RepeatSeconds > 0 {
+			interval = i.RepeatSeconds
+			// 同一轮风险最多一次提前提醒，且与上次推送至少间隔 15 分钟。
+			if i.Level == 3 && !i.Accelerated && (i.NearFull || i.MeasuredFree >= 0 && i.SentFree > 0 && i.MeasuredFree <= i.SentFree/2) {
+				interval = 900
+			}
+		}
 		if now-i.SentAt < interval {
 			return false
 		}
 	}
 	switch i.Kind {
 	case "PVC":
+		if i.RepeatSeconds > 0 {
+			// 必须有足够跨度的真实采样，不能仅靠队列时钟确认持续异常。
+			return i.Level >= 2 && i.Confirmed >= 2 && i.Seen-i.First >= i.DelaySeconds-20 && now-i.First >= i.DelaySeconds
+		}
 		return i.Level == 3 && i.Confirmed >= 2 || i.Level == 2 && now-i.First >= 600 && i.Confirmed >= 2
 	case "Node":
 		return now-i.First >= 60 && i.Confirmed >= 2
@@ -168,7 +199,7 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 		var changes []RelayIncident
 		var remove []string
 		for _, s := range samples {
-			if !allowed(cfg, s.Kind) {
+			if !allowed(cfg, s.Kind) || s.Kind == "PVC" && cfg.PolicyVersion != s.PolicyVersion {
 				continue
 			}
 			key := fmt.Sprintf("%x", sha256.Sum256([]byte(scope+"\x00"+s.Kind+"\x00"+s.Identity)))
@@ -356,12 +387,14 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 	var group []RelayIncident
 	var first RelayIncident
 	for _, i := range list {
+		if i.Kind == "PVC" && (i.PolicyVersion != c.PolicyVersion || i.Level == 3 && now < c.NextUrgent || i.Level != 3 && now < c.NextPVC) {
+			continue
+		}
 		if !allowed(c, i.Kind) || !i.due(now) {
 			continue
 		}
 		if len(keys) == 0 {
 			first = i
-
 		}
 		if i.Scope != first.Scope || i.Cluster != first.Cluster || i.Kind != first.Kind || i.Level != first.Level {
 			continue
@@ -380,8 +413,17 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 	if len(keys) == 0 {
 		return nil
 	}
+	if first.Kind == "PVC" && first.RepeatSeconds > 0 {
+		field, delay := "next_pvc", int64(60)
+		if first.Level == 3 {
+			field, delay = "next_urgent", 30
+		}
+		if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update(field, now+delay).Error; err != nil {
+			return err
+		}
+	}
 	out.Receipt = relaywire.ID()
-	return tx.Model(&RelayIncident{}).Where("key_id IN ?", keys).Updates(map[string]any{"lease": out.Receipt, "until": now + 120, "leased_level": first.Level, "leased_text": out.Text}).Error
+	return tx.Model(&RelayIncident{}).Where("key_id IN ?", keys).Updates(map[string]any{"lease": out.Receipt, "until": now + 120, "leased_level": first.Level, "leased_text": out.Text, "leased_free": gorm.Expr("measured_free"), "leased_near": gorm.Expr("near_full")}).Error
 }
 
 func acknowledge(tx *gorm.DB, p relaywire.Poll, now int64) error {
@@ -401,6 +443,14 @@ func acknowledge(tx *gorm.DB, p relaywire.Poll, now int64) error {
 		i.Lease, i.Until = "", 0
 		if p.Result == "ok" {
 			result = "企微已确认"
+			if i.Kind == "PVC" {
+				if i.LeasedLevel == 0 {
+					i.Accelerated = false
+				} else if i.LeasedLevel == 3 && (i.LeasedNear || i.Sent == 3 && i.SentFree > 0 && i.LeasedFree >= 0 && i.LeasedFree <= i.SentFree/2) {
+					i.Accelerated = true
+				}
+				i.SentFree = i.LeasedFree
+			}
 			i.Sent, i.SentAt = i.LeasedLevel, now
 			i.Attempts, i.NextTry = 0, 0
 			if i.Kind == "test" {

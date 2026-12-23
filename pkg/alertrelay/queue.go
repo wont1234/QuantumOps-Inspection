@@ -16,21 +16,32 @@ import (
 )
 
 type RelayConfig struct {
-	PolicyText    string `gorm:"type:text" json:"-"`
-	PolicyVersion uint64 `json:"-"`
-	NextPVC       int64  `json:"-"`
-	NextUrgent    int64  `json:"-"`
-	Binding       string `json:"-"`
-	ID            uint
-	Salt          string `json:"-"`
-	Enabled       bool   `json:"enabled"`
-	PVC           bool   `json:"pvc"`
-	Node          bool   `json:"node"`
-	Resources     bool   `json:"resources"`
-	LastPoll      int64  `json:"lastPoll"`
-	Sequence      int64  `json:"-"`
-	Status        string `json:"status"`
-	Tested        bool   `json:"tested"`
+	GroupID                    string `json:"-"`
+	GroupCode                  string `json:"-"`
+	GroupExpires               int64  `json:"groupExpires"`
+	GroupRef                   string `json:"groupRef"`
+	GroupCapable               bool   `json:"groupCapable"`
+	GroupTested                bool   `json:"groupTested"`
+	Mode                       string `json:"mode"`
+	GroupPVC                   int    `json:"groupPVC"`
+	GroupNode                  bool   `json:"groupNode"`
+	GroupResources             bool   `json:"groupResources"`
+	NextGroup, NextGroupUrgent int64  `json:"-"`
+	PolicyText                 string `gorm:"type:text" json:"-"`
+	PolicyVersion              uint64 `json:"-"`
+	NextPVC                    int64  `json:"-"`
+	NextUrgent                 int64  `json:"-"`
+	Binding                    string `json:"-"`
+	ID                         uint
+	Salt                       string `json:"-"`
+	Enabled                    bool   `json:"enabled"`
+	PVC                        bool   `json:"pvc"`
+	Node                       bool   `json:"node"`
+	Resources                  bool   `json:"resources"`
+	LastPoll                   int64  `json:"lastPoll"`
+	Sequence                   int64  `json:"-"`
+	Status                     string `json:"status"`
+	Tested                     bool   `json:"tested"`
 }
 type RelayIncident struct {
 	PolicyVersion uint64
@@ -62,6 +73,7 @@ type RelayIncident struct {
 	Until         int64
 }
 type RelayRecord struct {
+	ToGroup bool   `json:"toGroup"`
 	ID      uint   `json:"id"`
 	At      int64  `json:"at" gorm:"index"`
 	Cluster string `json:"cluster"`
@@ -189,7 +201,7 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 		}
 		now := time.Now().Unix()
 		var items []RelayIncident
-		if err := tx.Where("scope = ?", scope).Find(&items).Error; err != nil {
+		if err := tx.Where("scope IN ?", []string{scope, groupPrefix + scope}).Find(&items).Error; err != nil {
 			return err
 		}
 		old := map[string]RelayIncident{}
@@ -198,24 +210,27 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 		}
 		var changes []RelayIncident
 		var remove []string
-		for _, s := range samples {
-			if !allowed(cfg, s.Kind) || s.Kind == "PVC" && cfg.PolicyVersion != s.PolicyVersion {
-				continue
-			}
-			key := fmt.Sprintf("%x", sha256.Sum256([]byte(scope+"\x00"+s.Kind+"\x00"+s.Identity)))
-			i, found := old[key]
-			if !found {
-				if s.Level == 0 || s.Kind == "PVC" && s.Level == 1 {
+		// 保留原有个人事件键。每个目标独立确认、退避、恢复和去重。
+		for _, dest := range []string{scope, groupPrefix + scope} {
+			for _, s := range samples {
+				if !routed(cfg, dest, s.Kind) || s.Kind == "PVC" && cfg.PolicyVersion != s.PolicyVersion {
 					continue
 				}
-				i = RelayIncident{KeyID: key, Scope: scope, Kind: s.Kind}
+				key := fmt.Sprintf("%x", sha256.Sum256([]byte(dest+"\x00"+s.Kind+"\x00"+s.Identity)))
+				i, found := old[key]
+				if !found {
+					if s.Level == 0 || s.Kind == "PVC" && s.Level == 1 {
+						continue
+					}
+					i = RelayIncident{KeyID: key, Scope: dest, Kind: s.Kind}
+				}
+				i.observe(s, now)
+				if (i.Level == 0 || i.Kind == "PVC" && i.Level == 1) && i.Sent == 0 && i.Until <= now {
+					remove = append(remove, key)
+					continue
+				}
+				changes = append(changes, i)
 			}
-			i.observe(s, now)
-			if (i.Level == 0 || i.Kind == "PVC" && i.Level == 1) && i.Sent == 0 && i.Until <= now {
-				remove = append(remove, key)
-				continue
-			}
-			changes = append(changes, i)
 		}
 		if len(remove) > 0 {
 			if err := tx.Delete(&RelayIncident{}, "key_id IN ?", remove).Error; err != nil {
@@ -387,10 +402,17 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 	var group []RelayIncident
 	var first RelayIncident
 	for _, i := range list {
-		if i.Kind == "PVC" && (i.PolicyVersion != c.PolicyVersion || i.Level == 3 && now < c.NextUrgent || i.Level != 3 && now < c.NextPVC) {
+		if !deliverable(c, i) {
 			continue
 		}
-		if !allowed(c, i.Kind) || !i.due(now) {
+		if isGroup(i.Scope) {
+			if i.Kind != "test" && (i.Level == 3 && now < c.NextGroupUrgent || i.Level != 3 && now < c.NextGroup) {
+				continue
+			}
+		} else if i.Kind == "PVC" && (i.Level == 3 && now < c.NextUrgent || i.Level != 3 && now < c.NextPVC) {
+			continue
+		}
+		if !i.due(now) {
 			continue
 		}
 		if len(keys) == 0 {
@@ -413,7 +435,18 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 	if len(keys) == 0 {
 		return nil
 	}
-	if first.Kind == "PVC" && first.RepeatSeconds > 0 {
+	if isGroup(first.Scope) {
+		out.GroupID = c.GroupID
+		if first.Kind != "test" {
+			field, delay := "next_group", int64(60)
+			if first.Level == 3 {
+				field, delay = "next_group_urgent", 30
+			}
+			if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update(field, now+delay).Error; err != nil {
+				return err
+			}
+		}
+	} else if first.Kind == "PVC" && first.RepeatSeconds > 0 {
 		field, delay := "next_pvc", int64(60)
 		if first.Level == 3 {
 			field, delay = "next_urgent", 30
@@ -454,7 +487,11 @@ func acknowledge(tx *gorm.DB, p relaywire.Poll, now int64) error {
 			i.Sent, i.SentAt = i.LeasedLevel, now
 			i.Attempts, i.NextTry = 0, 0
 			if i.Kind == "test" {
-				if err := tx.Model(&RelayConfig{}).Where("id=1").Update("tested", true).Error; err != nil {
+				field := "tested"
+				if isGroup(i.Scope) {
+					field = "group_tested"
+				}
+				if err := tx.Model(&RelayConfig{}).Where("id=1").Update(field, true).Error; err != nil {
 					return err
 				}
 			}
@@ -476,5 +513,5 @@ func acknowledge(tx *gorm.DB, p relaywire.Poll, now int64) error {
 			return err
 		}
 	}
-	return tx.Create(&RelayRecord{At: now, Cluster: first.Cluster, Kind: first.Kind, Detail: first.LeasedText, Result: result}).Error
+	return tx.Create(&RelayRecord{ToGroup: isGroup(first.Scope), At: now, Cluster: first.Cluster, Kind: first.Kind, Detail: first.LeasedText, Result: result}).Error
 }

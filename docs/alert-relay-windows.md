@@ -1,24 +1,25 @@
-# Stratos 个人告警中转 · Windows v2.3.24
+# Stratos 企微告警中转 · Windows v2.3.28
 
 ## 已配对用户升级
 
-仅替换 Windows 程序，兼容平台 v2.3.22 / v2.3.23。保留原服务账号、令牌和 relay.dat。无需重新执行 Linux 升级或配对。服务端程序目录应仅允许管理员修改。请在原绑定账号下执行离线检查，确认个人绑定为 true。示例使用无空格的本机目录，需按实际位置调整。
+群聊功能需先将 Linux 平台从 v2.3.27 升级到 v2.3.28，再替换 Windows 程序。旧中转可继续收个人消息。保留原服务账号、令牌和 relay.dat。无需重置令牌或重新进行个人配对。服务端程序目录应仅允许管理员修改。请在原绑定账号下执行离线检查，确认个人绑定为 true。示例使用无空格的本机目录，需按实际位置调整。
 
 ```powershell
-C:\OpsHubRelay\v2324\opshub-alert-relay.exe --check --config-dir "$env:APPDATA\OpsHubAlertRelay"
+C:\OpsHubRelay\v2328\opshub-alert-relay.exe --check --config-dir "$env:APPDATA\OpsHubAlertRelay"
 ```
 
 先退出原前台实例，停止旧服务。管理员 PowerShell 中核实服务账号与绑定账号一致，按实际账号修改下方 USER。服务配置也可省略 --config-dir，自动使用服务账号的漫游配置目录。
 
 ```powershell
-sc.exe config OpsHubAlertRelay binPath= "C:\OpsHubRelay\v2324\opshub-alert-relay.exe --config-dir C:\Users\USER\AppData\Roaming\OpsHubAlertRelay"
+Stop-Service OpsHubAlertRelay -ErrorAction Stop
+sc.exe config OpsHubAlertRelay binPath= "C:\OpsHubRelay\v2328\opshub-alert-relay.exe --config-dir C:\Users\USER\AppData\Roaming\OpsHubAlertRelay"
 Start-Service OpsHubAlertRelay
 Start-Sleep -Seconds 8
 Get-CimInstance Win32_Service -Filter "Name='OpsHubAlertRelay'" | Format-List State,StartName,ExitCode,ServiceSpecificExitCode,ProcessId
 Get-Content "$env:APPDATA\OpsHubAlertRelay\relay.log" -Encoding UTF8 -Tail 12
 ```
 
-Running 表示本地初始化完成。确认新认证日志和平台心跳后，再执行 `sc.exe config OpsHubAlertRelay start= delayed-auto`。如需要回退，停止服务后将 binPath 恢复为原 EXE 路径，不带额外参数。回退无需重置令牌。
+Running 表示本地初始化完成。确认新认证日志和平台心跳后，再执行 `sc.exe config OpsHubAlertRelay start= delayed-auto`。回退前先在新版平台解绑群聊并确认恢复仅个人模式。停止服务后将 binPath 恢复为原 EXE 路径及原 --config-dir 参数。回退无需重置令牌。
 
 | ServiceSpecificExitCode | 检查内容 |
 |---|---|
@@ -31,27 +32,35 @@ Running 表示本地初始化完成。确认新认证日志和平台心跳后，
 | 107 | 日志文件写入失败 |
 | 108 | 其他启动错误 |
 
+## 添加一个运维群
+
+1. 先完成个人绑定及个人 test。管理员进入「监控中心 → 通知对象 → 企微告警中转」，确认代理在线。此次升级无需重建服务。保留原有延迟自启与故障恢复设置。
+2. 将同一个机器人加入目标群。点击「生成群配对码」。由已绑定的本人在群内通过 @ 菜单选中机器人，空一格后发送页面显示的 `绑定告警 配对码`。配对码仅用一次，10 分钟有效。不要发送个人配对码、代理令牌、Bot Secret。
+3. 等页面显示已绑定，点击「群聊发送 test」。确认目标群实际收到 test 后再选择「个人和群聊」，配置群聊来源和 PVC 等级，开启正式推送并保存。仅群聊模式会停止个人正式推送。修改前确认群成员有权接收内网信息。
+4. 群与个人独立确认、合并、重试和恢复。群紧急最多每 30 秒一批，其余正式消息最多每分钟一批。已交付代理的消息可能在停用后到达。切换群时先解绑，再配对新群。解绑会取消群待发消息并恢复仅个人模式，保留正式推送总开关。
+5. 群内未收到 test 时检查个人账号是否与配对者一致、机器人是否仍在目标群并可接收 @ 消息、代理版本和投递记录。不要同时运行新旧两个程序。
+
 ## 全新安装
 
-Linux ARM64 保留采集和告警队列。常开的 Windows x64 主动访问 OpsHub 和企业微信，Windows 无需开放入站端口，无需 Git、Python 或 Go。仅使用一台中转机，机器人限制为本人可用，勿同时运行其他连接此机器人的程序。
+Linux ARM64 保留采集和告警队列。常开的 Windows x64 主动访问 OpsHub 和企业微信，Windows 无需开放入站端口，无需 Git、Python 或 Go。仅使用一台中转机，勿同时运行其他连接此机器人的程序。
 
 ## 1. 升级平台
 
-在服务器上确认当前版本为原版 v2.3.21，备份数据库并确保平台账号有建表权限。将差分包放在 /tmp，使用 root 执行以下命令。
+在服务器上确认当前版本为原版 v2.3.27，备份数据库并确保平台账号有建表、加列权限。将差分包放在 /tmp，使用 root 执行以下命令。
 
 ```bash
 cd /tmp &&
-mkdir -p opshub-2322 && cd opshub-2322 &&
-tar -xzf ../opshub-delta-arm64-2.3.21-2.3.22.tar.gz &&
+mkdir -p opshub-2328 && cd opshub-2328 &&
+tar -xzf ../opshub-delta-arm64-2.3.27-2.3.28.tar.gz &&
 bash delta/update.sh check && bash delta/update.sh &&
 systemctl is-active opshub
 ```
 
-校验失败请停止，保留输出。保存升级脚本打印的回滚命令和备份目录。回滚前先停用推送、撤销代理并关闭 Windows 程序。文件回滚会保留新增的配置、事件和投递记录表。
+校验失败请停止，保留输出。保存升级脚本打印的回滚命令和备份目录。回滚前先解绑群聊并停止 Windows 服务。文件回滚会保留新增的配置、事件和投递记录表。
 
 ## 2. 配对与测试
 
-1. Ctrl + F5 刷新。管理员打开「通知对象 → 个人告警中转」，选择「生成令牌」。令牌只显示一次，建议通过可信 HTTPS 管理页面获取。请勿把截图、令牌或 Secret 发到聊天、工单或命令行。
+1. Ctrl + F5 刷新。管理员打开「通知对象 → 企微告警中转」，选择「生成令牌」。令牌只显示一次，建议通过可信 HTTPS 管理页面获取。请勿把截图、令牌或 Secret 发到聊天、工单或命令行。
 2. 在能同时访问平台和企业微信的 Windows 电脑上解压 ZIP。程序未签名，若安全软件限制运行，请由安全管理员审核。保持 Windows 与 Linux 时间同步，偏差须小于 90 秒。
 3. 普通用户双击 opshub-alert-relay.exe，输入平台根地址（含 http:// 或 https:// 和端口，不含登录路径）、代理令牌、智能机器人 Bot ID、Secret。两项密钥输入时不回显。不要填群机器人的 Webhook。代理与平台的交换报文加密，机器人 Secret 仅在 Windows 配置并用于企业微信认证。
 4. 看到「企业微信长连接认证成功」后，将控制台的 bind- 配对码原样单聊发给机器人。自程序启动起 10 分钟内有效，过期请重启。不要发到群里。绑定后不再处理其他人的配对消息。
@@ -60,9 +69,9 @@ systemctl is-active opshub
 ## 3. 推送范围
 
 - 正式推送默认关闭。启用时所选来源覆盖平台已纳入监测的集群。原群通知渠道和网页广播保持独立。
-- 活跃文件系统 PVC 每 5 分钟采集。空间或 inode 使用率达到 90% 或预测剩余时间不超过 24 小时，严重持续 10 分钟推送。达到 95% 在该轮采集后即可发送。仅预测不超过 6 小时触发紧急时需连续两次确认。普通预警、未挂载卷、识别出的对象存储及缺指标项不单独发送。
+- 活跃文件系统 PVC 每 5 分钟采集，使用「中间件监控 → 告警策略」中的分类型水位、剩余容量和趋势规则。预警仅展示，严重和紧急默认每 12 和 2 小时重复。
 - 节点离线持续 1 分钟，CPU 或内存达到 85% 持续 5 分钟（可选）。检测依赖平台节点监测及 Prometheus，未接入的独立主机不在范围内。
-- 同集群同类同级合并。离线和紧急每 30 分钟提醒，严重每 4 小时提醒。已投递事件连续两次正常后通知恢复，缺样本不算恢复。失败自动重试，过期数据不补发。断线或回执丢失时可能重复投递。停用来源会清除该来源待发事件，已交给代理的消息可能仍会到达。
+- 同集群同类同级合并。节点离线每 30 分钟提醒，节点资源每 4 小时提醒。已投递事件连续两次正常后通知恢复，缺样本不算恢复。失败自动重试，过期数据不补发。断线或回执丢失时可能重复投递。停用来源会清除该来源待发事件，已交给代理的消息可能仍会到达。
 
 ## 4. 日常运行
 

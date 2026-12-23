@@ -14,15 +14,18 @@ import (
 const Path = "/api/v1/public/alert-relay/exchange"
 
 type Poll struct {
-	Binding string
-	ID      string
-	Time    int64
-	Ready   bool
-	Status  string
-	Receipt string
-	Result  string
+	GroupCapable       bool
+	GroupCode, GroupID string
+	Binding            string
+	ID                 string
+	Time               int64
+	Ready              bool
+	Status             string
+	Receipt            string
+	Result             string
 }
 type Delivery struct {
+	GroupID string
 	ID      string
 	Receipt string
 	Text    string

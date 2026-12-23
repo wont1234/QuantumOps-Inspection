@@ -37,11 +37,14 @@ func TestRelayEndToEnd(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		var result struct {
-			Data    struct{ Token string }
+			Data    struct{ Token, PairCode string }
 			Message string
 		}
 		if json.NewDecoder(resp.Body).Decode(&result) != nil || resp.StatusCode != code {
 			t.Fatalf("%s %d %s", body, resp.StatusCode, result.Message)
+		}
+		if result.Data.PairCode != "" {
+			return result.Data.PairCode
 		}
 		return result.Data.Token
 	}
@@ -88,7 +91,7 @@ func TestRelayEndToEnd(t *testing.T) {
 	}
 	token := control(`{"action":"rotate"}`, 200)
 	a := agent{config: config{Platform: srv.URL, Token: token, BotID: "mock", Secret: "dummy"}, pair: "bind-it", expires: time.Now().Add(time.Minute), save: func(config) error { return nil }}
-	ctx, cancel := context.WithTimeout(context.Background(), 46*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
 	defer cancel()
 	poll := func() string {
 		d, e := a.poll(ctx, "ready", true)
@@ -211,6 +214,113 @@ func TestRelayEndToEnd(t *testing.T) {
 	observe()
 	if !strings.Contains(poll(), "恢复") || poll() != "" {
 		t.Fatal("recovery")
+	}
+	code := control(`{"action":"pairGroup"}`, 200)
+	var f frame
+	f.Cmd = "aibot_msg_callback"
+	f.Body.Chat, f.Body.ChatID, f.Body.Type = "group", "chat-a", "text"
+	f.Body.Text.Content = "@哈基米一号 绑定告警 " + code
+	f.Body.From.User = "stranger"
+	a.bind(f)
+	if a.groupCode != "" {
+		t.Fatal("stranger accepted")
+	}
+	f.Body.From.User = a.User
+	a.bind(f)
+	if poll() != "" {
+		t.Fatal("unexpected delivery on binding")
+	}
+	readCfg := func() alertrelay.RelayConfig {
+		var c alertrelay.RelayConfig
+		if err := db.First(&c, 1).Error; err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	c := readCfg()
+	if c.GroupRef == "" || c.GroupID != "chat-a" || c.GroupTested || c.Mode != "personal" || c.GroupCode != "" {
+		t.Fatal("binding not isolated")
+	}
+	both := fmt.Sprintf(`{"action":"save","enabled":true,"pvc":true,"node":true,"mode":"both","groupPVC":3,"groupNode":true,"groupRef":"%s"}`, c.GroupRef)
+	control(both, 400)
+	control(fmt.Sprintf(`{"action":"testGroup","groupRef":"%s"}`, c.GroupRef), 200)
+	sub2, stop2 := context.WithCancel(ctx)
+	defer stop2()
+	go func() { done <- a.session(sub2) }()
+	select {
+	case got := <-received:
+		if got != "chat-a/test" {
+			t.Fatal(got)
+		}
+	case e := <-done:
+		t.Fatal(e)
+	case <-ctx.Done():
+		t.Fatal("no group test")
+	}
+	for !readCfg().GroupTested {
+		if ctx.Err() != nil {
+			t.Fatal("missing group acknowledgement")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	stop2()
+	<-done
+	control(both, 200)
+	for i := range samples {
+		samples[i].Level = 3
+	}
+	db.Model(&alertrelay.RelayConfig{}).Where("id=1").Updates(map[string]any{"next_urgent": 0, "next_pvc": 0})
+	observe()
+	take := func(result string) string {
+		d, e := a.poll(ctx, "ready", true)
+		if e != nil || d.Receipt == "" || !strings.Contains(d.Text, "volume-1") {
+			t.Fatalf("missing alert %v %v", e, d.Text)
+		}
+		a.storeResult(d.Receipt, result)
+		return d.GroupID
+	}
+	first := take("ok")
+	second := take("failed")
+	if first == second || first+second != "chat-a" || poll() != "" {
+		t.Fatal("destinations or dedup")
+	}
+	db.Model(&alertrelay.RelayIncident{}).Where("next_try>0").Update("next_try", 0)
+	if poll() != "" {
+		t.Fatal("retry bypassed throttle")
+	}
+	db.Model(&alertrelay.RelayConfig{}).Where("id=1").Updates(map[string]any{"next_urgent": 0, "next_group_urgent": 0})
+	if take("ok") != second || poll() != "" {
+		t.Fatal("retry duplicated successful destination")
+	}
+	for i := range samples {
+		samples[i].Level = 2
+		samples[i].Immediate = false
+	}
+	observe()
+	observe()
+	if poll() != "" {
+		t.Fatal("unexpected downgrade")
+	}
+	for i := range samples {
+		samples[i].Level = 0
+	}
+	observe()
+	observe()
+	if take("ok") == take("ok") || poll() != "" {
+		t.Fatal("recovery")
+	}
+	control(strings.Replace(both, "both", "group", 1), 200)
+	for i := range samples {
+		samples[i].Level = 2
+	}
+	observe()
+	observe()
+	if poll() != "" {
+		t.Fatal("group severity filter")
+	}
+	control(fmt.Sprintf(`{"action":"unbindGroup","groupRef":"%s"}`, c.GroupRef), 200)
+	if readCfg().Binding != a.Binding || readCfg().Mode != "personal" || !readCfg().Enabled {
+		t.Fatal("lost personal binding")
 	}
 	control(`{"action":"revoke"}`, 200)
 	if readPolicy() != active {

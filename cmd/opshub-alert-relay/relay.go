@@ -23,11 +23,12 @@ type config struct {
 }
 type agent struct {
 	config
-	save    func(config) error
-	pair    string
-	expires time.Time
-	url     string
-	last    int64
+	groupCode, groupID string
+	save               func(config) error
+	pair               string
+	expires            time.Time
+	url                string
+	last               int64
 }
 
 var client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -35,7 +36,7 @@ var client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Re
 func (a *agent) poll(ctx context.Context, status string, pull bool) (relaywire.Delivery, error) {
 	var d relaywire.Delivery
 	a.last = max(time.Now().UnixMilli(), a.last+1)
-	p := relaywire.Poll{Binding: a.Binding, ID: relaywire.ID(), Time: a.last, Status: status, Ready: pull, Receipt: a.Receipt, Result: a.Result}
+	p := relaywire.Poll{GroupCapable: true, GroupCode: a.groupCode, GroupID: a.groupID, Binding: a.Binding, ID: relaywire.ID(), Time: a.last, Status: status, Ready: pull, Receipt: a.Receipt, Result: a.Result}
 	body, err := relaywire.Seal(a.Token, "poll", p)
 	if err != nil {
 		return d, err
@@ -60,6 +61,7 @@ func (a *agent) poll(ctx context.Context, status string, pull bool) (relaywire.D
 	if err != nil || relaywire.Open(a.Token, "reply/"+p.ID, raw, &d) != nil || d.ID != p.ID {
 		return d, errors.New("平台应答校验失败")
 	}
+	a.groupCode, a.groupID = "", ""
 	if a.Receipt != "" {
 		a.Receipt, a.Result = "", ""
 		if err := a.save(a.config); err != nil {
@@ -76,9 +78,10 @@ type frame struct {
 	} `json:"headers"`
 	Code *int `json:"errcode"`
 	Body struct {
-		Type string `json:"msgtype"`
-		Chat string `json:"chattype"`
-		From struct {
+		Type   string `json:"msgtype"`
+		ChatID string `json:"chatid"`
+		Chat   string `json:"chattype"`
+		From   struct {
 			User string `json:"userid"`
 		} `json:"from"`
 		Text struct {
@@ -91,6 +94,17 @@ type frame struct {
 }
 
 func (a *agent) bind(f frame) error {
+	// 仅接受已绑定个人本人在群中发出的指定指令。配对码和会话 ID 不写日志。
+	if a.User != "" && f.Cmd == "aibot_msg_callback" && f.Body.Chat == "group" && f.Body.Type == "text" && f.Body.From.User == a.User && len(f.Body.ChatID) > 0 && len(f.Body.ChatID) <= 256 && f.Body.ChatID != a.User {
+		parts := strings.Fields(f.Body.Text.Content)
+		if len(parts) == 3 && strings.HasPrefix(parts[0], "@") {
+			parts = parts[1:]
+		}
+		if len(parts) == 2 && parts[0] == "绑定告警" && len(parts[1]) == 12 {
+			a.groupID, a.groupCode = f.Body.ChatID, parts[1]
+		}
+		return nil
+	}
 	if a.User != "" || a.pair == "" || time.Now().After(a.expires) || f.Cmd != "aibot_msg_callback" || f.Body.Chat != "single" || f.Body.Type != "text" || strings.TrimSpace(f.Body.Text.Content) != a.pair || f.Body.From.User == "" {
 		return nil
 	}
@@ -186,7 +200,7 @@ func (a *agent) session(ctx context.Context) error {
 				if err := a.bind(f); err != nil {
 					return err
 				}
-				if a.User != was {
+				if a.User != was || a.groupCode != "" {
 					nextPoll = time.Time{}
 				}
 				continue
@@ -246,8 +260,12 @@ func (a *agent) session(ctx context.Context) error {
 			if d.Receipt == "" || d.Text == "" {
 				continue
 			}
+			target := a.User
+			if d.GroupID != "" {
+				target = d.GroupID
+			}
 			receipt = d.Receipt
-			pending, err = send(conn, "aibot_send_msg", map[string]any{"chatid": a.User, "msgtype": "markdown", "markdown": map[string]string{"content": d.Text}})
+			pending, err = send(conn, "aibot_send_msg", map[string]any{"chatid": target, "msgtype": "markdown", "markdown": map[string]string{"content": d.Text}})
 			if err != nil {
 				return errors.New("消息写入失败")
 			}

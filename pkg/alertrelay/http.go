@@ -56,7 +56,7 @@ func (a api) status(c *gin.Context) {
 	}
 	n := 0
 	for _, i := range items {
-		if i.Kind == "PVC" && i.PolicyVersion != cfg.PolicyVersion {
+		if !deliverable(cfg, i) {
 			continue
 		}
 		if now-i.Seen <= maxAge(i.Kind) && (i.due(now) || i.Until > now || i.NextTry > now) {
@@ -69,13 +69,16 @@ func (a api) status(c *gin.Context) {
 func (a api) control(c *gin.Context) {
 	var req struct {
 		Action                        string
+		Mode, GroupRef                string
+		GroupPVC                      int
+		GroupNode, GroupResources     bool
 		Enabled, PVC, Node, Resources bool
 	}
 	if c.ShouldBindJSON(&req) != nil {
 		fail(c, 400, "参数错误")
 		return
 	}
-	token := ""
+	token, code := "", ""
 	now := time.Now().Unix()
 	var reason string
 	reject := func(s string) error { reason = s; return errors.New(s) }
@@ -94,18 +97,40 @@ func (a api) control(c *gin.Context) {
 			if e := tx.Where("1 = 1").Delete(&RelayIncident{}).Error; e != nil {
 				return e
 			}
-		case "test":
+		case "pairGroup":
+			if !cfg.GroupCapable || cfg.Status != "ready" || now-cfg.LastPoll >= 95 || !cfg.Tested || cfg.GroupID != "" {
+				return reject("请确认新版代理在线、个人测试成功且尚未绑定群聊")
+			}
+			code = relaywire.ID()[:12]
+			cfg.GroupCode, cfg.GroupExpires = code, now+600
+		case "unbindGroup":
+			if req.GroupRef != cfg.GroupRef {
+				return reject("绑定已变化，请刷新")
+			}
+			cfg.GroupID, cfg.GroupRef, cfg.GroupCode, cfg.GroupExpires = "", "", "", 0
+			cfg.Mode, cfg.GroupTested = "personal", false
+			if e := tx.Where("scope LIKE ?", groupPrefix+"%").Delete(&RelayIncident{}).Error; e != nil {
+				return e
+			}
+		case "test", "testGroup":
 			if cfg.Salt == "" || now-cfg.LastPoll >= 95 || cfg.Status != "ready" {
 				return reject("中转机尚未完成机器人认证和个人绑定")
 			}
+			scope, label := "", "个人单聊"
+			if req.Action == "testGroup" {
+				if cfg.GroupID == "" || !cfg.GroupCapable || req.GroupRef != cfg.GroupRef {
+					return reject("请检查群绑定和代理版本")
+				}
+				scope, label = groupPrefix, "运维群"
+			}
 			var n int64
-			if e := tx.Model(&RelayIncident{}).Where("kind=? AND seen>=?", "test", now-300).Count(&n).Error; e != nil {
+			if e := tx.Model(&RelayIncident{}).Where("kind=? AND seen>=? AND scope=?", "test", now-300, scope).Count(&n).Error; e != nil {
 				return e
 			}
 			if n > 0 {
 				return reject("已有测试消息等待回执")
 			}
-			return tx.Create(&RelayIncident{KeyID: relaywire.ID(), Kind: "test", Cluster: "个人单聊", First: now, Seen: now}).Error
+			return tx.Create(&RelayIncident{KeyID: relaywire.ID(), Kind: "test", Scope: scope, Cluster: label, First: now, Seen: now}).Error
 		case "save":
 			if req.Enabled && (!cfg.Tested || cfg.Status != "ready" || now-cfg.LastPoll >= 95) {
 				return reject("请先完成在线测试并确认收到 test")
@@ -113,13 +138,31 @@ func (a api) control(c *gin.Context) {
 			if req.Enabled && !(req.PVC || req.Node || req.Resources) {
 				return reject("请至少选择一个告警来源")
 			}
-			cfg.Enabled, cfg.PVC, cfg.Node, cfg.Resources = req.Enabled, req.PVC, req.Node, req.Resources
-			for _, kind := range []string{"PVC", "Node", "CPU/内存"} {
-				if !allowed(cfg, kind) {
-					if e := tx.Where("kind=?", kind).Delete(&RelayIncident{}).Error; e != nil {
-						return e
+			if req.Mode != "" {
+				if req.Mode != "personal" && req.Mode != "group" && req.Mode != "both" {
+					return reject("无效推送模式")
+				}
+				if cfg.GroupRef != req.GroupRef {
+					return reject("群绑定已变化，请刷新后重试")
+				}
+				if req.Mode != "personal" {
+					if cfg.GroupID == "" || !cfg.GroupTested || !cfg.GroupCapable {
+						return reject("请先完成群聊测试并确认代理版本")
+					}
+					if req.GroupPVC != 0 && req.GroupPVC != 2 && req.GroupPVC != 3 {
+						return reject("无效群告警等级")
+					}
+					if !(req.PVC && req.GroupPVC != 0 || req.Node && req.GroupNode || req.Resources && req.GroupResources) {
+						return reject("请至少选择一项已开启的群告警来源")
 					}
 				}
+				cfg.Mode, cfg.GroupPVC, cfg.GroupNode, cfg.GroupResources = req.Mode, req.GroupPVC, req.GroupNode, req.GroupResources
+			} else if cfg.Mode == "both" || cfg.Mode == "group" {
+				return reject("请刷新平台后再修改推送配置")
+			}
+			cfg.Enabled, cfg.PVC, cfg.Node, cfg.Resources = req.Enabled, req.PVC, req.Node, req.Resources
+			if e := clearDisabled(tx, cfg); e != nil {
+				return e
 			}
 		default:
 			return reject("操作无效")
@@ -135,7 +178,7 @@ func (a api) control(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(200, gin.H{"code": 200, "data": gin.H{"token": token}})
+	c.JSON(200, gin.H{"code": 200, "data": gin.H{"token": token, "pairCode": code}})
 }
 
 func (a api) exchange(c *gin.Context) {
@@ -177,6 +220,7 @@ func (a api) exchange(c *gin.Context) {
 				return errors.New("missing binding")
 			}
 			active.Binding = p.Binding
+			active.acceptGroup(p, now.Unix())
 		}
 		active.LastPoll, active.Sequence, active.Status = now.Unix(), p.Time, p.Status
 		if e := tx.Save(&active).Error; e != nil {

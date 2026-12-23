@@ -213,6 +213,78 @@ func safeText(s string) string {
 	return v
 }
 
+func incidentDuration(v RelayIncident, now int64) string {
+	if v.Level == 0 {
+		now = v.First
+	}
+	if v.Started <= 0 || now <= v.Started {
+		return ""
+	}
+	minutes := (now - v.Started) / 60
+	if minutes >= 60 {
+		return fmt.Sprintf("持续 %d 小时 %d 分钟", minutes/60, minutes%60)
+	}
+	return fmt.Sprintf("持续 %d 分钟", minutes)
+}
+
+// 相同实例合并标题，完整保留每条 PVC。旧版本和未识别实例按卷独立呈现。
+func volumeBlocks(items []RelayIncident, now int64) string {
+	type block struct {
+		header string
+		lines  []string
+		times  []string
+	}
+	var blocks []*block
+	byName := map[string]*block{}
+	for _, v := range items {
+		parts := strings.Split(v.Detail, "\n")
+		for j := range parts {
+			parts[j] = safeText(parts[j])
+		}
+		header := ""
+		if len(parts) >= 3 && strings.HasPrefix(parts[0], "实例 ") && strings.HasPrefix(parts[1], "命名空间 ") && strings.HasPrefix(parts[2], "PVC ") {
+			header = strings.TrimPrefix(parts[0], "实例 ") + "\n" + parts[1]
+			parts = parts[2:]
+		}
+		b := byName[header]
+		if b == nil {
+			b = &block{header: header}
+			blocks = append(blocks, b)
+			if header != "" {
+				byName[header] = b
+			}
+		}
+		b.lines = append(b.lines, strings.Join(parts, "\n"))
+		b.times = append(b.times, incidentDuration(v, now))
+	}
+	var out strings.Builder
+	for _, b := range blocks {
+		if b.header != "" {
+			out.WriteString("\n\n实例 " + b.header)
+		}
+		same := true
+		for _, t := range b.times {
+			if t != b.times[0] {
+				same = false
+			}
+		}
+		if same && b.times[0] != "" {
+			out.WriteString("\n" + b.times[0])
+		}
+		for j, line := range b.lines {
+			out.WriteString("\n\n")
+			if len(b.lines) > 1 {
+				fmt.Fprintf(&out, "%d. ", j+1)
+			}
+			out.WriteString(line)
+			if !same && b.times[j] != "" {
+				out.WriteString("\n" + b.times[j])
+			}
+		}
+	}
+	return out.String()
+}
+
 func message(items []RelayIncident, now int64) string {
 	i := items[0]
 	if i.Kind == "test" {
@@ -231,33 +303,24 @@ func message(items []RelayIncident, now int64) string {
 	if multi {
 		text += fmt.Sprintf(" · %d 项", len(items))
 	}
-	for index, v := range items {
-		lines := strings.Split(v.Detail, "\n")
-		for j := range lines {
-			lines[j] = safeText(lines[j])
-		}
-		if multi && i.Kind == "PVC" {
-			text += fmt.Sprintf("\n\n%d. %s", index+1, strings.Join(lines, "\n"))
-		} else if multi {
-			text += "\n- " + strings.Join(lines, " · ")
-		} else {
-			text += "\n" + strings.Join(lines, "\n")
-		}
-		end := now
-		if v.Level == 0 {
-			end = v.First
-		}
-		if v.Started > 0 && end > v.Started {
-			if multi && i.Kind != "PVC" {
-				text += " · "
+	if i.Kind == "PVC" {
+		text += volumeBlocks(items, now)
+	} else {
+		for _, v := range items {
+			lines := strings.Split(v.Detail, "\n")
+			for j := range lines {
+				lines[j] = safeText(lines[j])
+			}
+			sep := "\n"
+			if multi {
+				sep = " · "
+				text += "\n- "
 			} else {
 				text += "\n"
 			}
-			minutes := (end - v.Started) / 60
-			if minutes >= 60 {
-				text += fmt.Sprintf("持续 %d 小时 %d 分钟", minutes/60, minutes%60)
-			} else {
-				text += fmt.Sprintf("持续 %d 分钟", minutes)
+			text += strings.Join(lines, sep)
+			if duration := incidentDuration(v, now); duration != "" {
+				text += sep + duration
 			}
 		}
 	}
@@ -300,7 +363,7 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 			first = i
 
 		}
-		if i.Cluster != first.Cluster || i.Kind != first.Kind || i.Level != first.Level {
+		if i.Scope != first.Scope || i.Cluster != first.Cluster || i.Kind != first.Kind || i.Level != first.Level {
 			continue
 		}
 		group = append(group, i)

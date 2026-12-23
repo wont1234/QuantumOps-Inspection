@@ -50,6 +50,14 @@ class MonitorPlugin implements Plugin {
         parentPath: parentPath,
       },
       {
+        name: '中间件监控',
+        path: '/monitor/middleware-monitor',
+        icon: 'DataAnalysis',
+        sort: 1.25,
+        hidden: false,
+        parentPath: parentPath,
+      },
+      {
         name: '巡检调度',
         path: '/monitor/inspection/schedules',
         icon: 'Timer',
@@ -157,6 +165,12 @@ class MonitorPlugin implements Plugin {
         name: 'MonitorDashboard',
         component: () => import('./components/MonitorDashboard.vue'),
         meta: { title: '监控面板' },
+      },
+      {
+        path: '/monitor/middleware-monitor',
+        name: 'MiddlewareMonitor',
+        component: () => import('./components/MiddlewareMonitor.vue'),
+        meta: { title: '中间件监控' },
       },
       {
         path: '/monitor/inspection/schedules',

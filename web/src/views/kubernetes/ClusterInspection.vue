@@ -55,7 +55,7 @@
       </div>
     </div>
 
-    <CapacityPanel />
+
 
     <!-- 批量巡检进度 -->
     <div class="progress-section" v-if="inspecting || batchProgress">
@@ -903,7 +903,7 @@ import {
   Calendar
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
-import CapacityPanel from './inspection/CapacityPanel.vue'
+
 import InspectionCheckTable from './inspection/InspectionCheckTable.vue'
 import InspectionScheduleDialog from './inspection/InspectionScheduleDialog.vue'
 import {

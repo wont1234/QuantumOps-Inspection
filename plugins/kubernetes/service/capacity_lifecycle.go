@@ -99,6 +99,7 @@ func (r *CapacityRow) bindVolume(p *v1.PersistentVolumeClaim, refs []volumeRefer
 	}
 	if len(refs) > 0 {
 		r.Pod = best.pod
+		r.Node = best.node
 	}
 	r.identify(p, best, refs)
 	switch {
@@ -141,6 +142,7 @@ func trackCapacity(now time.Time, rows []CapacityRow, prior capacitySnapshot) {
 	for i := range rows {
 		r := &rows[i]
 		prev := byID[r.uid]
+		recordVolume(now, r, prev)
 		r.LastActive = prev.LastActive
 		if r.State == "active" {
 			r.LastActive = now.Unix()

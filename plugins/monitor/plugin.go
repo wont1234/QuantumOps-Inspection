@@ -773,6 +773,13 @@ func (p *Plugin) GetMenus() []plugin.MenuConfig {
 			ParentPath: "/monitor",
 		},
 		{
+			Name:       "中间件监控",
+			Path:       "/monitor/middleware-monitor",
+			Icon:       "DataAnalysis",
+			Sort:       1,
+			ParentPath: "/monitor",
+		},
+		{
 			Name:       "中间件连通性",
 			Path:       "/monitor/middleware-test",
 			Icon:       "Connection",

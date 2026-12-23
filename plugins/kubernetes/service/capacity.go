@@ -30,6 +30,11 @@ type capacitySnapshot struct {
 }
 
 type CapacityRow struct {
+	ClusterID      uint          `json:"clusterId"`
+	Node           string        `json:"node,omitempty"`
+	Expand         *bool         `json:"expand,omitempty"`
+	Events         []VolumeEvent `json:"events,omitempty"`
+	trace          []volumePoint
 	Instance       string `json:"instance"`
 	InstanceSource string `json:"instanceSource"`
 	ResourceName   string `json:"resourceName"`
@@ -65,6 +70,8 @@ type CapacityRow struct {
 }
 
 type CapacityCluster struct {
+	Disabled bool   `json:"disabled,omitempty"`
+	Alias    string `json:"alias,omitempty"`
 	capacityCounts
 	Origin  string `json:"origin"`
 	ID      uint   `json:"id"`
@@ -76,6 +83,7 @@ type CapacityCluster struct {
 }
 
 type CapacityPage struct {
+	Trend [][2]float64 `json:"trend,omitempty"`
 	capacityCounts
 	Clusters []CapacityCluster `json:"clusters"`
 	Rows     []CapacityRow     `json:"rows"`
@@ -102,7 +110,7 @@ func capacityEnabled(c models.Cluster) bool {
 	return autoCapacity.MatchString(c.Name + " " + c.Alias)
 }
 
-func (s *InspectionService) capacityClusters(ctx context.Context) ([]models.Cluster, map[uint]int, error) {
+func (s *InspectionService) capacityClusters(ctx context.Context, includeDisabled bool) ([]models.Cluster, map[uint]int, error) {
 	var all []models.Cluster
 	err := s.db.WithContext(ctx).Select("id", "name", "alias", "monitor_datasource_id", "inspection_config").Order("name").Find(&all).Error
 	counts := map[uint]int{}
@@ -111,7 +119,7 @@ func (s *InspectionService) capacityClusters(ctx context.Context) ([]models.Clus
 		if c.MonitorDatasourceID != nil {
 			counts[*c.MonitorDatasourceID]++
 		}
-		if capacityEnabled(c) {
+		if includeDisabled || capacityEnabled(c) {
 			targets = append(targets, c)
 		}
 	}
@@ -139,7 +147,7 @@ func capacitySource(c models.Cluster, counts map[uint]int) uint {
 }
 
 func (s *InspectionService) collectCapacity(ctx context.Context) {
-	targets, counts, err := s.capacityClusters(ctx)
+	targets, counts, err := s.capacityClusters(ctx, false)
 	if err != nil {
 		return
 	}
@@ -167,6 +175,9 @@ func (s *InspectionService) collectCapacity(ctx context.Context) {
 			if ctx.Err() == nil {
 				raw, _ := s.capacity.Load(c.ID)
 				prior, _ := raw.(capacitySnapshot)
+				if prior.source != source {
+					prior = capacitySnapshot{}
+				}
 				trackCapacity(snap.at, snap.rows, prior)
 				s.capacity.Store(c.ID, snap)
 				s.relayCapacity(c.ID, snap.rows)
@@ -426,6 +437,7 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 		}
 		opts.Continue = list.Continue
 	}
+	markExpansion(ctx, client, rows)
 	msg := supplementCapacity(ctx, client, rows)
 	for i := range rows {
 		r := &rows[i]
@@ -453,7 +465,7 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 
 func (s *InspectionService) Capacity(ctx context.Context, user uint, filter uint, search, scope string, page int) (CapacityPage, error) {
 	result := CapacityPage{Clusters: []CapacityCluster{}, Rows: []CapacityRow{}}
-	targets, counts, err := s.capacityClusters(ctx)
+	targets, counts, err := s.capacityClusters(ctx, scope == "overview")
 	if err != nil {
 		return result, err
 	}
@@ -486,7 +498,15 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 		if !admin && !allowed[c.ID] {
 			continue
 		}
-		summary := CapacityCluster{ID: c.ID, Name: c.Name}
+		summary := CapacityCluster{ID: c.ID, Name: c.Name, Alias: c.Alias}
+		if scope == "overview" && !capacityEnabled(c) {
+			summary.Disabled = true
+			result.Clusters = append(result.Clusters, summary)
+			continue
+		}
+		if scope == "trend" && (!capacityEnabled(c) || c.ID != filter) {
+			continue
+		}
 		raw, ok := s.capacity.Load(c.ID)
 		snap, _ := raw.(capacitySnapshot)
 		switch {
@@ -500,6 +520,14 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 			summary.Issue = snap.issue
 			summary.Total = len(snap.rows)
 			for _, r := range snap.rows {
+				if scope == "trend" {
+					if r.Namespace+"/"+r.Claim == search && r.uid != "" {
+						result.Trend = traceValues(r.trace)
+						return result
+					}
+					continue
+				}
+				r.ClusterID = c.ID
 				summary.count(r)
 				if r.UsedPct < 0 {
 					summary.Missing++
@@ -521,7 +549,7 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 					result.Missing++
 				}
 				group := result.count(r)
-				match := scope == "all" || scope == group || scope == "special" && r.specialStorage() || scope == "risk" && r.Level > 0
+				match := scope == "overview" || scope == "all" || scope == group || scope == "special" && r.specialStorage() || scope == "risk" && r.Level > 0
 				if !match {
 					continue
 				}
@@ -531,6 +559,12 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 		result.Clusters = append(result.Clusters, summary)
 	}
 	result.Matches = len(matched)
+	if scope == "overview" {
+		if len(matched) > 0 {
+			result.Rows = matched
+		}
+		return result
+	}
 	sort.Slice(matched, func(i, j int) bool {
 		a, b := matched[i], matched[j]
 		if a.Level != b.Level {

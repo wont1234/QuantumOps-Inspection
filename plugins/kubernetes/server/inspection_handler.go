@@ -438,3 +438,30 @@ func (h *InspectionHandler) Capacity(c *gin.Context) {
 	}
 	c.JSON(200, gin.H{"code": 200, "data": data})
 }
+
+// VolumeMonitor 仅读后台快照，沿用集群管理员授权。
+func (h *InspectionHandler) VolumeMonitor(c *gin.Context) {
+	user, ok := GetCurrentUserID(c)
+	if !ok {
+		return
+	}
+	scope := "overview"
+	var cluster uint64
+	var err error
+	key := c.Query("volume")
+	if key != "" {
+		scope = "trend"
+		cluster, err = strconv.ParseUint(c.Query("cluster"), 10, 32)
+		if err != nil || cluster == 0 || len(key) > 320 {
+			c.JSON(400, gin.H{"code": 400, "message": "卷参数无效"})
+			return
+		}
+	}
+	data, err := h.inspectionService.Capacity(c.Request.Context(), uint(user), uint(cluster), key, scope, 1)
+	if err != nil {
+		c.JSON(500, gin.H{"code": 500, "message": "无法读取监控快照"})
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	c.JSON(200, gin.H{"code": 200, "data": data})
+}

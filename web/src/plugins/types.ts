@@ -9,6 +9,7 @@ export interface PluginMenuConfig {
 }
 
 export interface PluginRouteConfig {
+  redirect?: string
   path: string
   name: string
   component: () => Promise<any>

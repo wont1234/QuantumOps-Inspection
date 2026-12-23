@@ -39,7 +39,21 @@ func TestMobileVolumeNames(t *testing.T) {
 	claim := strings.Repeat("a", 253)
 	i := RelayIncident{Kind: "PVC", Level: 3, Started: 1, Detail: "实例 kingbase-gls-t-2 · Kingbase\n命名空间 kubeblocks-cloud-ns\nPVC " + claim}
 	got := message([]RelayIncident{i, i}, 1+1050*60)
-	if strings.Count(got, "\nPVC "+claim) != 2 || !strings.Contains(got, "17 小时 30 分钟") {
+	if strings.Count(got, "PVC "+claim) != 2 || strings.Count(got, "实例 kingbase-gls-t-2") != 1 || !strings.Contains(got, "17 小时 30 分钟") {
 		t.Fatal(got)
+	}
+}
+
+func TestGroupedRecovery(t *testing.T) {
+	a := RelayIncident{Scope: "pvc-2", Kind: "PVC", Cluster: "gdc", Started: 60, First: 3540, Detail: "实例 stack · Prometheus\n命名空间 monitoring\nPVC stack-0\n空间 73.2%"}
+	b := a
+	b.Detail = strings.Replace(a.Detail, "stack-0", "stack-1", 1)
+	got := message([]RelayIncident{a, b}, 3800)
+	if strings.Count(got, "实例 stack") != 1 || strings.Count(got, "持续 58 分钟") != 1 || !strings.Contains(got, "stack-1") || !strings.Contains(got, "stack-0") {
+		t.Fatal(got)
+	}
+	b.Detail = strings.Replace(b.Detail, "monitoring", "other", 1)
+	if strings.Count(message([]RelayIncident{a, b}, 3800), "实例 stack") != 2 {
+		t.Fatal("merged different namespaces")
 	}
 }

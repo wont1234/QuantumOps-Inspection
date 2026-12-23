@@ -325,6 +325,8 @@ func RegisterRoutesWithServices(router *gin.RouterGroup, db *gorm.DB, clusterSer
 			arthas.GET("/ws", arthasHandler.ArthasWebSocket)
 		}
 
+		clusters.GET("/middleware-capacity", inspectionHandler.VolumeMonitor)
+
 		// 集群巡检
 		inspection := clusters.Group("/inspection")
 		{

@@ -34,3 +34,12 @@ func TestStratosMessage(t *testing.T) {
 		t.Fatal("missing group count")
 	}
 }
+
+func TestMobileVolumeNames(t *testing.T) {
+	claim := strings.Repeat("a", 253)
+	i := RelayIncident{Kind: "PVC", Level: 3, Started: 1, Detail: "实例 kingbase-gls-t-2 · Kingbase\n命名空间 kubeblocks-cloud-ns\nPVC " + claim}
+	got := message([]RelayIncident{i, i}, 1+1050*60)
+	if strings.Count(got, "\nPVC "+claim) != 2 || !strings.Contains(got, "17 小时 30 分钟") {
+		t.Fatal(got)
+	}
+}

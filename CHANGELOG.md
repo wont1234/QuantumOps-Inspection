@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2325"></a>
+## ✨ [v2.3.25] - 2026-12-23
+
+### ✨ 新增功能
+- 容器管理 → 集群巡检 → PVC 容量监控按命名空间和实际卷引用关联实例。KubeBlocks 优先使用 cloud.kubeblocks.io/cluster，app.kubernetes.io/instance 仅作资源名，workloads.kubeblocks.io/instance 仅作 InstanceSet。可展开 Pod 查看来源，搜索实例、资源名、InstanceSet、Pod、PVC 或 PV。
+- 支持从 cnpg.io/cluster、elasticsearch.k8s.elastic.co/cluster-name、strimzi.io/cluster 和 operator.prometheus.io/name 获取对应控制器的实例标识。缺少可信标签时不猜测平台名，标签冲突时提示核实。Prometheus、Grafana 等新增类型识别。
+- PVC 自动范围新增名称或别名包含 DevOps、DevPos 的集群，保留 DBS、中间件及手动开关。若原来已打开个人 PVC 推送，新纳入的集群也按相同阈值推送。
+
+### ⚡ 优化与修复
+- 企业微信按卷分行显示实例和完整 PVC 名，时长改用小时、分钟，隐藏低于预警线的 inode 数值。仍按卷 UID 去重，保持原阈值与提醒频率。
+
+### 🛠️ 构建与部署
+- Linux ARM64 从 v2.3.23 使用前后端差分包升级，Windows v2.3.24 服务不变。升级后强制刷新页面，等待后台采集，无需重新配对。
+
 <a id="v2324"></a>
 ## 🛠️ [v2.3.24] - 2026-12-22
 

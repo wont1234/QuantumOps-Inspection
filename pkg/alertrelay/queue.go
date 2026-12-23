@@ -203,6 +203,10 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 
 func safeText(s string) string {
 	v := strings.NewReplacer("\n", " ", "\r", " ", "@", "＠", "<", "＜", ">", "＞", "[", "［", "]", "］", "`", "'").Replace(s)
+	// PVC 名最长 253 字符，保留完整标识以便精确检索。
+	if strings.HasPrefix(v, "PVC ") && len([]rune(v)) <= 257 {
+		return v
+	}
 	if a := []rune(v); len(a) > 220 {
 		return string(a[:217]) + "…"
 	}
@@ -227,12 +231,14 @@ func message(items []RelayIncident, now int64) string {
 	if multi {
 		text += fmt.Sprintf(" · %d 项", len(items))
 	}
-	for _, v := range items {
+	for index, v := range items {
 		lines := strings.Split(v.Detail, "\n")
 		for j := range lines {
 			lines[j] = safeText(lines[j])
 		}
-		if multi {
+		if multi && i.Kind == "PVC" {
+			text += fmt.Sprintf("\n\n%d. %s", index+1, strings.Join(lines, "\n"))
+		} else if multi {
 			text += "\n- " + strings.Join(lines, " · ")
 		} else {
 			text += "\n" + strings.Join(lines, "\n")
@@ -242,12 +248,17 @@ func message(items []RelayIncident, now int64) string {
 			end = v.First
 		}
 		if v.Started > 0 && end > v.Started {
-			if multi {
+			if multi && i.Kind != "PVC" {
 				text += " · "
 			} else {
 				text += "\n"
 			}
-			text += fmt.Sprintf("持续 %d 分钟", (end-v.Started)/60)
+			minutes := (end - v.Started) / 60
+			if minutes >= 60 {
+				text += fmt.Sprintf("持续 %d 小时 %d 分钟", minutes/60, minutes%60)
+			} else {
+				text += fmt.Sprintf("持续 %d 分钟", minutes)
+			}
 		}
 	}
 	if i.Level > 0 {

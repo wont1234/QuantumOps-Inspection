@@ -30,34 +30,38 @@ type capacitySnapshot struct {
 }
 
 type CapacityRow struct {
-	Driver        string `json:"driver"`
-	StorageKind   string `json:"storageKind"`
-	fallback      bool
-	State         string `json:"state"`
-	Reason        string `json:"reason,omitempty"`
-	PV            string `json:"pv"`
-	Requested     int64  `json:"requested"`
-	CreatedAt     int64  `json:"createdAt"`
-	LastActive    int64  `json:"lastActive"`
-	IdleSince     int64  `json:"idleSince"`
-	uid           string
-	targets       map[string]string
-	MissingReason string `json:"missingReason,omitempty"`
-	created       time.Time
-	Source        string  `json:"source"`
-	Cluster       string  `json:"cluster"`
-	Namespace     string  `json:"namespace"`
-	Claim         string  `json:"claim"`
-	Class         string  `json:"class"`
-	Engine        string  `json:"engine"`
-	Pod           string  `json:"pod"`
-	Size          float64 `json:"size"`
-	Free          float64 `json:"free"`
-	UsedPct       float64 `json:"usedPct"`
-	InodePct      float64 `json:"inodePct"`
-	Hours         float64 `json:"hours"`
-	Window        int     `json:"window"`
-	Level         int     `json:"level"`
+	Instance       string `json:"instance"`
+	InstanceSource string `json:"instanceSource"`
+	ResourceName   string `json:"resourceName"`
+	Workload       string `json:"workload"`
+	Driver         string `json:"driver"`
+	StorageKind    string `json:"storageKind"`
+	fallback       bool
+	State          string `json:"state"`
+	Reason         string `json:"reason,omitempty"`
+	PV             string `json:"pv"`
+	Requested      int64  `json:"requested"`
+	CreatedAt      int64  `json:"createdAt"`
+	LastActive     int64  `json:"lastActive"`
+	IdleSince      int64  `json:"idleSince"`
+	uid            string
+	targets        map[string]string
+	MissingReason  string `json:"missingReason,omitempty"`
+	created        time.Time
+	Source         string  `json:"source"`
+	Cluster        string  `json:"cluster"`
+	Namespace      string  `json:"namespace"`
+	Claim          string  `json:"claim"`
+	Class          string  `json:"class"`
+	Engine         string  `json:"engine"`
+	Pod            string  `json:"pod"`
+	Size           float64 `json:"size"`
+	Free           float64 `json:"free"`
+	UsedPct        float64 `json:"usedPct"`
+	InodePct       float64 `json:"inodePct"`
+	Hours          float64 `json:"hours"`
+	Window         int     `json:"window"`
+	Level          int     `json:"level"`
 }
 
 type CapacityCluster struct {
@@ -82,7 +86,7 @@ type CapacityPage struct {
 	Matches  int               `json:"matches"`
 }
 
-var autoCapacity = regexp.MustCompile(`(?i)中间件|middleware|dbs`)
+var autoCapacity = regexp.MustCompile(`(?i)中间件|middleware|dbs|devops|devpos`)
 
 func capacityEnabled(c models.Cluster) bool {
 	var cfg model.ClusterInspectionConfig
@@ -229,14 +233,20 @@ func (v *volumeStats) ratio(total, free string) float64 {
 var pgName = regexp.MustCompile(`(^|[-_. /])pg([-_. /]|$)`)
 
 func capacityEngine(p *v1.PersistentVolumeClaim, pod string) string {
-	text := strings.ToLower(strings.Join([]string{p.Labels["apps.kubeblocks.io/component-name"], p.Labels["app.kubernetes.io/name"], p.Labels["app.kubernetes.io/component"], p.Labels["app.kubernetes.io/instance"], pod, p.Name}, " "))
-	for _, kind := range []string{"Kingbase", "MySQL", "Postgres", "Redis", "Kafka", "Elasticsearch", "MongoDB", "RabbitMQ", "RocketMQ", "ZooKeeper", "Nacos"} {
-		if strings.Contains(text, strings.ToLower(kind)) {
-			return kind
+	return detectVolumeEngine(volumeLabels(p.Labels).component, pod, p.Labels["app.kubernetes.io/instance"], p.Name)
+}
+
+func detectVolumeEngine(hints ...string) string {
+	for _, hint := range hints {
+		text := strings.ToLower(hint)
+		for _, kind := range []string{"Kingbase", "MySQL", "Postgres", "Redis", "Kafka", "Elasticsearch", "MongoDB", "RabbitMQ", "RocketMQ", "ZooKeeper", "Nacos", "Prometheus", "Grafana", "Harbor", "Jenkins", "GitLab", "Nexus", "MinIO"} {
+			if strings.Contains(text, strings.ToLower(kind)) {
+				return kind
+			}
 		}
-	}
-	if pgName.MatchString(text) || strings.HasPrefix(p.Name, "pgdata-") {
-		return "Postgres"
+		if pgName.MatchString(text) || strings.HasPrefix(text, "pgdata-") {
+			return "Postgres"
+		}
 	}
 	return "其他"
 }
@@ -296,12 +306,12 @@ func (s *InspectionService) relayCapacity(id uint, rows []CapacityRow) {
 		if r.State != "active" || r.specialStorage() || r.UsedPct < 0 && r.Level == 0 {
 			continue
 		}
-		detail := "PVC " + r.Namespace + "/" + r.Claim + " · " + r.Engine
+		detail := r.alertIdentity()
 		if r.UsedPct >= 0 {
 			detail += fmt.Sprintf("\n空间 %.1f%% · 剩余 %.2f / %.2f GiB", r.UsedPct, r.Free/(1<<30), r.Size/(1<<30))
 		}
-		if r.InodePct >= 0 {
-			detail += fmt.Sprintf(" · inode %.1f%%", r.InodePct)
+		if r.InodePct >= 85 {
+			detail += fmt.Sprintf("\ninode %.1f%%", r.InodePct)
 		}
 		if r.Hours >= 0 && r.Hours <= 72 {
 			detail += fmt.Sprintf("\n预计 %.1f 小时耗尽", r.Hours)
@@ -497,7 +507,7 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 				if filter != 0 && filter != c.ID {
 					continue
 				}
-				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Claim, r.Pod, r.Engine, r.Class, r.PV, r.Reason, r.Driver, r.StorageKind}, " ")), search) {
+				if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{r.Cluster, r.Namespace, r.Instance, r.ResourceName, r.Workload, r.Claim, r.Pod, r.Engine, r.Class, r.PV, r.Reason, r.Driver, r.StorageKind}, " ")), search) {
 					continue
 				}
 				result.Total++

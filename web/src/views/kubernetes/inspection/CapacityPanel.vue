@@ -33,7 +33,7 @@
           <el-option label="全部监控集群" :value="0"/>
           <el-option v-for="c in data?.clusters" :key="c.id" :value="c.id" :label="c.name"/>
         </el-select>
-        <el-input v-model="q" clearable placeholder="搜索命名空间、Pod、PVC、存储类或驱动" style="width: 315px"/>
+        <el-input v-model="q" clearable placeholder="搜索实例、资源名、Pod、PVC、PV 或类型" style="width: 315px"/>
         <button class="ml-auto rounded px-2 py-1 hover:bg-slate-100" :aria-expanded="coverage" @click="coverage = !coverage">采集详情</button>
         <el-button :loading="loading" @click="load">读取最新快照</el-button>
       </div>
@@ -63,8 +63,21 @@
         <el-table-column label="集群 / 命名空间" min-width="160">
           <template #default="{ row }">{{ row.cluster }}<div class="text-slate-500">{{ row.namespace }}</div></template>
         </el-table-column>
-        <el-table-column label="PVC / 关联 Pod" min-width="225">
-          <template #default="{ row }"><div class="break-all">{{ row.claim }}</div><div class="break-all text-slate-500">{{ row.pod || '—' }}</div><div v-if="row.reason || row.missingReason" class="text-xs" :class="row.state === 'idle' ? 'text-slate-600' : 'text-amber-800'">{{ row.reason || row.missingReason }}</div></template>
+        <el-table-column label="实例 / PVC" min-width="270">
+          <template #default="{ row }">
+            <div class="break-all font-semibold text-slate-900" :title="row.instanceSource">
+              {{ row.instance || (row.instanceSource === 'conflict' ? '多实例标签冲突' : '实例未识别') }}
+            </div>
+            <div class="break-all select-text">PVC {{ row.claim }}</div>
+            <details v-if="row.pod || row.resourceName || row.instanceSource" class="break-all text-xs text-slate-600">
+              <summary class="cursor-pointer py-0.5">Pod {{ row.pod || '—' }}</summary>
+              <div v-if="row.resourceName">资源名 {{ row.resourceName }}</div>
+              <div v-if="row.workload">InstanceSet {{ row.workload }}</div>
+              <div v-if="row.instanceSource">实例来源 {{ row.instanceSource === 'conflict' ? '标签不一致，请核实' : row.instanceSource }}</div>
+              <div v-if="row.pv">PV {{ row.pv }}</div>
+            </details>
+            <div v-if="row.reason || row.missingReason" class="text-xs" :class="row.state === 'idle' ? 'text-slate-600' : 'text-amber-800'">{{ row.reason || row.missingReason }}</div>
+          </template>
         </el-table-column>
         <el-table-column label="类型 / 存储类 / 来源" min-width="156">
           <template #default="{ row }">{{ row.engine }}<div class="text-slate-500">{{ row.class || '—' }} · {{ row.storageKind || row.source || '—' }}</div>
@@ -111,7 +124,7 @@ interface Snapshot extends Counts {
   clusters: (Counts & { id: number; name: string; at: number; origin: string; issue: string; missing: number; total: number })[]
   rows: {
     driver: string; storageKind: string; state: string; reason?: string; pv: string; requested: number; createdAt: number; idleSince: number; lastActive: number
-    cluster: string; namespace: string; claim: string; pod: string; engine: string; class: string; source: string; missingReason?: string
+    cluster: string; namespace: string; claim: string; instance?: string; instanceSource?: string; resourceName?: string; workload?: string; pod: string; engine: string; class: string; source: string; missingReason?: string
     size: number; free: number; hours: number; window: number; usedPct: number; inodePct: number; level: number
   }[]
   total: number; risk: number; critical: number; missing: number; matches: number

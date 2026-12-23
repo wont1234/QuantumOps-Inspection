@@ -11,12 +11,13 @@ import (
 
 // 只保留卷引用，不缓存 Pod 对象、环境变量或其他容器配置。
 type volumeReference struct {
+	identity                      volumeIdentity
 	pod, uid, node, state, reason string
 	rank                          int
 }
 
 func podVolumeRef(p *v1.Pod, volume string) volumeReference {
-	r := volumeReference{pod: p.Name, uid: string(p.UID), node: p.Spec.NodeName}
+	r := volumeReference{identity: volumeLabels(p.Labels), pod: p.Name, uid: string(p.UID), node: p.Spec.NodeName}
 	switch {
 	case p.DeletionTimestamp != nil:
 		r.state, r.reason, r.rank = "terminating", "Pod 正在终止", 2
@@ -99,7 +100,7 @@ func (r *CapacityRow) bindVolume(p *v1.PersistentVolumeClaim, refs []volumeRefer
 	if len(refs) > 0 {
 		r.Pod = best.pod
 	}
-	r.Engine = capacityEngine(p, r.Pod)
+	r.identify(p, best, refs)
 	switch {
 	case p.DeletionTimestamp != nil:
 		r.State, r.Reason = "terminating", "PVC 正在删除"

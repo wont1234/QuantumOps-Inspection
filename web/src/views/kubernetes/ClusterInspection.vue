@@ -860,7 +860,7 @@
         </el-form-item>
         <el-form-item label="PVC 容量监控">
           <el-select v-model="configForm.capacityMode">
-            <el-option value="auto" label="自动识别（名称或别名含中间件、middleware、DBS）"/>
+            <el-option value="auto" label="自动识别（名称或别名含中间件、middleware、DBS、DevOps 或 DevPos）"/>
             <el-option value="on" label="开启"/>
             <el-option value="off" label="关闭"/>
           </el-select>

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2329"></a>
+## ✨ [v2.3.29] - 2026-12-23
+
+### ✨ 新增功能
+- 「监控中心 → 中间件监控 → Kafka 外部访问」面向平台管理员。支持跨集群并行检查 KafkaCluster、StatefulSet、Pod、IngressRouteTCP、Service 和 Endpoints，按实例聚合异常。不自动变更、不新增企微推送。
+- 新增 /api/v1/plugins/kubernetes/kafka-access/ 下的 scan、preview、commit、progress。仅对已验证的三副本缺参场景开放修复。提交前复核 Exporter 指标，执行 Kubernetes 服务端模拟，校验预览令牌与资源版本。每次仅操作一个实例。
+
+### 🔧 优化与修复
+- 一次补齐 EnableExternal、MultiAddresses 和 ExternalAddress，防止只打开开关导致通告地址为空。使用 CR 注解记录定向回退信息。仅支持回退本功能执行的变更。跟踪滚动状态，不执行 Pod 删除或 PVC 修改。
+- 新增[故障时间线、外部暴露触发证据和恢复手册](docs/kafka-external-recovery.md)。
+
+### 📦 构建与部署
+- 适用 Linux ARM64 v2.3.28 → v2.3.29 差分包，无新增数据库表，无需升级 Windows 中转程序。升级不会自动修改集群。平台文件回滚不会撤销 Kafka 配置。
+
 <a id="v2328"></a>
 ## ✨ [v2.3.28] - 2026-12-23
 

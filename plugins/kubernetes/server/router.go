@@ -325,6 +325,7 @@ func RegisterRoutesWithServices(router *gin.RouterGroup, db *gorm.DB, clusterSer
 			arthas.GET("/ws", arthasHandler.ArthasWebSocket)
 		}
 
+		registerKafkaAccess(clusters, db, clusterService)
 		clusters.GET("/middleware-capacity", inspectionHandler.VolumeMonitor)
 
 		// 集群巡检

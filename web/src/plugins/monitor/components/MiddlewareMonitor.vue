@@ -17,6 +17,7 @@ import {
   CircleCheck,
 } from 'lucide-vue-next'
 import request from '@/utils/request'
+import KafkaAccess from './KafkaAccess.vue'
 import VolumePolicy from './VolumePolicy.vue'
 import {
   aggregate,
@@ -371,6 +372,7 @@ onDeactivated(stop)
       >
         集群覆盖 {{ issues ? '· ' + issues + ' 个提示' : '' }} ↗
       </button>
+      <KafkaAccess :clusters="data.clusters" />
       <VolumePolicy :rows="data.rows" />
       <el-button :loading="busy" @click="load"><RefreshCw v-if="!busy" :size="14" class="mr-2" />刷新</el-button>
     </header>

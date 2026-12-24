@@ -16,6 +16,7 @@ import (
 )
 
 type RelayConfig struct {
+	NextCollection             int64  `json:"-"`
 	GroupID                    string `json:"-"`
 	GroupCode                  string `json:"-"`
 	GroupExpires               int64  `json:"groupExpires"`
@@ -44,6 +45,7 @@ type RelayConfig struct {
 	Tested                     bool   `json:"tested"`
 }
 type RelayIncident struct {
+	Paused        bool
 	PolicyVersion uint64
 	DelaySeconds  int64
 	RepeatSeconds int64
@@ -83,6 +85,7 @@ type RelayRecord struct {
 }
 
 type Sample struct {
+	Hold                                      bool // 缺少观测，暂停投递，保留已发送状态且不计为恢复
 	PolicyVersion                             uint64
 	DelaySeconds, RepeatSeconds, MeasuredFree int64
 	NearFull                                  bool
@@ -97,7 +100,7 @@ func allowed(c RelayConfig, kind string) bool {
 		return true
 	case "PVC":
 		return c.Enabled && c.PVC
-	case "Node":
+	case "Node", "采集":
 		return c.Enabled && c.Node
 	case "CPU/内存":
 		return c.Enabled && c.Resources
@@ -118,6 +121,11 @@ func maxAge(kind string) int64 {
 }
 
 func (i *RelayIncident) observe(s Sample, now int64) {
+	if i.Paused {
+		i.Paused = false
+		i.Confirmed = 0
+		i.First = now
+	}
 	if s.Level > 0 && (i.Started == 0 || i.Level == 0 || now-i.Seen > maxAge(s.Kind)) {
 		i.Started = now
 		if i.Seen > 0 && i.Level > 0 && now-i.Seen <= maxAge(s.Kind) && i.First > 0 {
@@ -144,7 +152,7 @@ func (i *RelayIncident) observe(s Sample, now int64) {
 }
 
 func (i RelayIncident) due(now int64) bool {
-	if now-i.Seen > maxAge(i.Kind) || i.Until > now || i.NextTry > now {
+	if i.Paused || now-i.Seen > maxAge(i.Kind) || i.Until > now || i.NextTry > now {
 		return false
 	}
 	if i.Kind == "test" {
@@ -177,7 +185,9 @@ func (i RelayIncident) due(now int64) bool {
 		}
 		return i.Level == 3 && i.Confirmed >= 2 || i.Level == 2 && now-i.First >= 600 && i.Confirmed >= 2
 	case "Node":
-		return now-i.First >= 60 && i.Confirmed >= 2
+		return now-i.First >= 60 && i.Seen-i.First >= 55 && i.Confirmed >= 2
+	case "采集":
+		return i.Sent == 0 && now-i.First >= 300 && i.Seen-i.First >= 295 && i.Confirmed >= 2
 	case "CPU/内存":
 		return now-i.First >= 300 && i.Confirmed >= 2
 	}
@@ -186,7 +196,16 @@ func (i RelayIncident) due(now int64) bool {
 
 // 同一轮只读取一次现有事件，正常对象不落库。缺失样本不作为恢复。
 func Observe(db *gorm.DB, scope string, samples []Sample) {
-	if db == nil || len(samples) == 0 {
+	observeBatch(db, scope, samples, false)
+}
+
+// ObserveInventory 仅在获得完整 API 清单时静默移除已经不存在的节点。
+func ObserveInventory(db *gorm.DB, id uint, samples []Sample, complete bool) {
+	observeBatch(db, fmt.Sprintf("inventory/%d", id), samples, complete)
+}
+
+func observeBatch(db *gorm.DB, scope string, samples []Sample, complete bool) {
+	if db == nil || len(samples) == 0 && !complete {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -218,6 +237,14 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 				}
 				key := fmt.Sprintf("%x", sha256.Sum256([]byte(dest+"\x00"+s.Kind+"\x00"+s.Identity)))
 				i, found := old[key]
+				delete(old, key)
+				if s.Hold {
+					if found && !i.Paused {
+						i.Paused = true
+						changes = append(changes, i)
+					}
+					continue
+				}
 				if !found {
 					if s.Level == 0 || s.Kind == "PVC" && s.Level == 1 {
 						continue
@@ -230,6 +257,16 @@ func Observe(db *gorm.DB, scope string, samples []Sample) {
 					continue
 				}
 				changes = append(changes, i)
+			}
+		}
+		if strings.HasPrefix(scope, "inventory/") {
+			for key, i := range old {
+				if complete {
+					remove = append(remove, key)
+				} else if !i.Paused {
+					i.Paused = true
+					changes = append(changes, i)
+				}
 			}
 		}
 		if len(remove) > 0 {
@@ -338,6 +375,8 @@ func message(items []RelayIncident, now int64) string {
 	}
 	kind, advice := "存储容量", "核对写入增速、保留策略与扩容能力"
 	switch i.Kind {
+	case "采集":
+		kind, advice = "节点采集异常", "检查集群 API 权限、Prometheus 和节点采集链路"
 	case "Node":
 		kind, advice = "节点状态", "检查节点 Ready 条件、kubelet 日志与网络"
 	case "CPU/内存":
@@ -409,6 +448,8 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 			if i.Kind != "test" && (i.Level == 3 && now < c.NextGroupUrgent || i.Level != 3 && now < c.NextGroup) {
 				continue
 			}
+		} else if i.Kind == "采集" && now < c.NextCollection {
+			continue
 		} else if i.Kind == "PVC" && (i.Level == 3 && now < c.NextUrgent || i.Level != 3 && now < c.NextPVC) {
 			continue
 		}
@@ -445,6 +486,10 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 			if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update(field, now+delay).Error; err != nil {
 				return err
 			}
+		}
+	} else if first.Kind == "采集" {
+		if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update("next_collection", now+60).Error; err != nil {
+			return err
 		}
 	} else if first.Kind == "PVC" && first.RepeatSeconds > 0 {
 		field, delay := "next_pvc", int64(60)

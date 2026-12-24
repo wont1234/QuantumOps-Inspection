@@ -94,7 +94,7 @@
           </p>
           <div class="mt-2 grid gap-1">
             <el-checkbox v-model="form.pvc">PVC 容量风险（在中间件监控 → 告警策略配置）</el-checkbox>
-            <el-checkbox v-model="form.node">节点离线持续 1 分钟</el-checkbox>
+            <el-checkbox v-model="form.node">节点未就绪持续 1 分钟，集群采集链路中断持续 5 分钟</el-checkbox>
             <el-checkbox v-model="form.resources">节点 CPU 或内存 ≥ 85% 持续 5 分钟</el-checkbox>
           </div>
           <div class="my-3 space-y-3">
@@ -124,7 +124,7 @@
             </div>
           </div>
           <p class="my-2 text-xs leading-5 text-slate-600">
-            每个接收端独立合并同集群同类风险。PVC 按分类策略提醒，节点离线每 30 分钟、CPU 或内存每 4
+            每个接收端独立合并同集群同类风险。PVC 按分类策略提醒，单节点缺指标仅在面板提示。采集中断仅首报和恢复，节点未就绪每 30 分钟、CPU 或内存每 4
             小时提醒。连续两次正常后通知恢复。停用来源将取消其待发事件。
           </p>
           <el-button type="primary" :loading="busy" @click="control('save')">保存策略</el-button>

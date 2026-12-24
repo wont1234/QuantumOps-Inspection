@@ -29,7 +29,7 @@ func routed(c RelayConfig, scope, kind string) bool {
 	switch kind {
 	case "PVC":
 		return c.GroupPVC == 2 || c.GroupPVC == 3
-	case "Node":
+	case "Node", "采集":
 		return c.GroupNode
 	case "CPU/内存":
 		return c.GroupResources
@@ -57,7 +57,7 @@ func (c *RelayConfig) acceptGroup(p relaywire.Poll, now int64) {
 }
 
 func clearDisabled(tx *gorm.DB, c RelayConfig) error {
-	for _, kind := range []string{"PVC", "Node", "CPU/内存"} {
+	for _, kind := range []string{"PVC", "Node", "采集", "CPU/内存"} {
 		for _, scope := range []string{"", groupPrefix} {
 			if routed(c, scope, kind) {
 				continue

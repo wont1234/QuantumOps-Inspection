@@ -25,6 +25,7 @@ import (
 
 // NodeOfflineEvent 节点状态变更/离线事件历史模型
 type NodeOfflineEvent struct {
+	NodeKey         string     `gorm:"size:180;index" json:"-"`
 	ID              uint       `gorm:"primarykey" json:"id"`
 	DataSourceID    uint       `gorm:"index;default:0" json:"dataSourceId"`
 	Cluster         string     `gorm:"type:varchar(120);not null;index" json:"cluster"`

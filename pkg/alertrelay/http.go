@@ -25,6 +25,10 @@ func Register(db *gorm.DB, secret string, private, public *gin.RouterGroup, admi
 		log.Print("告警中转表初始化失败")
 		return
 	}
+	// 旧版按 IP 产生的事件不再投递，避免升级后发送积压的 MetricsLost 或虚假恢复。
+	if err := db.Where("scope IN ?", []string{"nodes", groupPrefix + "nodes"}).Delete(&RelayIncident{}).Error; err != nil {
+		log.Print("旧节点告警清理失败")
+	}
 	config := RelayConfig{ID: 1, PVC: true, Node: true}
 	if err := db.FirstOrCreate(&config, 1).Error; err != nil {
 		log.Print("告警中转配置初始化失败")

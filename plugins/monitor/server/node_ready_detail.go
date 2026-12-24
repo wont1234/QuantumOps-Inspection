@@ -2,15 +2,12 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/biz"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/validation"
 	core "k8s.io/client-go/kubernetes/typed/core/v1"
 )
 
@@ -47,33 +44,18 @@ func readyError(n *v1.Node) string {
 	return "API 未返回 Ready 条件"
 }
 
-// 仅对 Ready 指标异常的节点按原始节点名读取，整轮共用超时，不影响采样判定。
-func (w *NodeWatcher) enrichNotReady(ctx context.Context, id uint, nodes []detectedNodeInfo) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	var client core.CoreV1Interface
-	for j := range nodes {
-		n := &nodes[j]
-		if n.Reason != "NodeNotReady" || len(validation.IsDNS1123Subdomain(n.Instance)) != 0 {
-			continue
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		if client == nil {
-			cfg, e := biz.NewClusterBiz(w.db.WithContext(ctx)).GetClusterRESTConfig(ctx, id)
-			if e != nil {
-				return
-			}
-			client, e = core.NewForConfig(cfg)
-			if e != nil {
-				return
-			}
-		}
-		node, e := client.Nodes().Get(ctx, n.Instance, metav1.GetOptions{})
-		if e != nil || node.Name != n.Instance {
-			continue
-		}
-		n.ReasonDetail = fmt.Sprintf("%s · %s", readyError(node), n.ReasonDetail)
+func (w *NodeWatcher) listNodes(ctx context.Context, id uint) *v1.NodeList {
+	cfg, err := biz.NewClusterBiz(w.db.WithContext(ctx)).GetClusterRESTConfig(ctx, id)
+	if err != nil {
+		return nil
 	}
+	client, err := core.NewForConfig(cfg)
+	if err != nil {
+		return nil
+	}
+	nodes, err := client.Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil || nodes.Continue != "" {
+		return nil
+	}
+	return nodes
 }

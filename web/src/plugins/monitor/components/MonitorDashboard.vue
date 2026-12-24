@@ -99,18 +99,20 @@
       >
         <div class="kpi-head">
           <span class="kpi-label">集群节点健康率</span>
-          <el-icon class="kpi-icon" :class="totalOfflineNodes > 0 ? 'tone-danger' : 'tone-success'">
+          <el-icon class="kpi-icon" :class="totalOfflineNodes > 0 ? 'tone-danger' : abnormalClusterCount || !totalNodes ? 'tone-warning' : 'tone-success'">
             <Monitor />
           </el-icon>
         </div>
         <div class="kpi-value-row">
-          <strong class="kpi-value">{{ nodeHealthRate }}%</strong>
-          <span class="kpi-sub">{{ totalOnlineNodes }} / {{ totalNodes }} 在线</span>
+          <strong class="kpi-value">{{ nodeHealthRate }}</strong>
+          <span class="kpi-sub">{{ totalOnlineNodes }} 在线 · 共 {{ totalNodes }}</span>
         </div>
         <div class="kpi-foot">
-          <span v-if="totalOfflineNodes > 0" class="tone-danger-text">{{ totalOfflineNodes }} 节点离线</span>
-          <span v-else class="tone-success-text">{{ clusterGroupList.length }} 集群全部在线</span>
-          <span class="kpi-link">{{ totalOfflineNodes > 0 ? '筛选异常 →' : '查看点阵 →' }}</span>
+          <span v-if="totalOfflineNodes > 0" class="tone-danger-text">{{ totalOfflineNodes }} 节点未就绪</span>
+          <span v-else-if="abnormalClusterCount" class="text-amber-700">{{ abnormalClusterCount }} 集群采集异常</span>
+          <span v-else-if="totalNodes" class="tone-success-text">{{ clusterGroupList.length }} 集群全部在线</span>
+          <span v-else>暂无节点快照</span>
+          <span class="kpi-link">{{ abnormalClusterCount > 0 ? '筛选异常 →' : '查看点阵 →' }}</span>
         </div>
       </button>
 
@@ -227,7 +229,7 @@
             集群节点存活看板
             <span class="header-count-chip">{{ clusterGroupList.length }} 集群 / {{ totalNodes }} 节点</span>
           </h3>
-          <p>异常集群与离线节点自动置顶；方阵悬浮查看 IP 与 Job，点击任意节点调出离线历史溯源</p>
+          <p>红色表示未就绪，橙色表示采集异常或待确认。在线率仅统计已确认节点。</p>
         </div>
 
         <div class="node-toolbar">
@@ -276,7 +278,7 @@
       <div v-loading="nodeLoading">
         <div v-if="!filteredClusterGroups.length" class="empty-box">
           <span v-if="!clusterGroupList.length">
-            未检测到节点数据（请在数据源管理中配置并启用各集群的 Prometheus 数据源）
+            暂无节点快照，请稍后刷新或核对 Prometheus 数据源
           </span>
           <span v-else-if="nodeFilterMode === 'abnormal' && !nodeSearchKeyword.trim()">
             所有集群节点均运行正常，当前无离线节点
@@ -292,22 +294,23 @@
               <div class="cluster-head-left">
                 <span
                   class="cluster-status-dot"
-                  :class="group.nodes.length === 0 ? 'is-empty' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
+                  :class="!group.offlineCount && group.issue ? 'bg-amber-500' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
                 />
                 <strong class="cluster-name">{{ group.cluster }}</strong>
                 <span
                   class="cluster-badge"
-                  :class="group.nodes.length === 0 ? 'is-muted' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
+                  :class="!group.offlineCount && group.issue ? 'text-amber-700' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
                 >
-                  {{ group.nodes.length === 0 ? '无节点指标' : (group.offlineCount === 0 ? '全节点正常' : `${group.offlineCount} 节点离线`) }}
+                  {{ group.offlineCount ? group.offlineCount + ' 节点未就绪' : group.issue || '全节点正常' }}
                 </span>
               </div>
 
               <div class="cluster-head-right">
                 <div v-if="group.nodes.length > 0" class="cluster-metrics">
                   <span>总数 <b>{{ group.nodes.length }}</b></span>
+                  <span v-if="group.offlineCount && group.issue" class="text-amber-700">{{ group.issue }}</span>
                   <span class="tone-success-text">{{ group.onlineCount }} 在线</span>
-                  <span v-if="group.offlineCount > 0" class="tone-danger-text">{{ group.offlineCount }} 离线</span>
+                  <span v-if="group.offlineCount > 0" class="tone-danger-text">{{ group.offlineCount }} 未就绪</span>
                   <div class="health-track" :title="`健康率 ${healthPercent(group)}%`">
                     <div
                       class="health-fill"
@@ -327,9 +330,9 @@
             <div v-if="!group.nodes.length && isClusterExpanded(group.cluster)" class="cluster-empty-detail">
               <div class="empty-detail-title">
                 <el-icon class="tone-warning"><Warning /></el-icon>
-                <span>数据源连接成功，但 Prometheus 未查询到关联节点指标 (节点总数: 0)</span>
+                <span>{{ group.issue || '暂无节点快照' }}</span>
               </div>
-              <p>已检索 <code>kube_node_info</code> / <code>node_uname_info</code> / <code>up</code>。请排查 NodeExporter 或前往数据源执行查询测试。</p>
+              <p>请核对集群授权与节点采集链路。缺指标不会判为离线。</p>
             </div>
 
             <!-- 节点矩阵 / 卡片 -->
@@ -340,21 +343,22 @@
                   <el-tooltip
                     v-for="node in group.nodes"
                     :key="node.key"
-                    :content="`${node.nodeIP} | ${node.instance} | ${node.job} | ${node.status === 1 ? '在线' : '离线（点击查历史）'}`"
+                    :content="`${node.aliases || node.nodeIP} | ${node.instance} | ${node.job} | ${nodeLabel(node)}`"
                     placement="top"
                   >
                     <button
                       type="button"
                       class="node-tile"
-                      :class="node.status === 1 ? 'is-ok' : 'is-offline'"
-                      :aria-label="`${node.nodeIP} ${node.status === 1 ? '在线' : '离线'}`"
+                      :class="nodeClass(node)"
+                      :aria-label="`${node.nodeIP} ${nodeLabel(node)}`"
                       @click="openHistoryForNode(group.cluster, node.nodeIP)"
                     />
                   </el-tooltip>
                 </div>
                 <div class="matrix-legend">
                   <span><i class="legend-tile is-ok" /> 在线</span>
-                  <span><i class="legend-tile is-offline" /> 离线（已自动置顶）</span>
+                  <span><i class="legend-tile is-offline" /> 未就绪</span>
+                  <span><i class="legend-tile is-collection" /> 采集异常或待确认</span>
                   <span class="legend-tip">悬浮查看节点明细，点击方块追溯离线记录</span>
                 </div>
               </template>
@@ -366,16 +370,16 @@
                   :key="node.key"
                   type="button"
                   class="node-card-item"
-                  :class="node.status === 1 ? 'is-ok' : 'is-offline'"
-                  title="点击查看该节点离线历史"
+                  :class="nodeClass(node)"
+                  :title="node.instance + ' · ' + (node.aliases || node.nodeIP) + ' · ' + nodeLabel(node)"
                   @click="openHistoryForNode(group.cluster, node.nodeIP)"
                 >
                   <div class="node-card-info">
                     <strong>{{ node.nodeIP || node.instance }}</strong>
-                    <span>{{ node.job }}</span>
+                    <span>{{ node.issue || node.job }}</span>
                   </div>
-                  <span class="node-pill" :class="node.status === 1 ? 'is-ok' : 'is-offline'">
-                    {{ node.status === 1 ? '正常' : '离线' }}
+                  <span class="node-pill" :class="nodeClass(node)">
+                    {{ node.status === 1 ? '在线' : nodeLabel(node) }}
                   </span>
                 </button>
               </div>
@@ -423,7 +427,7 @@
       </div>
     </section>
 
-    <!-- 节点离线历史追溯与导出抽屉 -->
+    <!-- 节点未就绪历史追溯与导出抽屉 -->
     <el-drawer
       v-model="historyDrawerVisible"
       title="集群节点离线与恢复历史流水追溯"
@@ -605,6 +609,8 @@ import {
 type SeverityLevel = 'P0' | 'P1' | 'P2'
 
 interface NodeStatusItem {
+  issue?: string
+  aliases?: string
   key: string
   cluster: string
   nodeIP: string
@@ -614,6 +620,7 @@ interface NodeStatusItem {
 }
 
 interface ClusterGroup {
+  issue: string
   cluster: string
   onlineCount: number
   offlineCount: number
@@ -765,7 +772,8 @@ const renderTrendChart = async () => {
     const day = String(item.date || '').slice(0, 10)
     const index = days.indexOf(day)
     if (index < 0) return
-    seriesData[normalizeSeverity(item.severity)][index] += Number(item.count || 0)
+    const values = seriesData[normalizeSeverity(item.severity)]
+    values[index] = (values[index] ?? 0) + Number(item.count || 0)
   })
 
   const activeLevels: SeverityLevel[] =
@@ -854,14 +862,17 @@ const nodeLoading = ref(false)
 const nodeFilterMode = ref<'all' | 'abnormal'>('all')
 const nodeSearchKeyword = ref('')
 const clusterExpandMap = ref<Record<string, boolean>>({})
+const nodeClass = (n: NodeStatusItem) => n.status === 0 ? 'is-offline' : n.issue || n.status === 2 ? 'is-collection' : 'is-ok'
+const nodeLabel = (n: NodeStatusItem) => n.status === 0 ? '未就绪' : n.status === 2 ? '待确认' : n.issue ? '在线 · ' + n.issue : '在线'
 const clusterGroupList = ref<ClusterGroup[]>([])
 
 const totalNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.nodes.length, 0))
 const totalOnlineNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.onlineCount, 0))
 const totalOfflineNodes = computed(() => clusterGroupList.value.reduce((acc, g) => acc + g.offlineCount, 0))
-const abnormalClusterCount = computed(() => clusterGroupList.value.filter(g => g.offlineCount > 0).length)
+const abnormalClusterCount = computed(() => clusterGroupList.value.filter(g => g.offlineCount > 0 || g.issue).length)
 const nodeHealthRate = computed(() =>
-  totalNodes.value > 0 ? Math.round((totalOnlineNodes.value / totalNodes.value) * 100) : 100
+  totalOnlineNodes.value + totalOfflineNodes.value
+    ? Math.round((totalOnlineNodes.value / (totalOnlineNodes.value + totalOfflineNodes.value)) * 100) + '%' : '—'
 )
 
 const sortedClusterGroups = computed<ClusterGroup[]>(() => {
@@ -872,6 +883,7 @@ const sortedClusterGroups = computed<ClusterGroup[]>(() => {
     }))
     .sort((a, b) => {
       if (a.offlineCount !== b.offlineCount) return b.offlineCount - a.offlineCount
+      if (!!a.issue !== !!b.issue) return a.issue ? -1 : 1
       return b.nodes.length - a.nodes.length
     })
 })
@@ -879,13 +891,14 @@ const sortedClusterGroups = computed<ClusterGroup[]>(() => {
 const filteredClusterGroups = computed<ClusterGroup[]>(() => {
   const kw = nodeSearchKeyword.value.trim().toLowerCase()
   return sortedClusterGroups.value
-    .filter(group => (nodeFilterMode.value === 'abnormal' ? group.offlineCount > 0 : true))
+    .filter(group => (nodeFilterMode.value === 'abnormal' ? group.offlineCount > 0 || group.issue : true))
     .map(group => {
       if (!kw) return group
       const clusterMatch = group.cluster.toLowerCase().includes(kw)
       if (clusterMatch) return group
       const matchedNodes = group.nodes.filter(
         n =>
+          n.aliases?.includes(kw) ||
           n.nodeIP.toLowerCase().includes(kw) ||
           n.instance.toLowerCase().includes(kw) ||
           n.job.toLowerCase().includes(kw)
@@ -893,7 +906,7 @@ const filteredClusterGroups = computed<ClusterGroup[]>(() => {
       return {
         ...group,
         onlineCount: matchedNodes.filter(n => n.status === 1).length,
-        offlineCount: matchedNodes.filter(n => n.status !== 1).length,
+        offlineCount: matchedNodes.filter(n => n.status === 0).length,
         nodes: matchedNodes
       }
     })
@@ -901,10 +914,10 @@ const filteredClusterGroups = computed<ClusterGroup[]>(() => {
 })
 
 const isClusterExpanded = (cluster: string): boolean => {
-  if (cluster in clusterExpandMap.value) return clusterExpandMap.value[cluster]
+  if (cluster in clusterExpandMap.value) return !!clusterExpandMap.value[cluster]
   const group = clusterGroupList.value.find(g => g.cluster === cluster)
   if (!group) return false
-  if (group.offlineCount > 0) return true
+  if (group.offlineCount > 0 || group.issue) return true
   return group.nodes.length <= 16
 }
 
@@ -933,7 +946,7 @@ const healthPercent = (group: ClusterGroup) => {
 }
 
 const focusAbnormalNodes = () => {
-  if (totalOfflineNodes.value > 0) {
+  if (abnormalClusterCount.value > 0) {
     nodeFilterMode.value = 'abnormal'
   } else {
     nodeFilterMode.value = 'all'
@@ -949,6 +962,7 @@ const fetchNodeStatuses = async () => {
     if (Array.isArray(raw)) {
       clusterGroupList.value = raw.map((g: Record<string, unknown>) => ({
         cluster: String(g.cluster || '默认集群'),
+        issue: String(g.issue || ''),
         onlineCount: Number(g.onlineCount || 0),
         offlineCount: Number(g.offlineCount || 0),
         nodes: Array.isArray(g.nodes) ? (g.nodes as NodeStatusItem[]) : []
@@ -999,7 +1013,7 @@ const loadTrendOnly = async () => {
   renderTrendChart()
 }
 
-// ========== 节点离线历史追溯与导出状态与方法 ==========
+// ========== 节点未就绪历史追溯与导出状态与方法 ==========
 const historyDrawerVisible = ref(false)
 const historyLoading = ref(false)
 const exportLoading = ref(false)
@@ -1143,52 +1157,10 @@ const initWebSocket = () => {
         const msg = JSON.parse(event.data)
         if (!msg) return
 
-        if (msg.type === 'node_status') {
-          if (msg.status === 0) {
-            ElNotification({
-              title: `【节点离线报警】${msg.cluster || '集群'}`,
-              message: `节点 IP: ${msg.nodeIP}\n发生离线！原因: ${msg.reason || 'Kubelet失联'}\n时间: ${msg.startedAt || '刚刚'}`,
-              type: 'error',
-              duration: 0,
-              position: 'top-right'
-            })
-          } else if (msg.status === 1) {
-            ElNotification({
-              title: `【节点恢复通知】${msg.cluster || '集群'}`,
-              message: `节点 IP: ${msg.nodeIP}\n已恢复正常运行！\n离线持续: ${msg.durationText || msg.duration || '已恢复'}`,
-              type: 'success',
-              duration: 8000,
-              position: 'top-right'
-            })
-          }
+        if (['node_batch', 'node_status', 'node_resource_alert'].includes(msg.type)) {
           fetchNodeStatuses()
-          if (historyDrawerVisible.value) {
-            fetchHistoryList()
-          }
-          return
-        }
-
-        if (msg.type === 'node_resource_alert') {
-          const alertKey = `${msg.cluster || ''}_${msg.nodeIP || ''}_${msg.alertLevel || ''}`
-          const nowTs = Date.now()
-          const win = window as unknown as { __nodeAlertToastMap?: Map<string, number> }
-          if (!win.__nodeAlertToastMap) {
-            win.__nodeAlertToastMap = new Map<string, number>()
-          }
-          const toastMap = win.__nodeAlertToastMap
-          const lastTime = toastMap.get(alertKey) || 0
-
-          if (nowTs - lastTime >= 10 * 60 * 1000) {
-            toastMap.set(alertKey, nowTs)
-            ElNotification({
-              title: msg.alertLevel === 'critical' ? `【严重超载告警】${msg.cluster || '集群'}` : `【资源预警通知】${msg.cluster || '集群'}`,
-              message: `节点: ${msg.nodeIP}\nCPU: ${msg.cpuPercent ?? 0}%, 内存: ${msg.memoryPercent ?? 0}%\n等级: ${msg.alertLevel === 'critical' ? '严重 (≥85%)' : '警告 (≥75%)'}`,
-              type: msg.alertLevel === 'critical' ? 'error' : 'warning',
-              duration: 8000,
-              position: 'top-right'
-            })
-          }
-          fetchNodeStatuses()
+          if (historyDrawerVisible.value) fetchHistoryList()
+          if (msg.resources) ElNotification({ title: '节点资源提醒', message: msg.resources + ' 个节点资源水位偏高', type: 'warning', duration: 4500 })
           return
         }
 
@@ -1930,6 +1902,8 @@ onBeforeUnmount(() => {
   transform: scale(1.18);
 }
 
+.node-tile.is-collection, .legend-tile.is-collection { background: #D97706; border-color: #B45309; }
+.node-pill.is-collection { color: #92400E; background: #FEF3C7; }
 .node-tile.is-ok {
   background: #10B981;
   border-color: #059669;

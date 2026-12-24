@@ -9610,6 +9610,8 @@ func (h *DataSourceHandler) HandleAlertWebSocket(c *gin.Context) {
 // ========== 后端多集群节点存活聚合 API (Goroutine 并行查询 + Redis 30s 缓存) ==========
 
 type NodeStatusDetail struct {
+	Issue    string `json:"issue,omitempty"`
+	Aliases  string `json:"aliases,omitempty"`
 	Key      string `json:"key"`
 	Cluster  string `json:"cluster"`
 	NodeIP   string `json:"nodeIP"`
@@ -9619,6 +9621,7 @@ type NodeStatusDetail struct {
 }
 
 type ClusterNodeGroup struct {
+	Issue        string             `json:"issue,omitempty"`
 	Cluster      string             `json:"cluster"`
 	OnlineCount  int                `json:"onlineCount"`
 	OfflineCount int                `json:"offlineCount"`
@@ -9641,227 +9644,21 @@ func getDSClusterDisplayName(ds *model.DataSource) string {
 	return fmt.Sprintf("集群数据源-%d", ds.ID)
 }
 
-// GetClusterNodesStatus 聚合查询所有集群的节点存活状态，带有 Redis 30s 缓存与并发 Goroutines
+// GetClusterNodesStatus 直接读告警采样快照，避免面板与通知使用两套判定逻辑。
 func (h *DataSourceHandler) GetClusterNodesStatus(c *gin.Context) {
-	ctx := c.Request.Context()
-	rdb := getMonitorRedisClient()
-
-	// 1. 尝试从 Redis 缓存获取
-	if rdb != nil {
-		if cachedVal, err := rdb.Get(ctx, clusterNodesCacheKey).Result(); err == nil && cachedVal != "" {
-			var cachedGroups []ClusterNodeGroup
-			if err := json.Unmarshal([]byte(cachedVal), &cachedGroups); err == nil {
-				c.JSON(http.StatusOK, gin.H{"code": 200, "message": "success", "data": cachedGroups, "cached": true})
-				return
+	groups := []ClusterNodeGroup{}
+	if w := globalNodeWatcher; w != nil {
+		w.snapshotMu.RLock()
+		groups = append(groups, w.groups...)
+		stale := time.Since(w.sampledAt) > 100*time.Second
+		w.snapshotMu.RUnlock()
+		if stale {
+			for i, g := range groups {
+				groups[i] = ClusterNodeGroup{Cluster: g.Cluster, Issue: "快照已过期", Nodes: []NodeStatusDetail{}}
 			}
 		}
 	}
-
-	// 2. 查询所有启用的 Prometheus/VictoriaMetrics 数据源
-	var dataSources []model.DataSource
-	if err := h.db.WithContext(ctx).Where("enabled = ? AND (LOWER(type) = 'prometheus' OR LOWER(type) = 'victoriametrics' OR LOWER(type) LIKE '%prom%')", true).Find(&dataSources).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "获取数据源失败", "error": err.Error()})
-		return
-	}
-
-	if len(dataSources) == 0 {
-		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "success", "data": []ClusterNodeGroup{}})
-		return
-	}
-
-	// 3. 多集群 Goroutine 并行查询 (带并发限制)
-	type queryResult struct {
-		ds    model.DataSource
-		nodes []NodeStatusDetail
-	}
-
-	resultsChan := make(chan queryResult, len(dataSources))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 10) // 限制最大 10 并发
-
-	nodeQueries := []struct {
-		query       string
-		isK8sStatus bool
-		isBareUp    bool
-	}{
-		// 1. 最高优先级：权威的 K8s 节点 Ready 状态条件指标 (1=Ready, 0=NotReady)
-		{query: `kube_node_status_condition{condition="Ready",status="true"}`, isK8sStatus: true, isBareUp: false},
-		{query: "kube_node_info", isK8sStatus: false, isBareUp: false},
-		{query: "node_uname_info", isK8sStatus: false, isBareUp: false},
-		{query: `up{job="kubelet"}`, isK8sStatus: false, isBareUp: false},
-		{query: `up{job="node-exporter"}`, isK8sStatus: false, isBareUp: false},
-		{query: `up{job="node_exporter"}`, isK8sStatus: false, isBareUp: false},
-		{query: `up{job=~".*node.*|.*exporter.*|.*kubelet.*"}`, isK8sStatus: false, isBareUp: false},
-		{query: `up`, isK8sStatus: false, isBareUp: true}, // 保底策略：所有 up Target，过滤中间件/服务
-	}
-
-	for _, ds := range dataSources {
-		wg.Add(1)
-		go func(targetDS model.DataSource) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			var nodes []NodeStatusDetail
-			clusterName := getDSClusterDisplayName(&targetDS)
-
-			// 限制单个集群数据源的最高查询超时为 5 秒，防止单个离线/回收集群拖垮全局看板 60 秒
-			dsCtx, dsCancel := context.WithTimeout(ctx, 5*time.Second)
-			defer dsCancel()
-
-			for _, qPlan := range nodeQueries {
-				select {
-				case <-dsCtx.Done():
-					break
-				default:
-				}
-
-				resp, _, err := h.doDataSourceRequest(dsCtx, &targetDS, http.MethodGet, "/api/v1/query", map[string]string{"query": qPlan.query}, nil)
-				if err != nil {
-					continue
-				}
-
-				seriesList := extractPromSeriesFromResponse(resp)
-				if len(seriesList) == 0 {
-					continue
-				}
-
-				nodeMap := make(map[string]NodeStatusDetail)
-				for _, series := range seriesList {
-					metric := series.metric
-					rawVal := series.value
-					jobName := strings.ToLower(metric["job"])
-
-					// 如果是裸 up 保底查询，排除不是节点的组件
-					if qPlan.isBareUp {
-						if isNonNodeJobName(jobName) {
-							continue
-						}
-					}
-
-					status := 1
-					if qPlan.isK8sStatus {
-						// kube_node_status_condition{condition="Ready",status="true"} 值为 1 才是 Ready，0 是 NotReady
-						if rawVal == 0 {
-							status = 0
-						}
-					} else if rawVal == 0 {
-						status = 0
-					}
-
-					rawInstance := metric["node"]
-					if rawInstance == "" {
-						rawInstance = metric["kubernetes_node"]
-					}
-					if rawInstance == "" {
-						rawInstance = metric["instance"]
-					}
-					if rawInstance == "" {
-						rawInstance = metric["hostname"]
-					}
-					if rawInstance == "" {
-						rawInstance = "unknown"
-					}
-
-					nodeIP := extractBareIP(rawInstance)
-					if nodeIP == "" || nodeIP == "unknown" {
-						continue
-					}
-
-					key := fmt.Sprintf("%s|%s", clusterName, nodeIP)
-					if existing, ok := nodeMap[key]; !ok || status == 1 || existing.Status == 0 {
-						displayJob := metric["job"]
-						if displayJob == "" {
-							if qPlan.isK8sStatus {
-								displayJob = "kube-node"
-							} else {
-								displayJob = "node-exporter"
-							}
-						}
-						nodeMap[key] = NodeStatusDetail{
-							Key:      key,
-							Cluster:  clusterName,
-							NodeIP:   nodeIP,
-							Instance: rawInstance,
-							Job:      displayJob,
-							Status:   status,
-						}
-					}
-				}
-
-				for _, n := range nodeMap {
-					nodes = append(nodes, n)
-				}
-
-				// 只要命中了有效的节点指标集，即停止后续备选 PromQL 尝试
-				if len(nodes) > 0 {
-					break
-				}
-			}
-
-			// 字典/IP 序列排序
-			sort.Slice(nodes, func(i, j int) bool {
-				return ipToComparableString(nodes[i].NodeIP) < ipToComparableString(nodes[j].NodeIP)
-			})
-
-			resultsChan <- queryResult{ds: targetDS, nodes: nodes}
-		}(ds)
-	}
-
-	wg.Wait()
-	close(resultsChan)
-
-	// 4. 按数据源 ID 唯一汇总数据 (防止同名/空名称覆盖)
-	type clusterGroupInternal struct {
-		ds    model.DataSource
-		nodes []NodeStatusDetail
-	}
-
-	clusterMap := make(map[uint]clusterGroupInternal)
-	for _, ds := range dataSources {
-		clusterMap[ds.ID] = clusterGroupInternal{
-			ds:    ds,
-			nodes: []NodeStatusDetail{},
-		}
-	}
-
-	for res := range resultsChan {
-		clusterMap[res.ds.ID] = clusterGroupInternal{
-			ds:    res.ds,
-			nodes: res.nodes,
-		}
-	}
-
-	var groups []ClusterNodeGroup
-	for _, gInt := range clusterMap {
-		cName := getDSClusterDisplayName(&gInt.ds)
-		nodes := gInt.nodes
-		online := 0
-		for _, n := range nodes {
-			if n.Status == 1 {
-				online++
-			}
-		}
-		groups = append(groups, ClusterNodeGroup{
-			Cluster:      cName,
-			OnlineCount:  online,
-			OfflineCount: len(nodes) - online,
-			Nodes:        nodes,
-		})
-	}
-
-	sort.Slice(groups, func(i, j int) bool {
-		return groups[i].Cluster < groups[j].Cluster
-	})
-
-	// 5. 结果写入 Redis 缓存 (30秒)
-	if rdb != nil {
-		if jsonBytes, err := json.Marshal(groups); err == nil {
-			_ = rdb.Set(ctx, clusterNodesCacheKey, string(jsonBytes), 30*time.Second).Err()
-		}
-	}
-
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "success", "data": groups, "cached": false})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "success", "data": groups})
 }
 
 type promExtractSeriesItem struct {

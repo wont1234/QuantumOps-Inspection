@@ -38,9 +38,13 @@ import {
   risk,
   type Volume,
   type Snapshot,
+  type ResourceCoverage,
+  supplemented,
 } from './volumeView'
 
 const api = '/api/v1/plugins/kubernetes/middleware-capacity'
+type NodeGroup = { clusterId: number; onlineCount: number; nodes: unknown[]; coverage: ResourceCoverage }
+const nodeGroups = shallowRef<Record<number, NodeGroup>>({})
 const headers = { 'X-Silent-Error': '1' }
 const data = shallowRef<Snapshot>({ clusters: [], rows: [] })
 const busy = ref(false),
@@ -305,6 +309,7 @@ const fields = computed(() => {
     ['允许扩容', v.expand == null ? '未知' : v.expand ? '允许，需核实存储池余量' : '否'],
     ['申请容量', bytes(v.requested)],
     ['采集来源', v.source],
+    ['预测来源', v.forecast || '暂无趋势'],
     ['最后活跃', stamp(v.lastActive)],
     ['闲置起点', stamp(v.idleSince)],
   ].filter((f) => f[1]) as [string, string][]
@@ -352,6 +357,15 @@ function stop() {
   document.removeEventListener('visibilitychange', load)
   trendID++
 }
+// 仅在查看覆盖时读取已采集的集群摘要，不触发实时巡检。
+watch(coverage, async open => {
+  if (!open) return
+  nodeGroups.value = {}
+  try {
+    const groups = await request.get<NodeGroup[]>('/api/v1/plugins/monitor/cluster-nodes', { headers })
+    if (Array.isArray(groups)) nodeGroups.value = Object.fromEntries(groups.filter(g => g.clusterId && g.coverage).map(g => [g.clusterId, g]))
+  } catch { /* 节点权限与卷权限独立 */ }
+})
 onMounted(start)
 onActivated(start)
 onUnmounted(stop)
@@ -683,7 +697,18 @@ onDeactivated(stop)
             >{{ c.origin }} · 活跃卷覆盖 {{ c.active - c.gaps }} / {{ c.active }} · {{ stamp(c.at) }}</span
           >
         </div>
-        <div v-if="c.issue || c.gaps" class="text-xs text-amber-800">
+        <div v-if="!c.disabled" class="mt-2 flex flex-wrap gap-2 text-xs text-slate-600">
+          <template v-if="nodeGroups[c.id]">
+            <span>就绪 {{ nodeGroups[c.id]?.onlineCount }}/{{ nodeGroups[c.id]?.nodes.length }}</span>
+            <span>资源 {{ nodeGroups[c.id]?.coverage.covered }}/{{ nodeGroups[c.id]?.nodes.length }}</span>
+            <span v-if="supplemented(nodeGroups[c.id]?.coverage)" class="text-amber-700">补采 {{ supplemented(nodeGroups[c.id]?.coverage) }} 台</span>
+          </template>
+          <span v-else>暂无节点快照</span>
+          <span v-if="c.supplemented">Kubelet 补采 {{ c.supplemented }} 卷</span>
+          <span v-if="c.local">本地历史 {{ c.local }} 卷</span>
+          <span v-if="c.warming">积累中 {{ c.warming }} 卷</span>
+        </div>
+        <div v-if="c.issue || c.gaps" class="mt-1 text-xs text-amber-800">
           {{ c.issue }} {{ c.gaps ? c.gaps + ' 个卷缺指标' : '' }}
         </div>
       </div>
@@ -714,7 +739,8 @@ onDeactivated(stop)
           <div>
             预计耗尽
             <div class="mt-1 font-semibold">{{ eta(volume.hours) }}</div>
-            <span v-if="volume.window" class="text-xs">近 {{ volume.window }} 小时趋势</span>
+            <span v-if="volume.window" class="text-xs">{{ volume.forecast }} · 近 {{ volume.window }} 小时趋势</span>
+            <span v-else-if="volume.forecast" class="text-xs">{{ volume.forecast }}</span>
           </div>
         </div>
         <div v-if="!special(volume)" class="rounded-lg bg-slate-50 p-3 text-xs leading-5">

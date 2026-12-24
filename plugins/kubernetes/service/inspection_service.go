@@ -44,6 +44,7 @@ const (
 
 // InspectionService 巡检服务
 type InspectionService struct {
+	historyReady   bool
 	capacity       capacityCache
 	db             *gorm.DB
 	clusterService *ClusterService

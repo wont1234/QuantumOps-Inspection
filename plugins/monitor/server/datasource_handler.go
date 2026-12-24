@@ -9610,17 +9610,20 @@ func (h *DataSourceHandler) HandleAlertWebSocket(c *gin.Context) {
 // ========== 后端多集群节点存活聚合 API (Goroutine 并行查询 + Redis 30s 缓存) ==========
 
 type NodeStatusDetail struct {
-	Issue    string `json:"issue,omitempty"`
-	Aliases  string `json:"aliases,omitempty"`
-	Key      string `json:"key"`
-	Cluster  string `json:"cluster"`
-	NodeIP   string `json:"nodeIP"`
-	Instance string `json:"instance"`
-	Job      string `json:"job"`
-	Status   int    `json:"status"`
+	Usage    nodeReading `json:"usage"`
+	Issue    string      `json:"issue,omitempty"`
+	Aliases  string      `json:"aliases,omitempty"`
+	Key      string      `json:"key"`
+	Cluster  string      `json:"cluster"`
+	NodeIP   string      `json:"nodeIP"`
+	Instance string      `json:"instance"`
+	Job      string      `json:"job"`
+	Status   int         `json:"status"`
 }
 
 type ClusterNodeGroup struct {
+	ClusterID    uint               `json:"clusterId"`
+	Coverage     ResourceCoverage   `json:"coverage"`
 	Issue        string             `json:"issue,omitempty"`
 	Cluster      string             `json:"cluster"`
 	OnlineCount  int                `json:"onlineCount"`

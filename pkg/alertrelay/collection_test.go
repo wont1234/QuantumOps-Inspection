@@ -38,3 +38,30 @@ func TestCollectionOnceAndRecovery(t *testing.T) {
 		t.Fatal("no reconfirmation")
 	}
 }
+
+func TestDegradedCollectionDelay(t *testing.T) {
+	i := RelayIncident{Kind: "采集"}
+	s := Sample{Kind: i.Kind, Level: 2, DelaySeconds: 900}
+	for n := int64(100); n < 1000; n += 60 {
+		i.observe(s, n)
+		if i.due(n) {
+			t.Fatal("early")
+		}
+	}
+	i.observe(s, 1000)
+	if !i.due(1000) {
+		t.Fatal("missing")
+	}
+	i.Sent = 2
+	s.Level, s.DelaySeconds = 3, 300
+	for n := int64(1030); n <= 1330; n += 30 {
+		i.observe(s, n)
+	}
+	if !i.due(1330) {
+		t.Fatal("escalation lost")
+	}
+	i.Sent = 3
+	if i.due(1340) {
+		t.Fatal("repeat")
+	}
+}

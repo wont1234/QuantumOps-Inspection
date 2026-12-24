@@ -39,6 +39,9 @@ type CapacityRow struct {
 	Expand         *bool         `json:"expand,omitempty"`
 	Events         []VolumeEvent `json:"events,omitempty"`
 	trace          []volumePoint
+	measured       int64
+	needsLocal     bool
+	Forecast       string `json:"forecast,omitempty"`
 	Instance       string `json:"instance"`
 	InstanceSource string `json:"instanceSource"`
 	ResourceName   string `json:"resourceName"`
@@ -74,8 +77,11 @@ type CapacityRow struct {
 }
 
 type CapacityCluster struct {
-	Disabled bool   `json:"disabled,omitempty"`
-	Alias    string `json:"alias,omitempty"`
+	Local        int    `json:"local"`
+	Warming      int    `json:"warming"`
+	Supplemented int    `json:"supplemented"`
+	Disabled     bool   `json:"disabled,omitempty"`
+	Alias        string `json:"alias,omitempty"`
 	capacityCounts
 	Origin  string `json:"origin"`
 	ID      uint   `json:"id"`
@@ -131,10 +137,18 @@ func (s *InspectionService) capacityClusters(ctx context.Context, includeDisable
 }
 
 func (s *InspectionService) capacityLoop(ctx context.Context) {
+	if err := s.db.WithContext(ctx).AutoMigrate(&volumeHistory{}); err != nil {
+		fmt.Println("[capacity] 本地历史表初始化失败", err)
+	} else {
+		s.historyReady = true
+	}
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for {
 		s.collectCapacity(ctx)
+		if s.historyReady {
+			s.db.WithContext(ctx).Where("sample_at < ?", time.Now().Add(-7*24*time.Hour).Unix()).Delete(&volumeHistory{})
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -400,6 +414,16 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 			key := p.Namespace + "/" + p.Name
 			row := capacityRow(p, current[key], map[int]*volumeStats{1: history[1][key], 6: history[6][key]}, time.Now())
 			row.Cluster = c.Name
+			row.needsLocal = row.UsedPct < 0
+			for _, h := range []int{1, 6} {
+				prev := history[h][key]
+				if prev.ratio("capacity_bytes", "available_bytes") < 0 || prev.values["capacity_bytes"] != row.Size {
+					row.needsLocal = true
+				}
+			}
+			if row.Window > 0 {
+				row.Forecast = "Prometheus"
+			}
 			row.CreatedAt = p.CreationTimestamp.Unix()
 			row.bindVolume(p, refs[key], podErr == nil)
 			row.classifyStorage(bindings[row.PV])
@@ -411,7 +435,14 @@ func (s *InspectionService) readCapacity(ctx context.Context, c models.Cluster, 
 		opts.Continue = list.Continue
 	}
 	markExpansion(ctx, client, rows)
-	msg := supplementCapacity(ctx, client, rows)
+	msg := supplementCapacity(ctx, client, rows, c.ID)
+	if s.historyReady {
+		if err := s.localForecast(ctx, c.ID, rows, time.Now()); err != nil {
+			issue += " 本地历史读写失败"
+		}
+	} else if s.db != nil {
+		issue += " 本地历史未启用"
+	}
 	for i := range rows {
 		r := &rows[i]
 		r.applyPolicy(policy)
@@ -503,6 +534,17 @@ func (s *InspectionService) capacityPage(targets []models.Cluster, counts map[ui
 				}
 				r.ClusterID = c.ID
 				summary.count(r)
+				if r.State == "active" && !r.specialStorage() {
+					if r.Source == "Kubelet" {
+						summary.Supplemented++
+					}
+					if r.Forecast == "本地快照" {
+						summary.Local++
+					}
+					if r.Forecast == "本地积累中" {
+						summary.Warming++
+					}
+				}
 				if r.UsedPct < 0 {
 					summary.Missing++
 				}

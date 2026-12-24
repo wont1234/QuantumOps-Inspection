@@ -78,6 +78,9 @@ func (r CapacityRow) volumeSample(policy alertrelay.VolumePolicy) alertrelay.Sam
 	}
 	if r.Hours >= 0 && r.Hours <= 72 {
 		detail += fmt.Sprintf("\n预计 %.1f 小时耗尽", r.Hours)
+		if r.Forecast == "本地快照" {
+			detail += " · 本地快照"
+		}
 		if r.Window > 0 {
 			detail += fmt.Sprintf("（近 %d 小时趋势）", r.Window)
 		}

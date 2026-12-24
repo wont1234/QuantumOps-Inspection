@@ -16,33 +16,33 @@ import (
 )
 
 type RelayConfig struct {
-	NextCollection             int64  `json:"-"`
-	GroupID                    string `json:"-"`
-	GroupCode                  string `json:"-"`
-	GroupExpires               int64  `json:"groupExpires"`
-	GroupRef                   string `json:"groupRef"`
-	GroupCapable               bool   `json:"groupCapable"`
-	GroupTested                bool   `json:"groupTested"`
-	Mode                       string `json:"mode"`
-	GroupPVC                   int    `json:"groupPVC"`
-	GroupNode                  bool   `json:"groupNode"`
-	GroupResources             bool   `json:"groupResources"`
-	NextGroup, NextGroupUrgent int64  `json:"-"`
-	PolicyText                 string `gorm:"type:text" json:"-"`
-	PolicyVersion              uint64 `json:"-"`
-	NextPVC                    int64  `json:"-"`
-	NextUrgent                 int64  `json:"-"`
-	Binding                    string `json:"-"`
-	ID                         uint
-	Salt                       string `json:"-"`
-	Enabled                    bool   `json:"enabled"`
-	PVC                        bool   `json:"pvc"`
-	Node                       bool   `json:"node"`
-	Resources                  bool   `json:"resources"`
-	LastPoll                   int64  `json:"lastPoll"`
-	Sequence                   int64  `json:"-"`
-	Status                     string `json:"status"`
-	Tested                     bool   `json:"tested"`
+	NextCollection, NextResource int64  `json:"-"`
+	GroupID                      string `json:"-"`
+	GroupCode                    string `json:"-"`
+	GroupExpires                 int64  `json:"groupExpires"`
+	GroupRef                     string `json:"groupRef"`
+	GroupCapable                 bool   `json:"groupCapable"`
+	GroupTested                  bool   `json:"groupTested"`
+	Mode                         string `json:"mode"`
+	GroupPVC                     int    `json:"groupPVC"`
+	GroupNode                    bool   `json:"groupNode"`
+	GroupResources               bool   `json:"groupResources"`
+	NextGroup, NextGroupUrgent   int64  `json:"-"`
+	PolicyText                   string `gorm:"type:text" json:"-"`
+	PolicyVersion                uint64 `json:"-"`
+	NextPVC                      int64  `json:"-"`
+	NextUrgent                   int64  `json:"-"`
+	Binding                      string `json:"-"`
+	ID                           uint
+	Salt                         string `json:"-"`
+	Enabled                      bool   `json:"enabled"`
+	PVC                          bool   `json:"pvc"`
+	Node                         bool   `json:"node"`
+	Resources                    bool   `json:"resources"`
+	LastPoll                     int64  `json:"lastPoll"`
+	Sequence                     int64  `json:"-"`
+	Status                       string `json:"status"`
+	Tested                       bool   `json:"tested"`
 }
 type RelayIncident struct {
 	Paused        bool
@@ -85,6 +85,7 @@ type RelayRecord struct {
 }
 
 type Sample struct {
+	Skip                                      bool // 本轮复用快照，不重复计算确认次数
 	Hold                                      bool // 缺少观测，暂停投递，保留已发送状态且不计为恢复
 	PolicyVersion                             uint64
 	DelaySeconds, RepeatSeconds, MeasuredFree int64
@@ -187,9 +188,10 @@ func (i RelayIncident) due(now int64) bool {
 	case "Node":
 		return now-i.First >= 60 && i.Seen-i.First >= 55 && i.Confirmed >= 2
 	case "采集":
-		return i.Sent == 0 && now-i.First >= 300 && i.Seen-i.First >= 295 && i.Confirmed >= 2
+		wait := max(int64(300), i.DelaySeconds)
+		return i.Sent < i.Level && now-i.First >= wait && i.Seen-i.First >= wait-10 && i.Confirmed >= 2
 	case "CPU/内存":
-		return now-i.First >= 300 && i.Confirmed >= 2
+		return now-i.First >= 300 && i.Seen-i.First >= 285 && i.Confirmed >= 2
 	}
 	return false
 }
@@ -238,6 +240,9 @@ func observeBatch(db *gorm.DB, scope string, samples []Sample, complete bool) {
 				key := fmt.Sprintf("%x", sha256.Sum256([]byte(dest+"\x00"+s.Kind+"\x00"+s.Identity)))
 				i, found := old[key]
 				delete(old, key)
+				if s.Skip {
+					continue
+				}
 				if s.Hold {
 					if found && !i.Paused {
 						i.Paused = true
@@ -448,6 +453,8 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 			if i.Kind != "test" && (i.Level == 3 && now < c.NextGroupUrgent || i.Level != 3 && now < c.NextGroup) {
 				continue
 			}
+		} else if i.Kind == "CPU/内存" && now < c.NextResource {
+			continue
 		} else if i.Kind == "采集" && now < c.NextCollection {
 			continue
 		} else if i.Kind == "PVC" && (i.Level == 3 && now < c.NextUrgent || i.Level != 3 && now < c.NextPVC) {
@@ -486,6 +493,10 @@ func lease(tx *gorm.DB, c RelayConfig, now int64, out *relaywire.Delivery) error
 			if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update(field, now+delay).Error; err != nil {
 				return err
 			}
+		}
+	} else if first.Kind == "CPU/内存" {
+		if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update("next_resource", now+60).Error; err != nil {
+			return err
 		}
 	} else if first.Kind == "采集" {
 		if err := tx.Model(&RelayConfig{}).Where("id = ?", 1).Update("next_collection", now+60).Error; err != nil {

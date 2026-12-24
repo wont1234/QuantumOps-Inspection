@@ -33,14 +33,15 @@ import (
 )
 
 type NodeWatcher struct {
-	db          *gorm.DB
-	dsHandler   *DataSourceHandler
-	groups      []ClusterNodeGroup
-	sampledAt   time.Time
-	snapshotMu  sync.RWMutex
-	stopChan    chan struct{}
-	transitions map[string]nodeTransition
-	resources   map[string]time.Time
+	resourceCache sync.Map
+	db            *gorm.DB
+	dsHandler     *DataSourceHandler
+	groups        []ClusterNodeGroup
+	sampledAt     time.Time
+	snapshotMu    sync.RWMutex
+	stopChan      chan struct{}
+	transitions   map[string]nodeTransition
+	resources     map[string]time.Time
 }
 type nodeTransition struct {
 	status      int
@@ -105,6 +106,8 @@ func (w *NodeWatcher) Stop() {
 }
 
 type detectedNodeInfo struct {
+	hasCPU, hasMemory   bool
+	Usage               nodeReading
 	Key, Aliases, Issue string
 	Cluster             string
 	NodeIP              string
@@ -135,6 +138,16 @@ func (w *NodeWatcher) checkAllNodes() {
 		fmt.Println("[NodeWatcher] 集群关联读取失败")
 		return
 	}
+	live := map[uint]bool{}
+	for _, ds := range dataSources {
+		live[ds.ID] = true
+	}
+	w.resourceCache.Range(func(k, _ any) bool {
+		if !live[k.(uint)] {
+			w.resourceCache.Delete(k)
+		}
+		return true
+	})
 	batches := make([]nodeBatch, len(dataSources))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
@@ -149,7 +162,7 @@ func (w *NodeWatcher) checkAllNodes() {
 				return
 			}
 			defer func() { <-sem }()
-			sub, stop := context.WithTimeout(ctx, 7*time.Second)
+			sub, stop := context.WithTimeout(ctx, 12*time.Second)
 			defer stop()
 			batches[i] = w.pollNodes(sub, &dataSources[i], l)
 		}(i)
@@ -158,9 +171,9 @@ func (w *NodeWatcher) checkAllNodes() {
 	now := time.Now()
 	groups := make([]ClusterNodeGroup, len(batches))
 	for i, b := range batches {
-		g := ClusterNodeGroup{Cluster: getDSClusterDisplayName(&dataSources[i]), Issue: b.issue, Nodes: []NodeStatusDetail{}}
+		g := ClusterNodeGroup{ClusterID: b.clusterID, Coverage: b.coverage, Cluster: getDSClusterDisplayName(&dataSources[i]), Issue: b.issue, Nodes: []NodeStatusDetail{}}
 		for _, n := range b.nodes {
-			g.Nodes = append(g.Nodes, NodeStatusDetail{Key: n.Key, Cluster: n.Cluster, NodeIP: n.NodeIP, Instance: n.Instance, Job: n.Job, Status: n.Status, Issue: n.Issue, Aliases: n.Aliases})
+			g.Nodes = append(g.Nodes, NodeStatusDetail{Usage: n.Usage, Key: n.Key, Cluster: n.Cluster, NodeIP: n.NodeIP, Instance: n.Instance, Job: n.Job, Status: n.Status, Issue: n.Issue, Aliases: n.Aliases})
 			if n.Status == 1 {
 				g.OnlineCount++
 			} else if n.Status == 0 {
@@ -182,9 +195,18 @@ func (w *NodeWatcher) checkAllNodes() {
 func nodeAlerts(ds *model.DataSource, b nodeBatch) []alertrelay.Sample {
 	health := alertrelay.Sample{Identity: "collection", Kind: "采集", Cluster: getDSClusterDisplayName(ds), Detail: "节点采集链路已恢复"}
 	if b.outage {
-		health.Level, health.Detail = 2, b.issue
+		health.Level, health.Detail, health.DelaySeconds = 2, b.issue, 900
+		if b.detail != "" {
+			health.Detail = b.detail
+		}
+		if !b.complete {
+			health.Level, health.DelaySeconds = 3, 300
+		}
 	} else if b.issue == "采样超时" || b.issue == "API 节点清单为空" {
 		health.Hold = true
+	}
+	if b.reused && b.complete {
+		health.Skip = true
 	}
 	samples := []alertrelay.Sample{health}
 	for _, n := range b.nodes {
@@ -202,9 +224,11 @@ func nodeAlerts(ds *model.DataSource, b nodeBatch) []alertrelay.Sample {
 		}
 		samples = append(samples, s)
 		s.Kind = "CPU/内存"
+		s.Skip = b.reused && n.Status == 1
+		s.PolicyVersion = n.Usage.policy()
 		s.Level = 0
 		s.Hold = (n.Status == 0 || n.Status == 2 && ds.RegisteredClusterID != nil) || !n.ResourceOK && n.AlertLevel != "critical"
-		s.Detail = fmt.Sprintf("%s CPU %.1f%% 内存 %.1f%%", label, n.CPUPercent, n.MemoryPercent)
+		s.Detail = label + " · " + n.Usage.description(n)
 		if n.AlertLevel == "critical" {
 			s.Level = 2
 		}
@@ -251,12 +275,12 @@ func (w *NodeWatcher) recordChanges(sources []model.DataSource, batches []nodeBa
 			if n.Status == 2 {
 				continue
 			}
-			if n.Status == 1 && n.AlertLevel != "normal" {
+			if n.Status == 1 && n.AlertLevel != "normal" && !b.reused {
 				if now.Sub(w.resources[n.Key]) >= 30*time.Minute {
 					w.resources[n.Key] = now
 					high++
 				}
-			} else if n.ResourceOK {
+			} else if n.ResourceOK && !b.reused {
 				delete(w.resources, n.Key)
 			}
 			e, wasOffline := open[n.Key]

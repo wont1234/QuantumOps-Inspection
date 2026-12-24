@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"fmt"
+	"k8s.io/client-go/rest"
 	"net"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ydcloud-dy/opshub/plugins/kubernetes/data/models"
 	"github.com/ydcloud-dy/opshub/plugins/monitor/model"
@@ -122,6 +124,10 @@ func (l nodeLinks) addresses(c models.Cluster, n *v1.Node) []string {
 }
 
 type nodeBatch struct {
+	clusterID        uint
+	detail           string
+	coverage         ResourceCoverage
+	reused           bool
 	nodes            []detectedNodeInfo
 	issue            string
 	complete, outage bool
@@ -132,17 +138,29 @@ const (
 	targetMetric
 	cpuMetric
 	memoryMetric
+	diskMetric
 )
 
-type nodeMetrics [4][]promExtractSeriesItem
+type nodeMetrics [5][]promExtractSeriesItem
 
 func (w *NodeWatcher) pollNodes(ctx context.Context, ds *model.DataSource, l nodeLinks) nodeBatch {
 	c, bound := l.cluster(ds)
 	var inventory *v1.NodeList
+	var api rest.Interface
+	now := time.Now()
+	raw, _ := w.resourceCache.Load(ds.ID)
+	cache, _ := raw.(nodeResourceCache)
+	if cache.cluster != c.ID {
+		cache = nodeResourceCache{cluster: c.ID}
+	}
+	diskDue := now.Sub(cache.lastDisk) >= 295*time.Second
+	refresh := c.ID == 0 || now.Sub(cache.at) >= 55*time.Second
+	sub, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
 	var wg sync.WaitGroup
 	if c.ID != 0 {
 		wg.Add(1)
-		go func() { defer wg.Done(); inventory = w.listNodes(ctx, c.ID) }()
+		go func() { defer wg.Done(); inventory, api = w.listNodes(sub, c.ID) }()
 	}
 	var m nodeMetrics
 	for i, q := range []string{
@@ -150,14 +168,57 @@ func (w *NodeWatcher) pollNodes(ctx context.Context, ds *model.DataSource, l nod
 		`up{job=~".*node[-_]exporter.*|.*kubelet.*"}`,
 		`(1-avg by(instance,node)(rate(node_cpu_seconds_total{mode="idle"}[2m])))*100`,
 		`(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes)*100`,
+		`max by(instance,node) ((1-node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}/node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"})*100)`,
 	} {
-		resp, _, err := w.dsHandler.doDataSourceRequest(ctx, ds, "GET", "/api/v1/query", map[string]string{"query": q}, nil)
-		if err == nil {
-			m[i] = extractPromSeriesFromResponse(resp)
+		if i == diskMetric && (!diskDue || c.ID == 0) || c.ID != 0 && (!refresh || now.Before(cache.retryProm)) {
+			continue
 		}
+		wg.Add(1)
+		go func(i int, q string) {
+			defer wg.Done()
+			resp, _, err := w.dsHandler.doDataSourceRequest(sub, ds, "GET", "/api/v1/query", map[string]string{"query": q}, nil)
+			if err == nil {
+				m[i] = extractPromSeriesFromResponse(resp)
+			}
+		}(i, q)
 	}
 	wg.Wait()
-	return reconcileNodes(ds, c, bound, l, inventory, m)
+	// API 失败时即使正在使用补采也必须复核 Prometheus，不能把未执行的查询当作失联。
+	if bound && inventory == nil && (!refresh || now.Before(cache.retryProm)) {
+		retry, stop := context.WithTimeout(ctx, 3*time.Second)
+		defer stop()
+		resp, _, err := w.dsHandler.doDataSourceRequest(retry, ds, "GET", "/api/v1/query", map[string]string{"query": `kube_node_status_condition{condition="Ready",status="true"} or node_memory_MemTotal_bytes or up{job=~".*node[-_]exporter.*|.*kubelet.*"}`}, nil)
+		if err == nil {
+			for _, v := range extractPromSeriesFromResponse(resp) {
+				if v.metric["__name__"] == "kube_node_status_condition" {
+					m[readyMetric] = append(m[readyMetric], v)
+				} else if v.value > 0 {
+					m[targetMetric] = append(m[targetMetric], v)
+				}
+			}
+		}
+	}
+	result := reconcileNodes(ds, c, bound, l, inventory, m)
+	result.clusterID = c.ID
+	if inventory != nil && len(inventory.Items) > 0 {
+		result.reused = !refresh
+		supplementNodes(ctx, c.ID, api, inventory, &result, &cache, now, refresh)
+		if refresh {
+			if len(m[cpuMetric])+len(m[memoryMetric]) > 0 || result.outage {
+				cache.retryProm = time.Time{}
+			} else if !now.Before(cache.retryProm) && result.coverage.Covered > 0 {
+				cache.retryProm = now.Add(15 * time.Minute)
+			}
+			if diskDue {
+				cache.lastDisk = now
+			}
+			cache.at = now
+			w.resourceCache.Store(ds.ID, cache)
+		}
+	} else if c.ID != 0 {
+		w.resourceCache.Delete(ds.ID)
+	}
+	return result
 }
 
 func metricNode(s promExtractSeriesItem, kind int) string {
@@ -238,8 +299,8 @@ func reconcileNodes(ds *model.DataSource, c models.Cluster, bound bool, l nodeLi
 		}
 	}
 	type sample struct {
-		values   [4]float64
-		seen     [4]bool
+		values   [5]float64
+		seen     [5]bool
 		conflict bool
 	}
 	samples := make([]sample, len(b.nodes))
@@ -289,6 +350,11 @@ func reconcileNodes(ds *model.DataSource, c models.Cluster, bound bool, l nodeLi
 		if n.Issue != "" {
 			issues++
 		}
+		if a.seen[diskMetric] && a.values[diskMetric] <= 100 {
+			v := a.values[diskMetric]
+			n.Usage.Disk = &v
+		}
+		n.hasCPU, n.hasMemory = a.seen[cpuMetric], a.seen[memoryMetric]
 		n.CPUPercent, n.MemoryPercent = a.values[cpuMetric], a.values[memoryMetric]
 		n.ResourceOK = a.seen[cpuMetric] && a.seen[memoryMetric]
 		n.AlertLevel = "normal"

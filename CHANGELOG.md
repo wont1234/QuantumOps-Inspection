@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2331"></a>
+## ✨ [v2.3.31] - 2026-12-24
+
+- 监控首页的节点看板显示自动补采、资源来源与根分区覆盖数。展开集群后悬浮节点查看明细。中间件监控 → 集群覆盖可核对就绪节点、资源和活跃 PVC 覆盖数。原有只读接口 `/api/v1/plugins/monitor/cluster-nodes` 和 `/api/v1/plugins/kubernetes/middleware-capacity` 增加来源与覆盖字段。
+- 沿用启用的监控数据源及其 Kubernetes 关联。每 30 秒核对 Ready，每分钟更新 CPU、内存。优先 Prometheus，缺失时整群读取 Metrics Server，仍不完整时按节点读取 Kubelet Summary。根分区约 5 分钟更新，与 PVC 采样短期共享 Summary 响应。整群无 Prometheus 资源样本且补采成功，15 分钟后重试首选来源。不会修改 ServiceMonitor、PodMonitor 或 Prometheus。
+- 资源补采采用可分配 CPU 和内存作分母。来源变化重置持续确认，复用快照不累计次数。补采成功仅显示来源，资源真实超限仍按订阅处理。集群资源全部缺失持续 15 分钟提醒，API 与节点指标同时不可用持续 5 分钟紧急提醒。未就绪持续 1 分钟通知。
+- 活跃文件系统 PVC 缺少有效 Prometheus 历史时，每 5 分钟按集群和 PVC UID 保存容量与剩余字节。保留 7 天，按近 1、6 小时净增长预测。扩容、来源变化或采样长时间中断后重新积累。当前水位与剩余量规则不等待历史。卷详情显示预测来源。
+- 从 Linux ARM64 v2.3.30 升级前备份平台数据库。启动时自动创建 `monitor_volume_history` 表并补充个人资源提醒限流字段。文件回退不会撤销数据库变更。Windows 中转程序保持原版本。
+
 <a id="v2330"></a>
 ## ✨ [v2.3.30] - 2026-12-24
 

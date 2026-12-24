@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/sync/singleflight"
 	"io"
+	"k8s.io/client-go/rest"
 	"strings"
 	"sync"
 	"time"
@@ -48,7 +50,24 @@ func clusterCapacityQuery(ctx context.Context, client kubernetes.Interface) (cap
 	}, nil
 }
 
+type NodeUsage struct {
+	NodeName string
+	CPU      struct {
+		Time           time.Time
+		UsageNanoCores *uint64
+	}
+	Memory struct {
+		Time            time.Time
+		WorkingSetBytes *uint64
+	}
+	Fs struct {
+		Time                          time.Time
+		CapacityBytes, AvailableBytes *uint64
+	}
+}
+
 type nodeVolumeSummary struct {
+	Node NodeUsage
 	Pods []struct {
 		Ref     struct{ Name, Namespace, UID string } `json:"podRef"`
 		Volumes []struct {
@@ -97,6 +116,7 @@ func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVo
 				row.UsedPct = pct
 				row.Pod = pod.Ref.Name
 				row.Source = "Kubelet"
+				row.measured = v.Time.Unix()
 				row.MissingReason = ""
 				if row.Free == 0 {
 					row.Hours = 0
@@ -109,7 +129,56 @@ func mergeNodeVolumes(rows []CapacityRow, missing map[string]int, summary nodeVo
 	}
 }
 
-func supplementCapacity(ctx context.Context, client kubernetes.Interface, rows []CapacityRow) string {
+// 同一集群、同一节点的 PVC 与资源采样共享短期只读响应。
+var summaryCalls singleflight.Group
+var summaryCache sync.Map
+
+type cachedSummary struct {
+	at   time.Time
+	data nodeVolumeSummary
+}
+
+func readNodeSummary(ctx context.Context, client rest.Interface, id uint, node string) (nodeVolumeSummary, error) {
+	key := fmt.Sprintf("%d/%s", id, node)
+	ch := summaryCalls.DoChan(key, func() (any, error) {
+		if cached, ok := summaryCache.Load(key); ok && time.Since(cached.(*cachedSummary).at) < 45*time.Second {
+			return cached.(*cachedSummary).data, nil
+		}
+		stream, err := client.Get().Resource("nodes").Name(node).SubResource("proxy").Suffix("stats", "summary").Stream(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer stream.Close()
+		var data nodeVolumeSummary
+		if err = json.NewDecoder(io.LimitReader(stream, 16<<20)).Decode(&data); err != nil {
+			return nil, err
+		}
+		if data.Node.NodeName != "" && data.Node.NodeName != node {
+			return nil, errors.New("节点身份不匹配")
+		}
+		if id != 0 {
+			item := &cachedSummary{time.Now(), data}
+			summaryCache.Store(key, item)
+			time.AfterFunc(46*time.Second, func() { summaryCache.CompareAndDelete(key, item) })
+		}
+		return data, nil
+	})
+	select {
+	case <-ctx.Done():
+		return nodeVolumeSummary{}, ctx.Err()
+	case result := <-ch:
+		if result.Err != nil {
+			return nodeVolumeSummary{}, result.Err
+		}
+		return result.Val.(nodeVolumeSummary), nil
+	}
+}
+func ReadNodeUsage(ctx context.Context, client rest.Interface, id uint, node string) (NodeUsage, error) {
+	summary, err := readNodeSummary(ctx, client, id, node)
+	return summary.Node, err
+}
+
+func supplementCapacity(ctx context.Context, client kubernetes.Interface, rows []CapacityRow, id uint) string {
 	missing := map[string]int{}
 	nodes := map[string]bool{}
 	fallback := false
@@ -160,12 +229,7 @@ func supplementCapacity(ctx context.Context, client kubernetes.Interface, rows [
 					continue
 				}
 				sub, cancel := context.WithTimeout(ctx, 3*time.Second)
-				stream, err := client.CoreV1().RESTClient().Get().Resource("nodes").Name(node).SubResource("proxy").Suffix("stats", "summary").Stream(sub)
-				var summary nodeVolumeSummary
-				if err == nil {
-					err = json.NewDecoder(io.LimitReader(stream, 16<<20)).Decode(&summary)
-					stream.Close()
-				}
+				summary, err := readNodeSummary(sub, client.CoreV1().RESTClient(), id, node)
 				cancel()
 				mu.Lock()
 				if err != nil {

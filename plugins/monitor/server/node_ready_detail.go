@@ -9,6 +9,7 @@ import (
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	core "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 )
 
 var sensitiveNodeText = regexp.MustCompile(`(?i)(bearer\s|authorization|password|passwd|secret|token|private.key|access.key|api.key|://[^/\s]+@|[?&][^\s=]+=)`)
@@ -44,18 +45,19 @@ func readyError(n *v1.Node) string {
 	return "API 未返回 Ready 条件"
 }
 
-func (w *NodeWatcher) listNodes(ctx context.Context, id uint) *v1.NodeList {
+func (w *NodeWatcher) listNodes(ctx context.Context, id uint) (*v1.NodeList, rest.Interface) {
 	cfg, err := biz.NewClusterBiz(w.db.WithContext(ctx)).GetClusterRESTConfig(ctx, id)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
+	cfg.QPS, cfg.Burst = 15, 15
 	client, err := core.NewForConfig(cfg)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	nodes, err := client.Nodes().List(ctx, metav1.ListOptions{})
 	if err != nil || nodes.Continue != "" {
-		return nil
+		return nil, nil
 	}
-	return nodes
+	return nodes, client.RESTClient()
 }

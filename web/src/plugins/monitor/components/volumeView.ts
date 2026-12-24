@@ -25,6 +25,7 @@ export type Volume = {
   state: string
   reason?: string
   missingReason?: string
+  forecast?: string
   source: string
   idleSince: number
   lastActive: number
@@ -43,6 +44,9 @@ export type Coverage = {
   alias: string
   disabled?: boolean
   issue: string
+  local?: number
+  warming?: number
+  supplemented?: number
   origin: string
   at: number
   total: number
@@ -126,3 +130,6 @@ export function aggregate(rows: Volume[]) {
       a.id.localeCompare(b.id),
   )
 }
+
+export type ResourceCoverage = { covered: number; prom: number; metrics: number; kubelet: number; disk: number }
+export const supplemented = (c?: ResourceCoverage) => (c?.metrics || 0) + (c?.kubelet || 0)

@@ -297,6 +297,7 @@
                   :class="!group.offlineCount && group.issue ? 'bg-amber-500' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
                 />
                 <strong class="cluster-name">{{ group.cluster }}</strong>
+                <span v-if="supplemented(group.coverage)" class="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">自动补采</span>
                 <span
                   class="cluster-badge"
                   :class="!group.offlineCount && group.issue ? 'text-amber-700' : (group.offlineCount === 0 ? 'is-ok' : 'is-err')"
@@ -337,13 +338,21 @@
 
             <!-- 节点矩阵 / 卡片 -->
             <div v-else-if="group.nodes.length > 0 && isClusterExpanded(group.cluster)" class="cluster-body">
+              <div v-if="group.clusterId && group.coverage" class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                <span class="font-medium text-slate-800">全群资源覆盖 {{ group.coverage.covered }} 台</span>
+                <span v-if="group.coverage.prom">Prometheus {{ group.coverage.prom }}</span>
+                <span v-if="group.coverage.metrics">Metrics Server {{ group.coverage.metrics }}</span>
+                <span v-if="group.coverage.kubelet">Kubelet {{ group.coverage.kubelet }}</span>
+                <span>根分区 {{ group.coverage.disk }} 台</span>
+                <span v-if="supplemented(group.coverage)">补采按可分配资源计算</span>
+              </div>
               <!-- 大集群：Datadog 紧凑状态方阵（离线节点自动前置） -->
               <template v-if="group.nodes.length > 16">
                 <div class="node-matrix">
                   <el-tooltip
                     v-for="node in group.nodes"
                     :key="node.key"
-                    :content="`${node.aliases || node.nodeIP} | ${node.instance} | ${node.job} | ${nodeLabel(node)}`"
+                    :content="`${node.aliases || node.nodeIP} | ${node.instance} | ${usageText(node)} | ${nodeLabel(node)}`"
                     placement="top"
                   >
                     <button
@@ -371,12 +380,12 @@
                   type="button"
                   class="node-card-item"
                   :class="nodeClass(node)"
-                  :title="node.instance + ' · ' + (node.aliases || node.nodeIP) + ' · ' + nodeLabel(node)"
+                  :title="node.instance + ' · ' + (node.aliases || node.nodeIP) + ' · ' + nodeLabel(node) + ' · ' + usageText(node)"
                   @click="openHistoryForNode(group.cluster, node.nodeIP)"
                 >
                   <div class="node-card-info">
                     <strong>{{ node.nodeIP || node.instance }}</strong>
-                    <span>{{ node.issue || node.job }}</span>
+                    <span>{{ node.issue || node.usage?.source || node.job }}</span>
                   </div>
                   <span class="node-pill" :class="nodeClass(node)">
                     {{ node.status === 1 ? '在线' : nodeLabel(node) }}
@@ -608,7 +617,9 @@ import {
 
 type SeverityLevel = 'P0' | 'P1' | 'P2'
 
+import { supplemented, type ResourceCoverage } from './volumeView'
 interface NodeStatusItem {
+  usage?: { source?: string; cpu?: number; memory?: number; disk?: number }
   issue?: string
   aliases?: string
   key: string
@@ -620,6 +631,8 @@ interface NodeStatusItem {
 }
 
 interface ClusterGroup {
+  coverage?: ResourceCoverage
+  clusterId?: number
   issue: string
   cluster: string
   onlineCount: number
@@ -862,6 +875,12 @@ const nodeLoading = ref(false)
 const nodeFilterMode = ref<'all' | 'abnormal'>('all')
 const nodeSearchKeyword = ref('')
 const clusterExpandMap = ref<Record<string, boolean>>({})
+const usageText = (n: NodeStatusItem) => {
+  const u = n.usage
+  if (!u?.source) return n.issue || n.job
+  const pct = (v?: number) => v == null ? '—' : v.toFixed(1) + '%'
+  return [u.source, 'CPU ' + pct(u.cpu), '内存 ' + pct(u.memory), '根分区 ' + pct(u.disk)].join(' · ')
+}
 const nodeClass = (n: NodeStatusItem) => n.status === 0 ? 'is-offline' : n.issue || n.status === 2 ? 'is-collection' : 'is-ok'
 const nodeLabel = (n: NodeStatusItem) => n.status === 0 ? '未就绪' : n.status === 2 ? '待确认' : n.issue ? '在线 · ' + n.issue : '在线'
 const clusterGroupList = ref<ClusterGroup[]>([])
@@ -963,6 +982,8 @@ const fetchNodeStatuses = async () => {
       clusterGroupList.value = raw.map((g: Record<string, unknown>) => ({
         cluster: String(g.cluster || '默认集群'),
         issue: String(g.issue || ''),
+        clusterId: Number(g.clusterId || 0),
+        coverage: g.coverage as ResourceCoverage | undefined,
         onlineCount: Number(g.onlineCount || 0),
         offlineCount: Number(g.offlineCount || 0),
         nodes: Array.isArray(g.nodes) ? (g.nodes as NodeStatusItem[]) : []

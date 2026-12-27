@@ -68,6 +68,7 @@ func (s *HTTPServer) RegisterRoutes(r *gin.RouterGroup) {
 
 	// 主机管理
 	hosts := r.Group("/hosts")
+	s.hostService.RegisterDiskOps(hosts.Group("/disk-deploy", s.authMiddleware.RequireAdmin()))
 	{
 		hosts.GET("", s.hostService.ListHosts)
 		hosts.GET("/template/download", s.hostService.DownloadExcelTemplate)

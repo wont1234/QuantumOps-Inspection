@@ -18,6 +18,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <el-button v-if="isAdmin" @click="diskOpen=true" class="terminal-button"><el-icon class="mr-1"><HardDrive /></el-icon>节点分盘</el-button>
         <el-button v-if="userHasEditPermission" @click="handleOpenQuickSync" class="terminal-button">
           <el-icon style="margin-right: 6px;"><Refresh /></el-icon>
           同步云主机
@@ -1125,6 +1126,7 @@
       </template>
     </el-dialog>
 
+    <DiskDeploy v-if="isAdmin" v-model="diskOpen" :hosts="selectedHosts" />
     <!-- Excel导入对话框 -->
     <el-dialog
       v-model="excelImportVisible"
@@ -1684,6 +1686,8 @@
 </template>
 
 <script setup lang="ts">
+import DiskDeploy from './components/DiskDeploy.vue'
+import { HardDrive } from 'lucide-vue-next'
 import { ref, reactive, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
@@ -2003,6 +2007,7 @@ const findGroupById = (nodes: any[], id: number | null): any => {
 }
 
 // 主机批量选择
+const diskOpen = ref(false)
 const selectedHosts = ref<any[]>([])
 
 const selectedCloudAccount = ref<any>(null)

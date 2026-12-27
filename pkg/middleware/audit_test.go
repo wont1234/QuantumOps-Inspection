@@ -30,6 +30,15 @@ func TestGetRequestParamsRedactsNestedArraysCaseInsensitively(t *testing.T) {
 	}
 }
 
+func TestRedactDiskDeploymentParams(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/api/v1/hosts/disk-deploy/inspect", nil)
+	got := getRequestParams(c, []byte(`{"Input":{"IP":"192.0.2.1","JumpPassword":"private1","Ticket":"private2"},"Tokens":["private3"]}`))
+	if !strings.Contains(got, "192.0.2.1") || strings.Contains(got, "private") {
+		t.Fatal("sensitive data in disk audit")
+	}
+}
+
 func TestAuditSamplePreservesLargeRequestBody(t *testing.T) {
 	payload := `{"data":"` + strings.Repeat("a", maxAuditBody) + `"}`
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())

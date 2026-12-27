@@ -492,7 +492,7 @@ func isSensitiveAuditField(field string) bool {
 	exact := map[string]struct{}{
 		"password": {}, "passwd": {}, "pwd": {}, "secret": {}, "token": {}, "key": {},
 		"authorization": {}, "cookie": {}, "credential": {}, "privatekey": {}, "apikey": {}, "accesskey": {},
-		"code": {}, "state": {}, "otp": {}, "mfacode": {},
+		"code": {}, "state": {}, "otp": {}, "mfacode": {}, "ticket": {}, "tokens": {},
 	}
 	if _, ok := exact[normalized]; ok {
 		return true

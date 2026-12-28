@@ -50,6 +50,7 @@ type Form = {
 }
 type Row = {
   input: Form
+  auto: boolean
   pins: { Node: string; Via: string }
   result?: Result
   token: string
@@ -118,7 +119,7 @@ function make(v: Partial<Form> = {}): Row {
     ...v,
   }
   if (!f.Disks?.length) f.Disks = layout(f.Role).map((s) => s.Disk)
-  return { input: f, pins: { Node: '', Via: '' }, token: '', devices: [], error: '' }
+  return { input: f, auto: !v.Disks?.length, pins: { Node: '', Via: '' }, token: '', devices: [], error: '' }
 }
 function reset(r: Row, connection = false) {
   r.result = undefined
@@ -129,7 +130,12 @@ function reset(r: Row, connection = false) {
     r.pins = { Node: '', Via: '' }
   }
 }
+function selectDisk(row: Row) {
+  row.auto = false
+  reset(row)
+}
 function setRole(r: Row, role: string) {
+  r.auto = true
   r.input.Role = role
   r.input.Disks = layout(role).map((s) => s.Disk)
   reset(r)
@@ -227,6 +233,7 @@ async function upload() {
     const data = await request.post<Form[]>(api + '/import', body)
     rows.value = data.map((v) => make(v))
     active.value = 0
+    await check(true)
   } finally {
     busy.value = false
   }
@@ -258,6 +265,24 @@ async function download(template = false) {
   a.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+// 仅按标准连续盘序匹配，明确指定的盘符始终优先。新映射仍需重新走完整后端预检。
+function standardDisks(row: Row): string[] | undefined {
+  if (!row.auto || row.token || row.result?.Error) return
+  const n = layout(row.input.Role).length
+  if (!n || row.devices.length !== n + 1) return
+  for (const prefix of ['vd', 'sd', 'xvd']) {
+    const names = Array.from({ length: n + 1 }, (_, i) => prefix + String.fromCharCode(97 + i))
+    if (
+      !names.every((name, i) =>
+        row.devices.some(
+          (d) => d.Name === name && (i === 0 ? d.Type === '系统盘' : d.Type !== '系统盘' && d.Type !== '只读'),
+        ),
+      )
+    )
+      continue
+    return names.slice(1)
+  }
+}
 async function check(all: boolean) {
   busy.value = true
   const batch = all ? rows.value : current.value ? [current.value] : []
@@ -271,18 +296,37 @@ async function check(all: boolean) {
         active.value = rows.value.indexOf(r)
         progress.value = '只读预检 ' + (index + 1) + ' / ' + queue.length
         try {
-          const res = await request.post<Verification>(
-            api + '/inspect',
-            { Input: r.input, Pins: r.pins, Migrate: migrate.value },
-            opts,
-          )
+          const inspect = () =>
+            request.post<Verification>(
+              api + '/inspect',
+              { Input: r.input, Pins: r.pins, Migrate: migrate.value },
+              opts,
+            )
+          let res = await inspect()
+          if (!res.challenge && !res.planToken) {
+            r.result = res.result
+            r.devices = res.result?.Devices || []
+            const disks = standardDisks(r)
+            if (disks?.some((d, i) => d !== r.input.Disks[i])) {
+              r.input.Disks = disks
+              reset(r)
+              res = await inspect()
+            }
+          }
           const c = res.challenge
           if (c) {
             challenges.push({ row: r, key: c.Jump ? 'Via' : 'Node', address: c.Address, fp: c.Fingerprint })
           } else {
             r.result = res.result
-            r.token = res.planToken || ''
             r.devices = r.result?.Devices || []
+            if (
+              r.auto &&
+              res.planToken &&
+              r.result?.Check === '待配置' &&
+              !standardDisks(r)?.every((d, i) => d === r.input.Disks[i])
+            ) {
+              r.error = '磁盘数量或盘序与角色不符。请核对用途，切换为手动选盘后重新预检。'
+            } else r.token = res.planToken || ''
           }
         } catch (e) {
           r.error = errorMessage(e)
@@ -417,7 +461,9 @@ function changeAll(role: string) {
         <template v-if="panel === 'edit'">
           <el-button @click="add" :disabled="busy || rows.length >= 50"><Plus :size="15" />添加节点</el-button>
           <input type="file" accept=".xlsx" class="hidden" ref="file" @change="upload" />
-          <el-button @click="file?.click()" :disabled="busy"><FileUp :size="15" />从 Excel 替换列表</el-button>
+          <el-button @click="file?.click()" :disabled="busy"
+            ><FileUp :size="15" />Excel 导入并预检（替换列表）</el-button
+          >
           <el-button text @click="download(true)"><FileDown :size="15" />模板</el-button>
           <el-dropdown v-if="rows.length > 1" :disabled="busy" @command="changeAll">
             <el-button>统一角色</el-button>
@@ -583,8 +629,11 @@ function changeAll(role: string) {
               </template>
             </div>
             <div class="my-4 flex items-center justify-between">
-              <strong>磁盘用途</strong
-              ><el-button :disabled="busy" @click="check(false)"
+              <strong>磁盘用途</strong>
+              <el-checkbox v-model="current.auto" :disabled="busy" @change="reset(current)"
+                >自动识别标准盘序</el-checkbox
+              >
+              <el-button :disabled="busy" @click="check(false)"
                 ><ShieldCheck :size="16" />只读查盘与预检</el-button
               >
             </div>
@@ -601,7 +650,7 @@ function changeAll(role: string) {
                   default-first-option
                   style="width: 190px"
                   :disabled="busy"
-                  @change="current && reset(current)"
+                  @change="current && selectDisk(current)"
                 >
                   <el-option
                     v-for="d in current.devices"
@@ -622,7 +671,7 @@ function changeAll(role: string) {
               >
             </div>
             <p class="mt-3 text-xs text-slate-500">
-              可输入实际整盘名，如 sdb 或
+              盘符留空按角色识别标准盘序。可指定整盘名，如 sdb 或
               nvme1n1。请确认盘上没有未识别的裸数据。只读检查不会初始化磁盘。模板临时凭据和预检计划有效期 15 分钟。
             </p>
             <p v-if="current.error" class="mt-3 rounded bg-rose-50 p-3 text-rose-800">{{ current.error }}</p>
@@ -653,7 +702,7 @@ function changeAll(role: string) {
                 <p v-if="migrate">已允许停服迁移，失败时可能需要手动恢复服务。</p>
               </div>
               <el-checkbox v-model="reboot" :disabled="busy">
-                分盘后自动重启并复检，仅处理待分盘的 {{ pending }} 台
+                自动重启并核对挂载、读写状态和测试文件 SHA-256，仅处理待分盘的 {{ pending }} 台
               </el-checkbox>
             </div>
             <p v-else class="mt-4 text-emerald-700">全部符合布局，已跳过，无需写盘或重启。</p>

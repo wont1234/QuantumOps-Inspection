@@ -213,14 +213,34 @@ func (p plan) apply(ctx context.Context, reboot bool, log func(string)) error {
 		}
 		return errors.New("挂载、启动标识或 fstab 复核失败，未触发重启。" + check.Error)
 	}
-	log("STEP|重启前检查通过")
+	log("STEP|挂载与 fstab 复核通过，挂载单元 active，文件系统 rw")
 	if !reboot {
 		return nil
+	}
+	witness, err := newProof(p.target.Role)
+	if err != nil {
+		return err
+	}
+	log("STEP|重启前写入并同步测试文件 " + witness.name)
+	if err = witness.run(ctx, r, true, log); err != nil {
+		return err
 	}
 	log("CHECK|重启前通过，重启待核实")
 	send := func(ctx context.Context, body string, onLine func(string)) error {
 		defer r.close()
-		return r.run(ctx, body, onLine)
+		rejected := false
+		err := r.run(ctx, body, func(line string) {
+			if strings.HasPrefix(line, "REJECTED|") {
+				rejected = true
+			}
+			onLine(line)
+		})
+		if rejected {
+			if e := witness.run(ctx, r, false, log); e != nil {
+				log("WARN|" + e.Error())
+			}
+		}
+		return err
 	}
 	probe := func(ctx context.Context) Result {
 		c, err := connect(ctx, p.target, p.pins)
@@ -228,7 +248,15 @@ func (p plan) apply(ctx context.Context, reboot bool, log func(string)) error {
 			return Result{Error: err.Error()}
 		}
 		defer c.close()
-		return inspect(ctx, c, p.target, false)
+		post := inspect(ctx, c, p.target, false)
+		if post.boot != "" && post.boot != check.boot && post.Hostname == check.Hostname && post.done() && digest.MatchString(post.stamp) {
+			log("STEP|新启动标识已确认，挂载 active 且文件系统 rw，开始核对测试文件")
+			if e := witness.run(ctx, c, false, log); e != nil {
+				post.Error = e.Error()
+				post.Blocks = append(post.Blocks, post.Error)
+			}
+		}
+		return post
 	}
 	return rebootAndVerify(ctx, check, send, probe, 10*time.Second, log)
 }

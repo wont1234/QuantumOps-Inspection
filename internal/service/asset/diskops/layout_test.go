@@ -62,6 +62,7 @@ findmnt(){
  "-rn -o TARGET") echo /; if [[ $scenario == child ]];then echo /var/lib/containerd/mount;fi;;
  "-rn -M "*)
   [[ $scenario == ready ]] || return 1
+  if [[ $* == *OPTIONS ]];then echo "${mock_opts:-rw},relatime";return;fi
   if [[ $* == *containerd* ]];then echo /dev/containerd-vg/containerd-lv;else echo /dev/kubelet-vg/kubelet-lv;fi;;
  "--verify"*) return 0;;
  *) return 1;;
@@ -108,12 +109,17 @@ wipefs(){
  if [[ $scenario == tool-error ]];then return 1;fi
  if [[ $scenario == signature && $* == *vdb ]];then echo xfs;fi
 }
-for cmd in pvcreate vgcreate lvcreate mkfs.xfs mount umount systemctl flock;do
+systemd-escape(){ echo test.mount; }
+systemctl(){ [[ $* == 'is-active --quiet test.mount' && $state != down ]]; }
+state=up
+for cmd in pvcreate vgcreate lvcreate mkfs.xfs mount umount flock;do
  eval "$cmd(){ exit 91; }"
 done
 `
 	for _, tc := range []struct{ scenario, want, tab string }{
 		{"blank", "CHECK|待配置", ""},
+		{"ro", "文件系统只读", "UUID=b /var/lib/containerd xfs defaults 0 0\nUUID=c /var/lib/kubelet xfs defaults 0 0\n"},
+		{"inactive", "挂载单元未激活", "UUID=b /var/lib/containerd xfs defaults 0 0\nUUID=c /var/lib/kubelet xfs defaults 0 0\n"},
 		{"ready", "CHECK|通过", "UUID=b /var/lib/containerd xfs defaults 0 0\nUUID=c /var/lib/kubelet xfs defaults 0 0\n"},
 		{"data", "非空，禁止覆盖", ""},
 		{"move", "PLAN|迁移", ""},
@@ -166,6 +172,12 @@ done
 			tab := filepath.Join(cmd.Dir, "fstab")
 			if e := os.WriteFile(tab, []byte(tc.tab), 0600); e != nil {
 				t.Fatal(e)
+			}
+			if tc.scenario == "ro" {
+				body = "scenario=ready; mock_opts=ro\n" + body
+			}
+			if tc.scenario == "inactive" {
+				body = "scenario=ready; state=down\n" + body
 			}
 			cmd.Stdin = strings.NewReader("{\nscenario=" + tc.scenario + "\n" + mock + body + "\n} </dev/null\n")
 			b, e := cmd.CombinedOutput()

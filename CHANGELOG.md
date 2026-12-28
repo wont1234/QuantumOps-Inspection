@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2336"></a>
+## 🛠️ [v2.3.36] - 2026-12-28
+
+- 节点分盘导入 Excel 后直接只读预检，支持按角色识别 vd、sd、xvd 连续盘序，保留手动指定和整批确认。
+- 检查挂载单元、实际读写状态和 fstab 只读选项。勾选重启后自动同步并校验测试文件，重启后复核 SHA-256，全部通过后清理。校验异常停止后续节点。
+- v2.3.35 → v2.3.36 更新 Linux ARM64 后端及前端。请等待现有任务结束再升级，刷新后重新导入。详见[分盘手册](docs/node-disk-deploy.md)。
+
 <a id="v2335"></a>
 ## 🛠️ [v2.3.35] - 2026-12-28
 

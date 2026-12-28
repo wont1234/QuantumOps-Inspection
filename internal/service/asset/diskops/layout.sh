@@ -21,7 +21,7 @@ block(){ printf 'BLOCK|%s\n' "$*"; blocked=1; action=拦截; detail=$*; }
 warn(){ printf 'WARN|%s\n' "$*"; }
 step(){ phase=$1; printf 'STEP|%s\n' "$phase"; }
 [[ $EUID == 0 ]] || die '需要 root 权限，身份检查'
-for c in awk blkid cat cp date df find findmnt flock grep hostname lsblk lvs mkdir mkfs.xfs mktemp mount mv pvcreate pvs readlink realpath rm rmdir sha256sum systemctl umount vgcreate vgs lvcreate wipefs; do
+for c in awk blkid cat cp date df find findmnt flock grep hostname lsblk lvs mkdir mkfs.xfs mktemp mount mv pvcreate pvs readlink realpath rm rmdir sha256sum stat systemctl systemd-escape sync umount vgcreate vgs lvcreate wipefs; do
  command -v "$c" >/dev/null || block "缺少命令 $c"
 done
 if [[ $mode == apply ]];then
@@ -113,7 +113,7 @@ blank(){
 }
 check_slot(){
  local disk="/dev/$d" dev="/dev/$vg/$lv" src uuid fs used existing fline opt type mp rest cloud
- local attr members pv current lvs_in size bytes
+ local opts unit attr members pv current lvs_in size bytes
  action=保留; detail=配置一致
  [[ -b $disk && ! -L $disk ]] || { block "$disk 不存在或不是物理设备"; return; }
  attr=$(identity "$disk")
@@ -161,11 +161,17 @@ check_slot(){
      [[ -n $src && $src != '#'* && $mp != "$path" ]] || continue
      if specok "$src" "$dev" "$uuid";then block "$dev 已被其他 fstab 挂载点引用";return;fi
    done < /etc/fstab
+   if awk -v p="$path" '$1!~/^#/ && $2==p && index(","$4",",",ro,"){m=1}END{exit !m}' /etc/fstab;then block "$path 的 fstab 指定只读 ro";return;fi
    if [[ -n $fline ]];then
      [[ $fline != *$'\n'* && ${fline##*:} == xfs ]] && specok "${fline%:*}" "$dev" "$uuid" || { block "$path 的 fstab 与目标 LV 不一致";return; }
    else action=补挂载;detail='补充 UUID 持久挂载';fi
    if src=$(mounted "$path");then
      same "$src" "$dev" || { block "$path 由其他设备占用";return; }
+     opts=$(findmnt -rn -M "$path" -o OPTIONS) || { block "$path 无法读取挂载选项";return; }
+     [[ ,$opts, == *,rw,* && ,$opts, != *,ro,* && $opts != *$'\n'* ]] || { block "$path 文件系统只读或挂载选项异常";return; }
+     unit=$(systemd-escape --path --suffix=mount "$path") || { block "$path 挂载单元解析失败";return; }
+     systemctl is-active --quiet "$unit" || { block "$unit 挂载单元未激活";return; }
+     detail='挂载 active · XFS 读写 rw'
      used=$(df -P "$path" | awk 'NR==2{gsub(/%/,"",$5);print $5}')
      if [[ $used =~ ^[0-9]+$ ]] && ((used>=90)); then block "$path 已用 $used%，请先处理容量风险"; elif [[ $used =~ ^[0-9]+$ ]] && ((used>=75));then warn "$path 已用 $used%";fi
      evidence+=";mounted";return

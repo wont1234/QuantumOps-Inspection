@@ -392,7 +392,7 @@ const hiddenPublishPreviewCount = computed(() => Math.max(0, publishPreview.valu
 const publishDateRangeText = computed(() => {
   const records = publishPreview.value
   if (!records.length) return '-'
-  return `${records[0].dutyDate} 至 ${records[records.length - 1].dutyDate}`
+  return `${records[0]!.dutyDate} 至 ${records[records.length - 1]!.dutyDate}`
 })
 const publishCycleText = computed(() => {
   const days = publishPreview.value.length
@@ -618,7 +618,7 @@ const submitPublishedSchedule = async () => {
       users: JSON.stringify(item.users),
       status: 'active'
     })))
-    selectedMonth.value = getMonthFromDate(records[0].dutyDate)
+    selectedMonth.value = getMonthFromDate(records[0]!.dutyDate)
     ElMessage.success(`已发布 ${records.length} 天排班：${publishDateRangeText.value}`)
     publishDrawerVisible.value = false
     await Promise.all([loadDutyTables(), loadSchedules()])
@@ -678,7 +678,7 @@ const buildDutyUsers = (usernames: string[]) => usernames.map(username => {
     dingtalkUserId: user?.dingtalkUserId,
     wecomUserId: user?.wecomUserId
   }
-}).filter((user): user is MonitorDutyUser => Boolean(user.username))
+}).filter(user => Boolean(user.username))
 
 const userLabel = (user: MonitorDutyUser) => `${user.realName || user.username}${user.email ? ` / ${user.email}` : ''}`
 
@@ -697,10 +697,10 @@ function buildPublishPreview(startDate: string, groups: PublishGroup[]): Publish
   const dates = getDatesFromStartDate(startDate, totalDays)
   const preview: PublishPreviewItem[] = []
   let groupCursor = 0
-  let remainDays = activeGroups[groupCursor].durationDays
+  let remainDays = activeGroups[groupCursor]!.durationDays
 
   dates.forEach(dutyDate => {
-    const group = activeGroups[groupCursor]
+    const group = activeGroups[groupCursor]!
     preview.push({
       dutyDate,
       users: group.users,
@@ -709,7 +709,7 @@ function buildPublishPreview(startDate: string, groups: PublishGroup[]): Publish
     remainDays -= 1
     if (remainDays <= 0) {
       groupCursor = (groupCursor + 1) % activeGroups.length
-      remainDays = activeGroups[groupCursor].durationDays
+      remainDays = activeGroups[groupCursor]!.durationDays
     }
   })
 
@@ -723,7 +723,7 @@ function getGroupDurationDays(group: PublishGroup) {
 }
 
 function buildCalendarDays(month: string) {
-  const [year, monthText] = month.split('-').map(Number)
+  const [year = NaN, monthText = NaN] = month.split('-').map(Number)
   const first = new Date(year, monthText - 1, 1)
   const start = new Date(first)
   const day = first.getDay() || 7

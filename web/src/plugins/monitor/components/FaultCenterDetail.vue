@@ -1619,12 +1619,6 @@ const saveUpgradeEdit = async () => {
   upgradeSnapshot = null
 }
 
-const openBasicInfoDialog = () => {
-  if (!center.value) return
-  basicInfoForm.name = center.value.name || ''
-  basicInfoForm.description = center.value.description || ''
-  basicInfoDialogVisible.value = true
-}
 
 const beginInlineBasicEdit = (field: 'name' | 'description') => {
   if (!center.value) return

@@ -340,7 +340,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedConfigMap = ref<ConfigMapInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const saving = ref(false)
 const isCreateMode = ref(false)
 const isEditMode = ref(false)
@@ -502,8 +501,8 @@ const handleEditForm = async (row: ConfigMapInfo) => {
       namespace: configMap.metadata?.namespace || '',
       data: configMap.data ? Object.entries(configMap.data).map(([key, value]) => ({ key, value: String(value) })) : [],
       binaryData: configMap.binaryData ? Object.entries(configMap.binaryData).map(([key, value]) => ({ key, value: String(value) })) : [],
-      labels: configMap.metadata?.labels ? Object.entries(configMap.metadata.labels).map(([key, value]) => ({ key, value })) : [],
-      annotations: configMap.metadata?.annotations ? Object.entries(configMap.metadata.annotations).map(([key, value]) => ({ key, value })) : []
+      labels: configMap.metadata?.labels ? Object.entries(configMap.metadata.labels).map(([key, value]) => ({ key, value: String(value) })) : [],
+      annotations: configMap.metadata?.annotations ? Object.entries(configMap.metadata.annotations).map(([key, value]) => ({ key, value: String(value) })) : []
     }
 
 
@@ -556,7 +555,6 @@ const handleSaveYAML = async () => {
       ElMessage.error('YAML 中缺少必要的 metadata.name 字段')
       return
     }
-    const name = yamlObj.metadata.name
     const namespace = yamlObj.metadata.namespace || 'default'
 
     if (isCreateMode.value) {

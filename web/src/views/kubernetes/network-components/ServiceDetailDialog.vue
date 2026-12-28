@@ -336,11 +336,13 @@ const loadPods = async () => {
     })
 
     // 逐个获取Pod详细信息
+    const clusterId = props.clusterId
+    if (!clusterId) return
     const detailedPods = await Promise.all(
       matchedPods.map(async (pod) => {
         try {
           // getPodDetail返回的是Pod对象（因为request拦截器返回了res.data）
-          const podDetail: any = await getPodDetail(props.clusterId, pod.namespace, pod.name)
+          const podDetail: any = await getPodDetail(clusterId, pod.namespace, pod.name)
           const containers = podDetail.spec?.containers || []
           const containerStatuses = podDetail.status?.containerStatuses || []
 

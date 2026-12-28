@@ -37,7 +37,7 @@
         :default-expand-all="false"
         :expand-on-click-node="true"
       >
-        <template #default="{ node, data }">
+        <template #default="{ data }">
           <span class="tree-node">
             <el-icon v-if="data.type === 'apiGroup'" color="#18181B"><Folder /></el-icon>
             <el-icon v-else-if="data.type === 'resource'" color="#67C23A"><Document /></el-icon>
@@ -137,7 +137,7 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Folder, Document, Operation, Delete, Plus, Search } from '@element-plus/icons-vue'
-import { getRoleDetail, bindUserToRole, unbindUserFromRole, getAvailableUsers, type BoundUser, type AvailableUser } from '@/api/kubernetes'
+import { getRoleBoundUsers, getRoleDetail, bindUserToRole, unbindUserFromRole, getAvailableUsers, type BoundUser, type AvailableUser } from '@/api/kubernetes'
 
 interface Role {
   name: string

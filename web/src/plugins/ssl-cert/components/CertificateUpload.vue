@@ -23,7 +23,7 @@
                   accept=".pem,.crt,.cer,.x509"
                   style="display: none"
                 />
-                <div class="upload-box" @click="$refs.certFileInput?.click()">
+                <div class="upload-box" @click="certFileInput?.click()">
                   <el-icon class="upload-icon"><DocumentCopy /></el-icon>
                   <div class="upload-text">
                     <div class="upload-title">点击选择证书文件或拖拽上传</div>
@@ -45,7 +45,7 @@
                   accept=".key,.pem"
                   style="display: none"
                 />
-                <div class="upload-box" @click="$refs.keyFileInput?.click()">
+                <div class="upload-box" @click="keyFileInput?.click()">
                   <el-icon class="upload-icon"><Key /></el-icon>
                   <div class="upload-text">
                     <div class="upload-title">点击选择私钥文件或拖拽上传</div>
@@ -302,8 +302,6 @@ const parseCertInfo = async (certPem: string, keyPem: string = ''): Promise<Cert
   try {
     // 这里使用前端解析，由于无法直接解析X.509证书，我们返回基本信息
     // 在实际应用中，应该由后端验证并返回详细信息
-    const notAfterMatch = certPem.match(/notAfter=([^\n]+)/)
-    const notBeforeMatch = certPem.match(/notBefore=([^\n]+)/)
 
     // 计算剩余天数（前端估算）
     const daysRemaining = 90 // 默认值，应由后端计算

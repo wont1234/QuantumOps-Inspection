@@ -359,7 +359,7 @@ const loadSources = async () => {
       if (savedState.sourceId && sources.value.some((s: NginxSource) => s.id === savedState.sourceId)) {
         filterForm.value.sourceId = savedState.sourceId
       } else if (sources.value.length > 0) {
-        filterForm.value.sourceId = sources.value[0].id
+        filterForm.value.sourceId = sources.value[0]!.id
       }
       if (savedState.timeRange) {
         filterForm.value.timeRange = savedState.timeRange
@@ -383,7 +383,7 @@ const loadSources = async () => {
         pagination.value.pageSize = savedState.pageSize
       }
     } else if (sources.value.length > 0) {
-      filterForm.value.sourceId = sources.value[0].id
+      filterForm.value.sourceId = sources.value[0]!.id
     }
 
     // 尝试从缓存恢复数据
@@ -507,7 +507,7 @@ const handleReset = () => {
 }
 
 // 监听数据源变化
-watch(() => filterForm.value.sourceId, (newVal, oldVal) => {
+watch(() => filterForm.value.sourceId, (newVal, _oldVal) => {
   // 初始化期间不触发
   if (isInitialLoad.value) return
   if (!newVal) return
@@ -534,7 +534,7 @@ watch(() => filterForm.value.sourceId, (newVal, oldVal) => {
 })
 
 // 监听分页变化
-watch([() => pagination.value.page, () => pagination.value.pageSize], ([newPage, newSize], [oldPage, oldSize]) => {
+watch([() => pagination.value.page, () => pagination.value.pageSize], ([_newPage, newSize], [_oldPage, oldSize]) => {
   // 初始化期间不触发
   if (isInitialLoad.value) return
   // 如果是 pageSize 变化，重置页码

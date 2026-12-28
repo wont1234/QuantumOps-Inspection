@@ -488,7 +488,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import {
   ArrowLeft,
@@ -504,7 +504,6 @@ import {
   Document,
   Bell,
   Platform,
-  Delete,
   WarnTriangleFilled,
   DataAnalysis
 } from '@element-plus/icons-vue'
@@ -525,8 +524,6 @@ const podsLoading = ref(false)
 const eventsLoading = ref(false)
 
 const nodeInfo = ref<Partial<NodeInfo>>({})
-const networkInfo = ref<any>({})
-const clusterInfo = ref<any>({})
 const pods = ref<any[]>([])
 const events = ref<any[]>([])
 const cpuUsage = ref(0)

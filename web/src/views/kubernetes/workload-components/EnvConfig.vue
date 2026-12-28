@@ -261,7 +261,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Edit, Delete, Select, Close, Key, Document, Lock } from '@element-plus/icons-vue'
 
@@ -367,12 +367,12 @@ const showAddEnvDialog = (type: string) => {
 }
 
 // 编辑普通环境变量
-const editEnv = (row: NormalEnv, index: number) => {
+const editEnv = (row: NormalEnv, _index: number) => {
   row.editing = true
   row.tempValue = row.value
 }
 
-const saveEnvEdit = (row: NormalEnv, index: number) => {
+const saveEnvEdit = (row: NormalEnv, _index: number) => {
   if (row.tempValue !== undefined) {
     row.value = row.tempValue
   }
@@ -381,7 +381,7 @@ const saveEnvEdit = (row: NormalEnv, index: number) => {
   updateEnvs()
 }
 
-const cancelEnvEdit = (row: NormalEnv, index: number) => {
+const cancelEnvEdit = (row: NormalEnv, _index: number) => {
   row.editing = false
   row.tempValue = undefined
 }

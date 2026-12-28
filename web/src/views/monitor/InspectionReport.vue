@@ -209,9 +209,9 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding-right: 12px;">
                   <span><strong>{{ cluster.clusterName }}</strong> (评分: <b :style="{ color: getScoreColor(cluster.score) }">{{ cluster.score }}</b>)</span>
                   <div>
-                    <el-tag size="small" type="success" style="margin-right: 6px;">{{ cluster.checks?.filter(c => c.status === 'passed').length }} 通过</el-tag>
-                    <el-tag size="small" type="danger" v-if="cluster.checks?.filter(c => c.status !== 'passed').length > 0">
-                      {{ cluster.checks?.filter(c => c.status !== 'passed').length }} 异常
+                    <el-tag size="small" type="success" style="margin-right: 6px;">{{ cluster.checks?.filter((c: { status: string }) => c.status === 'passed').length }} 通过</el-tag>
+                    <el-tag size="small" type="danger" v-if="cluster.checks?.filter((c: { status: string }) => c.status !== 'passed').length > 0">
+                      {{ cluster.checks?.filter((c: { status: string }) => c.status !== 'passed').length }} 异常
                     </el-tag>
                   </div>
                 </div>
@@ -259,7 +259,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { VideoPlay, Delete, Download, Refresh } from '@element-plus/icons-vue'
+import { VideoPlay, Delete, Download } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const reports = ref<any[]>([])
@@ -500,7 +500,7 @@ const getScheduleTypeTag = (type: string) => {
   return tags[type] || 'info'
 }
 
-const getHealthLevelLabel = (level: string, score?: number) => {
+const getHealthLevelLabel = (_level: string, score?: number) => {
   if (score !== undefined && score !== null) {
     if (score >= 90) return '优良 (Healthy)'
     if (score >= 70) return '警告 (Warning)'
@@ -509,7 +509,7 @@ const getHealthLevelLabel = (level: string, score?: number) => {
   return '优良 (Healthy)'
 }
 
-const getHealthLevelTag = (level: string, score?: number) => {
+const getHealthLevelTag = (_level: string, score?: number) => {
   if (score !== undefined && score !== null) {
     return score >= 90 ? 'success' : score >= 70 ? 'warning' : 'danger'
   }

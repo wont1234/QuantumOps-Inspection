@@ -147,7 +147,7 @@ const cleanStackOutput = computed(() => {
   if (!stackOutput.value) return ''
   return stackOutput.value
     .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/\033\[[0-9;]*m/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/\[\d+;\d+m/g, '')
     .replace(/\[\d+m/g, '')
     .replace(/\[0m/g, '')
@@ -197,7 +197,7 @@ const parseThreadListOutput = (output: string): ThreadInfo[] => {
   for (const line of lines) {
     const trimmedLine = line.trim()
       .replace(/\x1b\[[0-9;]*m/g, '')
-      .replace(/\033\[[0-9;]*m/g, '')
+      .replace(/\x1b\[[0-9;]*m/g, '')
 
     if (!trimmedLine || trimmedLine.startsWith('[INFO]') || trimmedLine.startsWith('[arthas@')) {
       continue
@@ -211,13 +211,13 @@ const parseThreadListOutput = (output: string): ThreadInfo[] => {
     if (headerFound) {
       const parts = trimmedLine.split(/\s+/)
       if (parts.length >= 5) {
-        const id = parts[0]
+        const id = parts[0] ?? ''
         if (!/^\d+$/.test(id)) continue
 
         // 从后往前解析
         const n = parts.length
         const state = normalizeState(parts[n - 6] || '')
-        const name = parts.slice(1, n - 8).join(' ') || parts[1]
+        const name = parts.slice(1, n - 8).join(' ') || parts[1] || ''
 
         threadList.push({
           id,

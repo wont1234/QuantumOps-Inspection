@@ -155,6 +155,7 @@ export interface MonitorAlertRuleBatchUpdatePayload {
 }
 
 export interface MonitorAlertEvent {
+  alertTitle?: string
   id: number
   ruleId: number
   ruleGroupId?: number

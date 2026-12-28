@@ -444,8 +444,7 @@ const formatDateTime = (dateTime: string | null | undefined | Date) => {
   return String(dateTime)
     .replace('T', ' ')
     .replace(/Z$/, '')
-    .split('+')[0]
-    .split('.')[0] || '-'
+    .split(/[+.]/, 1)[0] || '-'
 }
 
 // 重置搜索

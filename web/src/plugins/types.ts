@@ -1,3 +1,5 @@
+import type { RouteRecordRaw } from 'vue-router'
+
 export interface PluginMenuConfig {
   name: string
   path: string
@@ -8,21 +10,7 @@ export interface PluginMenuConfig {
   permission?: string
 }
 
-export interface PluginRouteConfig {
-  redirect?: string
-  path: string
-  name: string
-  component: () => Promise<any>
-  meta?: {
-    title?: string
-    icon?: string
-    hidden?: boolean
-    permission?: string
-    activeMenu?: string
-    keepAlive?: boolean
-  }
-  children?: PluginRouteConfig[]
-}
+export type PluginRouteConfig = RouteRecordRaw & { name: string }
 
 export interface Plugin {
   name: string

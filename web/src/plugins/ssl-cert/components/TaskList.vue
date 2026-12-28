@@ -240,7 +240,6 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Refresh, RefreshLeft, List, View, Loading } from '@element-plus/icons-vue'
 import { getTasks, getTask } from '../api/ssl-cert'
 
@@ -281,7 +280,7 @@ const getTaskTypeName = (type: string) => {
 // 格式化时间
 const formatDateTime = (dateTime: string | null | undefined) => {
   if (!dateTime) return null
-  return String(dateTime).replace('T', ' ').split('+')[0].split('.')[0]
+  return String(dateTime).replace('T', ' ').split(/[+.]/, 1)[0] ?? ''
 }
 
 // 格式化JSON

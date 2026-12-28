@@ -106,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Key, View, Delete } from '@element-plus/icons-vue'
 import { getNamespacesForRoles, getNamespaceRoles, createDefaultNamespaceRoles } from '@/api/kubernetes'
@@ -204,14 +204,14 @@ const loadNamespaceRoles = async () => {
     // 如果角色数量不等于12，说明角色缺失，需要创建
     if (!roles || roles.length !== expectedNamespaceRoles.length) {
       try {
-        await createDefaultNamespaceRoles(props.clusterId, selectedNamespace.value)
+        await createDefaultNamespaceRoles(props.clusterId)
         // 重新加载角色列表
         roles = await getNamespaceRoles(props.clusterId, selectedNamespace.value)
       } catch (createError) {
       }
     }
 
-    roleList.value = roles || []
+    roleList.value = (roles || []).map(role => ({ ...role, namespace: role.namespace ?? selectedNamespace.value }))
   } catch (error: any) {
     ElMessage.error(error.response?.data?.data?.message || '加载命名空间角色失败')
   } finally {

@@ -198,7 +198,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedHPA = ref<HPAInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const saving = ref(false)
 const isCreateMode = ref(false)
 
@@ -338,7 +337,7 @@ const handleSaveYAML = async () => {
       ElMessage.error('YAML中缺少name或namespace字段')
       return
     }
-    const namespace = nsMatch[1].trim()
+    const namespace = nsMatch[1]!.trim()
 
     saving.value = true
     try {

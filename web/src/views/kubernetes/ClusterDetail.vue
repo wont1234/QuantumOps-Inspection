@@ -394,7 +394,6 @@
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import axios from 'axios'
 import {
   ArrowLeft,
   Platform,
@@ -411,7 +410,6 @@ import {
   Setting,
   Folder,
   CircleCheck,
-  Refresh,
   Document
 } from '@element-plus/icons-vue'
 import {

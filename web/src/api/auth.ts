@@ -15,10 +15,11 @@ export interface RegisterParams {
   phone?: string
 }
 
-export interface LoginResponse {
+export type LoginResponse = {
   token: string
   user: any
-}
+  requireSetup?: boolean
+} & ({ requireMfa: true; mfaToken: string } | { requireMfa?: false })
 
 // 登录
 export const login = (params: LoginParams) => {

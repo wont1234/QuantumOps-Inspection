@@ -287,7 +287,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus'
 import {
   Search,
   RefreshLeft,
@@ -333,7 +333,7 @@ const searchForm = reactive({
 })
 
 // 岗位列表
-const positionList = ref([])
+const positionList = ref<{ id: number; postCode: string; postName: string; postStatus: number }[]>([])
 
 // 岗位表单
 const positionForm = reactive({
@@ -380,19 +380,10 @@ const loadPositionList = async () => {
     // 修复：后端现在返回 {list, page, pageSize, total} 格式
     positionList.value = res.list || []
     pagination.total = res.total || 0
-  } catch (error) {
-    // 使用模拟数据
-    if (searchForm.postCode || searchForm.postName) {
-      positionList.value = []
-    } else {
-      positionList.value = [
-        { id: 1, postCode: 'AAA', postName: '研发总监', postStatus: 1, createTime: '2023-06-14 20:08:22', remark: '主管各个部门' },
-        { id: 10, postCode: 'ops', postName: '运维工程师', postStatus: 1, createTime: '2025-06-28 22:46:33', remark: '运维工程师' },
-        { id: 11, postCode: 'dev', postName: '研发工程师', postStatus: 1, createTime: '2025-06-28 22:50:29', remark: '研发工程师' },
-        { id: 12, postCode: 'test', postName: '测试工程师', postStatus: 2, createTime: '2025-06-28 22:52:57', remark: '测试工程师' }
-      ]
-    }
-    pagination.total = positionList.value.length
+  } catch {
+    positionList.value = []
+    pagination.total = 0
+    ElMessage.error('加载岗位列表失败')
   } finally {
     loading.value = false
   }

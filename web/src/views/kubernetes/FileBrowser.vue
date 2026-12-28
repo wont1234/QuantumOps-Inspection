@@ -350,7 +350,7 @@ const downloadFile = async (file: FileInfo) => {
 }
 
 // 上传前处理
-const beforeUpload = (file: File) => {
+const beforeUpload = (_file: File) => {
   uploading.value = true
   return true
 }

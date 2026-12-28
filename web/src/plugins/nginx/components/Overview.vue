@@ -465,10 +465,10 @@ const loadSources = async () => {
       if (exists) {
         selectedSourceId.value = savedState.selectedSourceId
       } else if (sources.value.length > 0) {
-        selectedSourceId.value = sources.value[0].id!
+        selectedSourceId.value = sources.value[0]!.id!
       }
     } else if (sources.value.length > 0 && !selectedSourceId.value) {
-      selectedSourceId.value = sources.value[0].id!
+      selectedSourceId.value = sources.value[0]!.id!
     }
 
     // 尝试恢复缓存的数据（缓存键包含数据源ID，会自动获取正确的缓存）

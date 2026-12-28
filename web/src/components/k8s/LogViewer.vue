@@ -351,7 +351,7 @@ watch(
   () => props.containers,
   (list) => {
     if (list.length > 0 && !list.includes(selectedContainer.value)) {
-      selectedContainer.value = list[0]
+      selectedContainer.value = list[0] ?? ''
       void fetchLogs()
     }
   },

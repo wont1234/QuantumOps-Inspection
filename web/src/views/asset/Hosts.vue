@@ -121,7 +121,7 @@
                   <span class="node-label">{{ node.label }}</span>
                   <span class="node-count">({{ data.hostCount || 0 }})</span>
                   <span class="node-actions" @click.stop>
-                    <el-dropdown trigger="click" @command="(cmd) => handleGroupAction(cmd, data)">
+                    <el-dropdown trigger="click" @command="(cmd: string) => handleGroupAction(cmd, data)">
                       <el-icon class="more-icon"><MoreFilled /></el-icon>
                       <template #dropdown>
                         <el-dropdown-menu>
@@ -1208,7 +1208,7 @@
             <div class="file-info">
               <el-icon><Document /></el-icon>
               <span>{{ uploadedFile.name }}</span>
-              <el-tag size="small" type="success">{{ (uploadedFile.size / 1024).toFixed(2) }} KB</el-tag>
+              <el-tag size="small" type="success">{{ ((uploadedFile.size ?? 0) / 1024).toFixed(2) }} KB</el-tag>
             </div>
           </el-form-item>
         </el-form>
@@ -1688,13 +1688,13 @@
 <script setup lang="ts">
 import DiskDeploy from './components/DiskDeploy.vue'
 import { HardDrive } from 'lucide-vue-next'
-import { ref, reactive, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
+import { shallowRef, ref, reactive, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
 import { WebLinksAddon } from 'xterm-addon-web-links'
 import 'xterm/css/xterm.css'
 import 'xterm/lib/xterm.js'
-import { ElMessage, ElMessageBox, FormInstance, FormRules, UploadFile, UploadProps } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile, type UploadProps } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -1721,7 +1721,6 @@ import {
   Operation,
   Cpu,
   Lock,
-  Key,
   DataLine,
   InfoFilled,
   Coin,
@@ -1751,7 +1750,6 @@ import {
   syncCloudAccount,
   syncAllCloudAccounts,
   collectHostInfo,
-  testHostConnection,
   batchCollectHostInfo,
   downloadExcelTemplate,
   importFromExcel,
@@ -1788,7 +1786,6 @@ const groupSubmitting = ref(false)
 const activeView = ref('hosts') // 'hosts' | 'terminal'
 const activeTerminalHost = ref<any>(null)
 const terminalHostList = ref<any[]>([])
-const terminalSearchKeyword = ref('')
 
 // 终端相关
 const terminalRef = ref<HTMLElement | null>(null)
@@ -1837,11 +1834,11 @@ const selectedGroup = ref<any>(null)
 const isExpandAll = ref(false)
 
 // 主机列表数据
-const hostList = ref([])
+const hostList = ref<{ id: number; ip: string; name: string; eip?: string; port?: number; sshUser?: string }[]>([])
 const hostPermissions = ref<Map<number, number>>(new Map()) // 存储每个主机的用户权限
 const userHasEditPermission = ref(false) // 用户是否有任何主机的编辑权限
-const credentialList = ref([])
-const cloudAccountList = ref([])
+const credentialList = ref<{ id: number; name: string; typeText: string }[]>([])
+const cloudAccountList = ref<{ id: number; name: string; provider: string; providerText: string; region?: string; status: number }[]>([])
 
 // 搜索表单
 const searchForm = reactive({
@@ -1925,7 +1922,7 @@ const excelImportForm = reactive({
   type: 'self',
   groupId: null as number | null
 })
-const uploadedFile = ref<UploadFile | null>(null)
+const uploadedFile = shallowRef<UploadFile | null>(null)
 
 // 云主机导入
 const cloudImportStep = ref(0)
@@ -2363,14 +2360,10 @@ const loadCloudAccountList = async () => {
 
 // 获取启用的云平台账号列表
 const enabledCloudAccounts = computed(() => {
-  return cloudAccountList.value.filter((a: any) => a.status === 1)
+  return cloudAccountList.value.filter(a => a.status === 1)
 })
 
 // 终端相关方法
-const openTerminalTab = () => {
-  const url = window.location.origin + '/terminal'
-  window.open(url, '_blank')
-}
 
 const handleHostDblClick = async (data: any) => {
   // 如果是主机节点，跳转到终端页面
@@ -2383,7 +2376,8 @@ const handleHostDblClick = async (data: any) => {
     window.location.href = '/terminal'
   } else if (activeView.value !== 'terminal') {
     // 如果是分组节点且不在终端视图，切换到终端视图
-    await openTerminalView()
+    activeView.value = 'terminal'
+    await loadTerminalHostList(data.id)
   }
 }
 
@@ -2403,19 +2397,6 @@ const loadTerminalHostList = async (groupId?: number) => {
     terminalHostList.value = []
   }
 }
-
-// 过滤终端主机列表
-const filteredTerminalHosts = computed(() => {
-  if (!terminalSearchKeyword.value) {
-    return terminalHostList.value
-  }
-  const keyword = terminalSearchKeyword.value.toLowerCase()
-  return terminalHostList.value.filter((host: any) => {
-    return host.name?.toLowerCase().includes(keyword) ||
-           host.ip?.includes(keyword) ||
-           host.groupName?.toLowerCase().includes(keyword)
-  })
-})
 
 // 构建终端视图的分组+主机树
 const terminalGroupTree = computed(() => {
@@ -2535,7 +2516,7 @@ const connectSSH = (host: any) => {
     }
   }
 
-  ws.value.onerror = (error) => {
+  ws.value.onerror = (_error) => {
     if (terminal.value) {
       terminal.value.writeln('\x1b[1;31m连接错误\x1b[0m')
     }
@@ -2548,10 +2529,6 @@ const connectSSH = (host: any) => {
   }
 }
 
-const getTerminalUrl = (host: any): string => {
-  const token = localStorage.getItem('token') || ''
-  return `/api/v1/asset/terminal/${host.id}?token=${token}`
-}
 
 const closeTerminal = () => {
   // 关闭WebSocket
@@ -2775,7 +2752,7 @@ const handleExcelImportClose = () => {
 
 // Excel导入提交
 const handleExcelImportSubmit = async () => {
-  if (!uploadedFile.value) {
+  if (!uploadedFile.value?.raw) {
     ElMessage.warning('请先上传Excel文件')
     return
   }
@@ -3291,9 +3268,9 @@ const formatBytesCompact = (bytes: number): string => {
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   const value = bytes / Math.pow(k, i)
   if (value >= 100) {
-    return Math.round(value) + sizes[i]
+    return Math.round(value) + (sizes[i] ?? '')
   }
-  return parseFloat(value.toFixed(1)) + sizes[i]
+  return parseFloat(value.toFixed(1)) + (sizes[i] ?? '')
 }
 
 // 获取使用率颜色

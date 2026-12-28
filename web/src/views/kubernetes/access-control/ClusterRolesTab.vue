@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Key, Edit, Delete, Plus } from '@element-plus/icons-vue'
+import { Key, Edit, Delete } from '@element-plus/icons-vue'
 import { getClusterRoles, createClusterRoleFromYAML, updateClusterRoleFromYAML, deleteClusterRole, type ClusterRoleInfo } from '@/api/kubernetes'
 import axios from 'axios'
 import * as yaml from 'js-yaml'
@@ -77,7 +77,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedClusterRole = ref<ClusterRoleInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const saving = ref(false)
 const isCreateMode = ref(false)
 
@@ -98,7 +97,7 @@ const yamlLineCount = computed(() => {
 const filteredData = computed(() => {
   let result = clusterRoles.value
   if (props.searchName) {
-    result = result.filter(item => item.name.toLowerCase().includes(props.searchName.toLowerCase()))
+    result = result.filter(item => item.name.toLowerCase().includes((props.searchName ?? '').toLowerCase()))
   }
   return result
 })

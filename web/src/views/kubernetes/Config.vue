@@ -115,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Platform,
@@ -127,7 +127,6 @@ import {
   TrendCharts
 } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
-import axios from 'axios'
 import ConfigMapList from './config-components/ConfigMapList.vue'
 import SecretList from './config-components/SecretList.vue'
 import ResourceQuotaList from './config-components/ResourceQuotaList.vue'
@@ -174,9 +173,9 @@ const loadClusters = async () => {
       if (savedClusterId) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
     }
   } catch (error) {
@@ -225,20 +224,20 @@ const loadCurrentResources = async () => {
 }
 
 // ConfigMap 操作
-const handleEditConfigMap = (configMap: any) => {
+const handleEditConfigMap = (_configMap: any) => {
   ElMessage.info('编辑 ConfigMap 功能开发中...')
 }
 
-const handleEditConfigMapYAML = (configMap: any) => {
+const handleEditConfigMapYAML = (_configMap: any) => {
   ElMessage.info('编辑 ConfigMap YAML 功能开发中...')
 }
 
 // Secret 操作
-const handleEditSecret = (secret: any) => {
+const handleEditSecret = (_secret: any) => {
   ElMessage.info('编辑 Secret 功能开发中...')
 }
 
-const handleEditSecretYAML = (secret: any) => {
+const handleEditSecretYAML = (_secret: any) => {
   ElMessage.info('编辑 Secret YAML 功能开发中...')
 }
 

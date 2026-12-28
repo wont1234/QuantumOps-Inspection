@@ -473,7 +473,7 @@ const reloadObjects = async (options?: { preserveName?: boolean }) => {
     k8sForm.container = previousContainer
     handleObjectChange()
   } else if (objects.value.length === 1) {
-    k8sForm.name = objects.value[0].name
+    k8sForm.name = objects.value[0]!.name
     handleObjectChange()
   }
 }

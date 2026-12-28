@@ -228,7 +228,6 @@ const flameGraphHtml = ref('')
 const errorMessage = ref('')
 const countdown = ref(0)
 const lastDuration = ref(0)
-const flameIframe = ref<HTMLIFrameElement | null>(null)
 const isEmptyFlameGraph = ref(false)
 const loadingThreads = ref(false)
 const threadOptions = ref<{id: string; name: string}[]>([])
@@ -294,7 +293,7 @@ const parseThreadListOutput = (output: string): {id: string; name: string}[] => 
   for (const line of lines) {
     const trimmedLine = line.trim()
       .replace(/\x1b\[[0-9;]*m/g, '')
-      .replace(/\033\[[0-9;]*m/g, '')
+      .replace(/\x1b\[[0-9;]*m/g, '')
 
     if (!trimmedLine || trimmedLine.startsWith('[INFO]') || trimmedLine.startsWith('[arthas@')) {
       continue
@@ -308,7 +307,7 @@ const parseThreadListOutput = (output: string): {id: string; name: string}[] => 
     if (headerFound) {
       const parts = trimmedLine.split(/\s+/)
       if (parts.length >= 5) {
-        const id = parts[0]
+        const id = parts[0] ?? ''
         if (!/^\d+$/.test(id)) continue
 
         // 从后往前解析，获取线程名
@@ -390,7 +389,7 @@ const startProfiling = async () => {
       // 检查输出中是否有错误信息
       const cleanedOutput = output
         .replace(/\x1b\[[0-9;]*m/g, '')
-        .replace(/\033\[[0-9;]*m/g, '')
+        .replace(/\x1b\[[0-9;]*m/g, '')
 
       if (cleanedOutput.includes('[ERROR]')) {
         // 提取错误信息
@@ -431,7 +430,7 @@ const extractHtmlContent = (output: string): string => {
   // 移除 ANSI 转义码
   let cleaned = output
     .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/\033\[[0-9;]*m/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/\[\d+;\d+m/g, '')
     .replace(/\[\d+m/g, '')
 

@@ -468,7 +468,6 @@ const labelOriginalYaml = ref('')
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedNamespace = ref<NamespaceInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 计算YAML行数
 const yamlLineCount = computed(() => {
@@ -536,7 +535,7 @@ const showLabels = (row: NamespaceInfo) => {
   const labels = row.labels || {}
   labelList.value = Object.keys(labels).map(key => ({
     key,
-    value: labels[key]
+    value: labels[key] ?? ''
   }))
   labelEditMode.value = false
   selectedNamespace.value = row
@@ -644,7 +643,7 @@ const saveLabels = async () => {
     let labelsIndent = ''
 
     while (i < lines.length) {
-      const line = lines[i]
+      const line = lines[i]!
 
       // 检测 metadata: 开始
       if (/^metadata:\s*$/.test(line)) {
@@ -653,7 +652,7 @@ const saveLabels = async () => {
 
         // 处理 metadata 下的内容
         while (i < lines.length) {
-          const metaLine = lines[i]
+          const metaLine = lines[i]!
 
           // 检测 labels: 开始
           if (/^(\s+)labels:\s*$/.test(metaLine)) {
@@ -694,12 +693,12 @@ const saveLabels = async () => {
         }
 
         // 跳过原有的标签内容（如果有的话）
-        while (i < lines.length && /^\s{2,}/.test(lines[i])) {
+        while (i < lines.length && /^\s{2,}/.test(lines[i]!)) {
           // 如果遇到新的顶级节点，停止
-          if (!/^(\s+)/.test(lines[i])) {
+          if (!/^(\s+)/.test(lines[i]!)) {
             break
           }
-          const indent = lines[i].match(/^(\s+)/)?.[1]?.length || 0
+          const indent = lines[i]!.match(/^(\s+)/)?.[1]?.length || 0
           if (indent <= labelsIndent.length) {
             break
           }
@@ -801,9 +800,9 @@ const loadClusters = async () => {
       if (savedClusterId) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
       await loadNamespaces()
     }
@@ -911,7 +910,7 @@ const handleEditLabels = () => {
   const labels = selectedNamespace.value.labels || {}
   labelList.value = Object.keys(labels).map(key => ({
     key,
-    value: labels[key]
+    value: labels[key] ?? ''
   }))
   labelEditMode.value = false
   editLabelDialogVisible.value = true

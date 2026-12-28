@@ -167,7 +167,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Link, Document, Edit, Delete, Monitor, Connection } from '@element-plus/icons-vue'
 import { load, dump } from 'js-yaml'
-import { getIngresses, getIngressYAML, updateIngressYAML, createIngressYAML, createIngress, deleteIngress, getNamespaces, type IngressInfo } from '@/api/kubernetes'
+import { getIngresses, getIngressYAML, updateIngressYAML, createIngress, deleteIngress, getNamespaces, type IngressInfo } from '@/api/kubernetes'
 import IngressEditDialog from './IngressEditDialog.vue'
 
 const props = defineProps<{
@@ -188,7 +188,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedIngress = ref<IngressInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const originalJsonData = ref<any>(null) // 保存原始 JSON 数据
 const editDialogRef = ref<any>(null)
 
@@ -196,7 +195,6 @@ const editDialogRef = ref<any>(null)
 const createYamlDialogVisible = ref(false)
 const creating = ref(false)
 const createYamlContent = ref('')
-const createYamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 计算YAML行数
 const yamlLineCount = computed(() => {

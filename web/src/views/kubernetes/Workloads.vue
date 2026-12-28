@@ -703,7 +703,7 @@
                 <el-table-column prop="spec.nodeName" label="节点" min-width="140" show-overflow-tooltip />
                 <el-table-column label="操作" width="70" align="center" fixed="right">
                   <template #default="{ row }">
-                    <el-dropdown trigger="click" @command="(cmd) => handlePodAction(cmd, row)">
+                    <el-dropdown trigger="click" @command="(cmd: string) => handlePodAction(cmd, row)">
                       <el-button type="primary" size="small" circle :icon="MoreFilled" />
                       <template #dropdown>
                         <el-dropdown-menu>
@@ -1379,6 +1379,7 @@
 
     <!-- Pod 详情对话框 -->
     <PodDetail
+      v-if="selectedClusterId"
       v-model:visible="podDetailVisible"
       :cluster-id="selectedClusterId"
       :namespace="selectedPodNamespace"
@@ -1387,6 +1388,7 @@
 
     <!-- File Browser 对话框 -->
     <FileBrowser
+      v-if="selectedClusterId"
       v-model:visible="fileBrowserVisible"
       :cluster-id="selectedClusterId"
       :namespace="selectedFileBrowserNamespace"
@@ -1408,23 +1410,18 @@ import 'xterm/css/xterm.css'
 import {
   Search,
   Tools,
-  Grid,
   Platform,
   FolderOpened,
   PriceTag,
   Clock,
   Refresh,
   Edit,
-  View,
   Document,
   Monitor,
-  RefreshRight,
   RefreshLeft,
-  Rank,
   Delete,
   CopyDocument,
   Box,
-  ArrowDown,
   MoreFilled,
   Loading,
   Download,
@@ -1437,8 +1434,7 @@ import {
   CircleClose,
   Warning,
   VideoPause,
-  VideoPlay,
-  Plus
+  VideoPlay
 } from '@element-plus/icons-vue'
 import { getClusterList, updateWorkload, getConfigMaps, getSecrets, getPersistentVolumeClaims, type Cluster } from '@/api/kubernetes'
 import { getWebSocketUrl } from '@/utils/websocket'
@@ -1547,7 +1543,6 @@ const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const yamlSaving = ref(false)
 const selectedWorkload = ref<Workload | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 工作负载详情弹窗
 const detailDialogVisible = ref(false)
@@ -1627,10 +1622,11 @@ const createYamlLoading = ref(false)
 
 // 批量操作
 const selectedWorkloads = ref<Workload[]>([])
+type BatchResult = { success: boolean; name: string; message?: string }
 const batchActionLoading = ref(false)
 
 // 工作负载类型模板
-const workloadTemplates: Record<string, string> = {
+const workloadTemplates: Record<string, string> & { Deployment: string } = {
   Deployment: `apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -1873,19 +1869,6 @@ const replicaSetYamlLineCount = computed(() => {
   return replicaSetYamlContent.value.split('\n').length
 })
 
-// 获取类型图标
-const getTypeIcon = (type: string) => {
-  return Tools
-}
-
-// 格式化资源显示
-const formatResource = (resource: { cpu: string; memory: string }) => {
-  const parts: string[] = []
-  if (resource.cpu) parts.push(`cpu: ${resource.cpu}`)
-  if (resource.memory) parts.push(`mem: ${resource.memory}`)
-  return parts.join(' | ')
-}
-
 // 格式化存活时间
 const formatAge = (createdAt: string | undefined): string => {
   if (!createdAt) return '-'
@@ -1928,7 +1911,7 @@ const getDisplayImages = (images?: string[]) => {
   return images.slice(0, 2).map(img => {
     // 只保留镜像名和tag，去掉registry部分
     const parts = img.split('/')
-    const nameAndTag = parts[parts.length - 1]
+    const nameAndTag = parts[parts.length - 1] ?? ''
     // 如果tag太长，截断显示
     if (nameAndTag.length > 50) {
       return nameAndTag.substring(0, 50) + '...'
@@ -1942,7 +1925,7 @@ const showLabels = (row: Workload) => {
   const labels = row.labels || {}
   labelList.value = Object.keys(labels).map(key => ({
     key,
-    value: labels[key]
+    value: labels[key] ?? ''
   }))
   labelDialogVisible.value = true
 }
@@ -1994,9 +1977,9 @@ const loadClusters = async () => {
       if (savedClusterId) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
       await loadNamespaces()
       await loadWorkloads()
@@ -2081,7 +2064,7 @@ const handleAddWorkloadYAML = () => {
 
   if (!selectedClusterId.value && clusterList.value.length > 0) {
     // 如果没有选择集群但有集群列表，自动选择第一个
-    selectedClusterId.value = clusterList.value[0].id
+    selectedClusterId.value = clusterList.value[0]!.id
   }
 
   if (!selectedClusterId.value) {
@@ -2103,7 +2086,7 @@ const handleAddWorkloadForm = async () => {
 
   if (!selectedClusterId.value && clusterList.value.length > 0) {
     // 如果没有选择集群但有集群列表，自动选择第一个
-    selectedClusterId.value = clusterList.value[0].id
+    selectedClusterId.value = clusterList.value[0]!.id
   }
 
   if (!selectedClusterId.value) {
@@ -2276,60 +2259,13 @@ const updateWorkloadTypeCounts = (allWorkloads: Workload[]) => {
 
   allWorkloads.forEach((w: Workload) => {
     if (typeCounts[w.type] !== undefined) {
-      typeCounts[w.type]++
+      typeCounts[w.type] = (typeCounts[w.type] ?? 0) + 1
     }
   })
 
   workloadTypes.value.forEach(type => {
     type.count = typeCounts[type.value] || 0
   })
-}
-
-// 处理下拉菜单命令
-const handleActionCommand = async (command: string | any, row: Workload) => {
-  selectedWorkload.value = row
-
-  // 处理 Pod 特定的命令（对象格式）
-  if (typeof command === 'object' && command !== null) {
-    const { action, container, pod } = command
-    if (action === 'file-browser') {
-      handleOpenFileBrowser(pod, container, row.namespace)
-    } else if (action === 'terminal') {
-      handleOpenTerminal(pod, container, row.namespace)
-    } else if (action === 'logs') {
-      handleOpenLogs(pod, container, row.namespace)
-    } else if (action === 'delete-pod') {
-      handleDeletePod(pod, row.namespace)
-    }
-    return
-  }
-
-  // 处理字符串命令
-  switch (command) {
-    case 'edit':
-      // 如果是 Pod 类型，先获取 Pod 详情
-      if (row.type === 'Pod') {
-        await fetchPodDetailsForMenu(row.name, row.namespace)
-      } else {
-        handleShowEditDialog()
-      }
-      break
-    case 'yaml':
-      handleShowYAML()
-      break
-    case 'pods':
-      ElMessage.info('Pods 列表功能开发中...')
-      break
-    case 'restart':
-      handleRestart()
-      break
-    case 'scale':
-      handleScale()
-      break
-    case 'delete':
-      handleDelete()
-      break
-  }
 }
 
 // 获取 Pod 详情用于操作菜单
@@ -2458,7 +2394,7 @@ const handleBatchDelete = async () => {
     )
 
     if (response.data.code === 0) {
-      const results = response.data.data.results || []
+      const results: BatchResult[] = response.data.data.results || []
       const successCount = results.filter(r => r.success).length
       const failureCount = results.filter(r => !r.success).length
 
@@ -2522,7 +2458,7 @@ const handleBatchRestart = async () => {
 
 
     if (response.data.code === 0) {
-      const results = response.data.data.results || []
+      const results: BatchResult[] = response.data.data.results || []
       const successCount = results.filter(r => r.success).length
       const failureCount = results.filter(r => !r.success).length
 
@@ -2584,7 +2520,7 @@ const handleBatchPause = async () => {
     )
 
     if (response.data.code === 0) {
-      const results = response.data.data.results || []
+      const results: BatchResult[] = response.data.data.results || []
       const successCount = results.filter(r => r.success).length
       const failureCount = results.filter(r => !r.success).length
 
@@ -2644,7 +2580,7 @@ const handleBatchResume = async () => {
     )
 
     if (response.data.code === 0) {
-      const results = response.data.data.results || []
+      const results: BatchResult[] = response.data.data.results || []
       const successCount = results.filter(r => r.success).length
       const failureCount = results.filter(r => !r.success).length
 
@@ -2910,13 +2846,6 @@ const formatAgeShort = (timestamp: string) => {
   }
 }
 
-// 获取Pod的就绪容器数
-const getReadyContainers = (pod: any) => {
-  if (!pod.status?.containerStatuses) return '0'
-  const ready = pod.status.containerStatuses.filter((cs: any) => cs.ready).length
-  return ready
-}
-
 // 获取Pod的重启次数
 const getRestartCount = (pod: any) => {
   if (!pod.status?.containerStatuses) return 0
@@ -2996,7 +2925,7 @@ const ingressHosts = computed(() => {
           if (!hostMap[rule.host]) {
             hostMap[rule.host] = []
           }
-          hostMap[rule.host].push(ingress.metadata?.name || '')
+          (hostMap[rule.host] ??= []).push(ingress.metadata?.name || '')
         }
       })
     }
@@ -3140,7 +3069,7 @@ const getReplicaSetImages = (replicaSet: any) => {
     const image = c.image || ''
     // 只保留镜像名和tag，去掉registry部分
     const parts = image.split('/')
-    const nameAndTag = parts[parts.length - 1]
+    const nameAndTag = parts[parts.length - 1] ?? ''
     return nameAndTag
   })
 }
@@ -3198,8 +3127,6 @@ const getStatusDotIcon = (statusType: string) => {
 // 查看 ReplicaSet YAML
 const handleViewReplicaSetYAML = async (replicaSet: any) => {
   try {
-    const token = localStorage.getItem('token')
-    const clusterId = selectedClusterId.value
     const namespace = replicaSet.metadata?.namespace
     const name = replicaSet.metadata?.name
 
@@ -3291,7 +3218,6 @@ const getRuntimeInfo = () => {
 
   const workload = detailData.value.workload
   const pods = detailData.value.pods
-  const now = new Date()
 
   const info: any[] = []
 
@@ -3421,12 +3347,6 @@ const getRuntimeInfo = () => {
 const getContainerImageList = (workload: any) => {
   if (!workload?.spec?.template?.spec?.containers) return []
   return workload.spec.template.spec.containers.map((c: any) => c.image).filter((img: string) => img)
-}
-
-// 获取容器镜像列表（逗号分隔）
-const getContainerImages = (workload: any) => {
-  const images = getContainerImageList(workload)
-  return images.length > 0 ? images.join(', ') : '-'
 }
 
 // 获取 Pod CPU 使用率
@@ -3618,7 +3538,7 @@ const initTerminal = async () => {
       }
     }
 
-    terminalWebSocket.onerror = (error) => {
+    terminalWebSocket.onerror = (_error) => {
       terminalConnected.value = false
       terminal.writeln('\r\n\x1b[1;31m✗ 容器终端 WebSocket 连接异常\x1b[0m')
       terminal.writeln('\x1b[33m常见排查指引:\x1b[0m')
@@ -3645,7 +3565,7 @@ const initTerminal = async () => {
     })
 
     // 处理窗口大小变化
-    terminal.onResize(({ cols, rows }) => {
+    terminal.onResize(({ cols, rows }: { cols: number; rows: number }) => {
       if (terminalWebSocket && terminalWebSocket.readyState === WebSocket.OPEN) {
         terminalWebSocket.send(JSON.stringify({ type: 'resize', cols, rows }))
       }
@@ -3899,87 +3819,6 @@ const handleYamlScroll = (e: Event) => {
   const lineNumbers = document.querySelector('.yaml-line-numbers') as HTMLElement
   if (lineNumbers) {
     lineNumbers.scrollTop = target.scrollTop
-  }
-}
-
-// 重启工作负载
-const handleRestart = async () => {
-  if (!selectedWorkload.value) return
-
-  try {
-    await ElMessageBox.confirm(
-      `确定要重启工作负载 ${selectedWorkload.value.name} 吗？`,
-      '重启确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-        confirmButtonClass: 'black-button'
-      }
-    )
-
-    const token = localStorage.getItem('token')
-    await axios.post(
-      `/api/v1/plugins/kubernetes/resources/workloads/${selectedWorkload.value.namespace}/${selectedWorkload.value.name}/restart`,
-      {
-        clusterId: selectedClusterId.value,
-        type: selectedWorkload.value.type
-      },
-      {
-        headers: { Authorization: `Bearer ${token}` }
-      }
-    )
-
-    ElMessage.success('工作负载重启成功')
-    await loadWorkloads()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.error(`重启失败: ${error.response?.data?.message || error.message}`)
-    }
-  }
-}
-
-// 扩缩容工作负载
-const handleScale = async () => {
-  if (!selectedWorkload.value) return
-
-  try {
-    const { value } = await ElMessageBox.prompt(
-      `请输入 ${selectedWorkload.value.name} 的副本数：`,
-      '扩缩容',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        inputValue: selectedWorkload.value.desiredPods?.toString() || '1',
-        confirmButtonClass: 'black-button'
-      }
-    )
-
-    const replicas = parseInt(value)
-    if (isNaN(replicas) || replicas < 0) {
-      ElMessage.error('请输入有效的副本数')
-      return
-    }
-
-    const token = localStorage.getItem('token')
-    await axios.post(
-      `/api/v1/plugins/kubernetes/resources/workloads/${selectedWorkload.value.namespace}/${selectedWorkload.value.name}/scale`,
-      {
-        clusterId: selectedClusterId.value,
-        type: selectedWorkload.value.type,
-        replicas
-      },
-      {
-        headers: { Authorization: `Bearer ${token}` }
-      }
-    )
-
-    ElMessage.success('扩缩容成功')
-    await loadWorkloads()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.error(`扩缩容失败: ${error.response?.data?.message || error.message}`)
-    }
   }
 }
 
@@ -4506,7 +4345,7 @@ const handleRemoveDNSOption = (index: number) => {
 }
 
 // 将前端数据转换为 Kubernetes YAML 格式
-const convertToKubernetesYaml = (data: any, cluster: string, namespace: string): string => {
+const convertToKubernetesYaml = (data: any, _cluster: string, namespace: string): string => {
   const kindMap: Record<string, string> = {
     'Deployment': 'Deployment',
     'StatefulSet': 'StatefulSet',
@@ -4870,7 +4709,7 @@ const convertToKubernetesYaml = (data: any, cluster: string, namespace: string):
 }
 
 // 构建容器对象
-const buildContainer = (container: any, volumes: any[]): any => {
+const buildContainer = (container: any, _volumes: any[]): any => {
   const c: any = {
     name: container.name,
     image: container.image,

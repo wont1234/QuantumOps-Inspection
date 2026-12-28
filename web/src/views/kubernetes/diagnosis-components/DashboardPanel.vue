@@ -285,7 +285,7 @@ const parseMemorySize = (sizeStr: string): number => {
   const match = sizeStr.match(/([\d.]+)\s*([KMGT]?)/i)
   if (!match) return 0
 
-  const value = parseFloat(match[1])
+  const value = parseFloat(match[1]!)
   const unit = (match[2] || '').toUpperCase()
 
   switch (unit) {
@@ -323,11 +323,6 @@ const formatMemoryUsage = (mem: MemoryInfo): string => {
   return usage > 0 ? `${usage}%` : '-'
 }
 
-const parseUsage = (usage: string): number => {
-  if (!usage) return 0
-  const match = usage.match(/[\d.]+/)
-  return match ? Math.min(parseFloat(match[0]), 100) : 0
-}
 
 const getUsageColor = (percentage: number) => {
   if (percentage < 50) return '#67c23a'

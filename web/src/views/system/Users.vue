@@ -357,8 +357,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed, watch } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance } from 'element-plus'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus'
 import {
   User, Postcard, Message, Phone, Lock,
   OfficeBuilding, Key, Document, Check, Edit, Delete, Unlock
@@ -386,8 +386,8 @@ const selectedDepartment = ref(null)
 const selectedDepartmentPath = ref('')
 
 // 角色和岗位选项
-const roleOptions = ref([])
-const positionOptions = ref([])
+const roleOptions = ref<{ ID: number; name: string; code: string }[]>([])
+const positionOptions = ref<{ ID?: number; id?: number; postName: string }[]>([])
 
 // 处理部门树数据，转换为el-tree-select需要的格式
 const departmentTreeData = computed(() => {
@@ -462,7 +462,7 @@ const resetPasswordRules = {
   confirmPassword: [
     { required: true, message: '请再次输入新密码', trigger: 'blur' },
     {
-      validator: (rule: any, value: any, callback: any) => {
+      validator: (_rule: any, value: any, callback: any) => {
         if (value !== resetPasswordForm.password) {
           callback(new Error('两次输入的密码不一致'))
         } else {
@@ -516,15 +516,9 @@ const loadPositionOptions = async () => {
     positionOptions.value = []  // 先清空
     const res = await getPositionList({ page: 1, pageSize: 1000 })
     const list = res.list || []
-    if (list.length > 0) {
-    }
     positionOptions.value = list
   } catch (error) {
   }
-}
-
-// 岗位选择变化
-const handlePositionChange = (value: any) => {
 }
 
 // 构建部门路径
@@ -583,16 +577,6 @@ const handleAdd = () => {
 const handleEdit = (row: any) => {
   isEdit.value = true
   dialogTitle.value = '编辑用户'
-
-  // 调试：打印原始数据
-  if (row.roles && Array.isArray(row.roles)) {
-    row.roles.forEach((r: any, index: number) => {
-    })
-  }
-  if (row.positions && Array.isArray(row.positions)) {
-    row.positions.forEach((p: any, index: number) => {
-    })
-  }
 
   // 正确处理ID字段，兼容大小写
   userForm.id = Number(row.ID || row.id)
@@ -779,13 +763,6 @@ const handleDialogClose = () => {
     bio: ''
   })
 }
-
-// 监控岗位选项和选择的变化
-watch(positionOptions, (newVal) => {
-}, { deep: true })
-
-watch(() => userForm.positionIds, (newVal) => {
-})
 
 onMounted(() => {
   loadDepartmentTree()

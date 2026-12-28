@@ -273,7 +273,7 @@
                 <p>暂无外部 IP 配置，点击上方"添加"按钮添加</p>
               </div>
               <div v-else class="external-ip-list">
-                <div v-for="(ip, index) in formData.externalIPs" :key="index" class="external-ip-item">
+                <div v-for="(_ip, index) in formData.externalIPs" :key="index" class="external-ip-item">
                   <div class="ip-input-wrapper">
                     <el-input
                       v-model="formData.externalIPs[index]"
@@ -391,7 +391,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Delete, Plus, Connection, Clock, InfoFilled, Position, PriceTag, Document, Link, SwitchButton, CircleCheckFilled } from '@element-plus/icons-vue'
 import { getServiceYAML, updateServiceYAML, createService, type ServiceInfo } from '@/api/kubernetes'

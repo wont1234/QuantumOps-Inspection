@@ -100,7 +100,7 @@
                 placement="bottom-end"
                 popper-class="rule-group-dropdown"
                 @click.stop
-                @command="command => handleRuleGroupCommand(String(command), group)"
+                @command="(command: unknown) => handleRuleGroupCommand(String(command), group)"
               >
                 <el-button class="group-more" text :icon="MoreFilled" aria-label="规则组操作" @click.stop />
                 <template #dropdown>
@@ -1457,6 +1457,7 @@ const suggestionVisible = ref(false)
 const esIndexOptions = ref<MonitorDataSourceIndex[]>([])
 const esIndexLoading = ref(false)
 const previewTab = ref<'card' | 'graph'>('card')
+const showingGraph = computed(() => previewTab.value === 'graph')
 const previewSource = ref<MonitorDataSource>()
 const previewResult = ref<QueryPreviewResult>()
 const previewGraphResult = ref<QueryPreviewResult>()
@@ -2394,7 +2395,7 @@ const runPreviewQuery = async (options: { openDialog?: boolean; showValidationMe
     }
     previewFetchedAt.value = new Date()
     await nextTick()
-    if (previewTab.value === 'graph') {
+    if (showingGraph.value) {
       renderPreviewChart()
     }
   } catch (error: any) {
@@ -2572,8 +2573,8 @@ const renderPreviewChart = async () => {
           const viewHeight = size?.viewSize?.[1] || window.innerHeight
           const boxWidth = size?.contentSize?.[0] || 320
           const boxHeight = size?.contentSize?.[1] || 180
-          const x = Math.min(pos[0] + gap, Math.max(gap, viewWidth - boxWidth - gap))
-          const y = Math.min(pos[1] + gap, Math.max(gap, viewHeight - boxHeight - gap))
+          const x = Math.min((pos[0] ?? 0) + gap, Math.max(gap, viewWidth - boxWidth - gap))
+          const y = Math.min((pos[1] ?? 0) + gap, Math.max(gap, viewHeight - boxHeight - gap))
           return [x, y]
         },
         formatter: (params: any) => formatPreviewChartTooltip(params)
@@ -2725,7 +2726,7 @@ const parseKeyValueRows = (raw?: string): KeyValueRow[] => {
   const parsed = safeParse<any>(raw, undefined)
   if (!parsed) return []
   if (Array.isArray(parsed)) {
-    return parsed.map(item => ({
+    return parsed.map<KeyValueRow>(item => ({
       key: String(item?.key ?? item?.label ?? '').trim(),
       value: String(item?.value ?? '').trim()
     })).filter(item => item.key || item.value)
@@ -2764,7 +2765,7 @@ const parseCallbackQueryRows = (raw?: string): CallbackQueryRow[] => {
   const parsed = safeParse<any>(raw, undefined)
   if (!parsed) return []
   if (Array.isArray(parsed)) {
-    return parsed.map(item => ({
+    return parsed.map<CallbackQueryRow>(item => ({
       key: String(item?.key ?? '').trim(),
       query: String(item?.query ?? item?.value ?? '').trim(),
       dataSourceId: item?.dataSourceId ? Number(item.dataSourceId) : undefined,
@@ -3241,7 +3242,7 @@ const currentLokiMatchedLogPreview = () => {
 }
 
 const withFormLabels = (context: DetailPreviewContext): DetailPreviewContext => {
-  const labels = labelsWithCurrentValue(context.labels, context.value)
+  const labels: Record<string, string> = labelsWithCurrentValue(context.labels, context.value)
   form.labels.forEach(item => {
     const key = item.key.trim()
     if (!key) return
@@ -3305,7 +3306,7 @@ const renderSimpleDetailTemplateValue = (value: string, context: DetailPreviewCo
   }
   let rendered = value
   Object.entries(replacements).forEach(([key, replacement]) => {
-    rendered = rendered.replaceAll(key, replacement)
+    rendered = rendered.split(key).join(replacement)
   })
   rendered = rendered.replace(/{{\s*\$?value\s*}}/g, context.value)
   rendered = rendered.replace(/{{\s*\$?labels\s*}}|\$\{labels\}/g, labelsText)
@@ -3336,7 +3337,7 @@ const splitDetailPreviewBlocks = (text: string): DetailPreviewBlock[] => {
   while ((match = pattern.exec(text)) !== null) {
     const before = text.slice(lastIndex, match.index).trimEnd()
     if (before.trim()) blocks.push({ type: 'text', content: before })
-    if (match[1].trim()) blocks.push({ type: 'code', content: match[1].trim() })
+    if (match[1]!.trim()) blocks.push({ type: 'code', content: match[1]!.trim() })
     lastIndex = pattern.lastIndex
   }
   const rest = text.slice(lastIndex).trimEnd()
@@ -3344,7 +3345,7 @@ const splitDetailPreviewBlocks = (text: string): DetailPreviewBlock[] => {
   return blocks.length ? blocks : [{ type: 'text', content: '暂无可预览内容' }]
 }
 
-const sanitizePreviewCodeBlock = (value: string) => value.replaceAll('```', "'''")
+const sanitizePreviewCodeBlock = (value: string) => value.split('```').join("'''")
 
 const deriveLokiPreviewMatchedLogQuery = (query: string) => {
   const text = query.trim()
@@ -3396,7 +3397,7 @@ const parseDurationToSeconds = (value: string) => {
   while ((match = pattern.exec(value)) !== null) {
     const amount = Number(match[1])
     if (!Number.isFinite(amount)) continue
-    const unit = match[2].toLowerCase()
+    const unit = match[2]!.toLowerCase()
     const multiplier: Record<string, number> = {
       ms: 0.001,
       s: 1,

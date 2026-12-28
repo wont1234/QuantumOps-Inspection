@@ -61,7 +61,7 @@
             </template>
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
-            <template #default="{ row, $index }">
+            <template #default="{ $index }">
               <el-button type="danger" link @click="removeMount($index)" :icon="Delete" />
             </template>
           </el-table-column>

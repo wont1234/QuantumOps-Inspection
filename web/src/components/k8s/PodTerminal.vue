@@ -279,7 +279,7 @@ watch(
   (list) => {
     if (list.length > 0 && !list.includes(selectedContainer.value)) {
       suppressWatchReconnect = true
-      selectedContainer.value = list[0]
+      selectedContainer.value = list[0] ?? ''
       suppressWatchReconnect = false
       if (terminal && (!hasStartedConnect || ws?.readyState !== WebSocket.OPEN)) {
         connectSocket()

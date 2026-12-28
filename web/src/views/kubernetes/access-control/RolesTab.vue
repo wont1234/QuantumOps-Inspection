@@ -77,7 +77,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Key, Edit, Delete, Plus, Document } from '@element-plus/icons-vue'
+import { Key, Edit, Delete } from '@element-plus/icons-vue'
 import { getRoles, createRoleFromYAML, updateRoleFromYAML, deleteRole, type RoleInfo } from '@/api/kubernetes'
 import axios from 'axios'
 import * as yaml from 'js-yaml'
@@ -101,7 +101,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedRole = ref<RoleInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const saving = ref(false)
 const isCreateMode = ref(false)
 
@@ -265,7 +264,6 @@ const handleSaveYAML = async () => {
       ElMessage.error('YAML 中缺少必要的 metadata.name 字段')
       return
     }
-    const name = yamlObj.metadata.name
     const namespace = yamlObj.metadata.namespace || props.namespace || 'default'
 
     if (isCreateMode.value) {

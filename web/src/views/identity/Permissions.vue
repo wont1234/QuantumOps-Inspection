@@ -264,7 +264,8 @@ const handleSubmit = async () => {
     if (!valid) return
     submitLoading.value = true
     try {
-      await createAppPermission(form)
+      if (!form.appId || !form.subjectId) return
+      await createAppPermission({ ...form, appId: form.appId, subjectId: form.subjectId })
       ElMessage.success('添加成功')
       dialogVisible.value = false
       loadPermissions()

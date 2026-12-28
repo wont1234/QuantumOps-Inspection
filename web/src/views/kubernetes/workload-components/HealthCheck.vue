@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
+import { reactive } from 'vue'
 import { Monitor, CircleCheck, Odometer } from '@element-plus/icons-vue'
 import ProbeConfig from './ProbeConfig.vue'
 

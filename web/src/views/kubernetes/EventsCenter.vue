@@ -231,7 +231,7 @@ onMounted(async () => {
     clusters.value = Array.isArray(res) ? res : []
     if (clusters.value.length > 0) {
       const online = clusters.value.find((c) => c.status === 1)
-      selectedClusterId.value = (online || clusters.value[0]).id
+      selectedClusterId.value = (online || clusters.value[0]!).id
     }
   } catch (err: unknown) {
     errorState.value = classifyApiError(err)

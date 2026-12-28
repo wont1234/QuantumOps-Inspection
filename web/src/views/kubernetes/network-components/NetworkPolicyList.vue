@@ -143,7 +143,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Lock, Document, Delete } from '@element-plus/icons-vue'
-import { getNetworkPolicies, getNetworkPolicyYAML, updateNetworkPolicyYAML, createNetworkPolicyYAML, createNetworkPolicy, deleteNetworkPolicy, getNamespaces, type NetworkPolicyDetailInfo } from '@/api/kubernetes'
+import { getNetworkPolicies, getNetworkPolicyYAML, updateNetworkPolicyYAML, createNetworkPolicy, deleteNetworkPolicy, getNamespaces, type NetworkPolicyDetailInfo } from '@/api/kubernetes'
 import { load, dump } from 'js-yaml'
 
 const props = defineProps<{
@@ -164,14 +164,12 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedPolicy = ref<NetworkPolicyDetailInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const originalJsonData = ref<any>(null) // 保存原始 JSON 数据
 
 // YAML 创建相关
 const createYamlDialogVisible = ref(false)
 const creating = ref(false)
 const createYamlContent = ref('')
-const createYamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 计算YAML行数
 const yamlLineCount = computed(() => {

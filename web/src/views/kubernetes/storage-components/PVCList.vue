@@ -174,14 +174,12 @@ const filterNamespace = ref('')
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedPVC = ref<PVCInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const originalJsonData = ref<any>(null)
 
 // YAML 创建相关
 const createYamlDialogVisible = ref(false)
 const creating = ref(false)
 const createYamlContent = ref('')
-const createYamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 计算YAML行数
 const yamlLineCount = computed(() => {

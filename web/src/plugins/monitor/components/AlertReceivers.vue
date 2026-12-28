@@ -540,7 +540,7 @@ const handleSaveChannels = async () => {
 
     // 获取当前已保存的通道关联
     const currentRelations = await listReceiverChannels(receiverId)
-    const currentChannelIds = new Set(currentRelations.map((r: any) => r.channelId))
+    const currentChannelIds = new Set<number>(currentRelations.map((r: { channelId: number }) => r.channelId))
 
     // 新选中的通道
     const newChannelIds = new Set(

@@ -678,11 +678,11 @@ async function openPreview(art: any) {
 function parseCSVText(csvText: string, separator: string = ',') {
   const lines = csvText.trim().split('\n').map(l => l.trim()).filter(Boolean)
   if (lines.length === 0) return
-  const headers = lines[0].split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
+  const headers = lines[0]!.split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
   tableColumns.value = headers
   const rows = []
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
+    const cols = lines[i]!.split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
     const rowObj: Record<string, string> = {}
     headers.forEach((h, idx) => {
       rowObj[h] = cols[idx] || ''

@@ -92,7 +92,7 @@
     </div>
 
     <!-- 内容区域 -->
-    <div class="content-wrapper">
+    <div v-if="selectedClusterId" class="content-wrapper">
       <!-- ServiceAccounts -->
       <ServiceAccountsTab
         v-show="activeTab === 'serviceaccounts' && selectedClusterId"
@@ -159,7 +159,6 @@ import {
   Plus
 } from '@element-plus/icons-vue'
 import { getClusterList, getNamespaces, type Cluster, type NamespaceInfo } from '@/api/kubernetes'
-import axios from 'axios'
 import ServiceAccountsTab from './access-control/ServiceAccountsTab.vue'
 import RolesTab from './access-control/RolesTab.vue'
 import RoleBindingsTab from './access-control/RoleBindingsTab.vue'
@@ -240,7 +239,7 @@ const loadClusters = async () => {
 
     // 如果有集群但没保存的选择，默认选第一个
     if (!selectedClusterId.value && clusterList.value.length > 0) {
-      selectedClusterId.value = clusterList.value[0].id
+      selectedClusterId.value = clusterList.value[0]!.id
     }
 
     if (selectedClusterId.value) {
@@ -271,7 +270,7 @@ const loadNamespaces = async () => {
     if (savedNamespace && namespaceList.value.some(ns => ns.name === savedNamespace)) {
       selectedNamespace.value = savedNamespace
     } else if (namespaceList.value.length > 0) {
-      selectedNamespace.value = namespaceList.value[0].name
+      selectedNamespace.value = namespaceList.value[0]!.name
     }
   } catch (error) {
   }

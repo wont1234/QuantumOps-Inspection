@@ -63,7 +63,7 @@ const showMessage = () => {
 const toggleColor = () => {
   showColorBlock.value = true
   colorIndex = (colorIndex + 1) % colors.length
-  currentColor.value = colors[colorIndex]
+  currentColor.value = colors[colorIndex] ?? currentColor.value
 }
 </script>
 

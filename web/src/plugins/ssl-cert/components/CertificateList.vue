@@ -722,8 +722,6 @@ const downloadDialogVisible = ref(false)
 
 // 表单引用
 const applyFormRef = ref<FormInstance>()
-const importFormRef = ref<FormInstance>()
-const editFormRef = ref<FormInstance>()
 
 // 搜索表单
 const searchForm = reactive({
@@ -812,12 +810,6 @@ const applyRules: FormRules = {
   // dns_provider_id 和 cloud_account_id 在 handleApplySubmit 中根据 source_type 动态验证
 }
 
-const importRules: FormRules = {
-  name: [{ required: true, message: '请输入证书名称', trigger: 'blur' }],
-  domain: [{ required: true, message: '请输入主域名', trigger: 'blur' }],
-  certificate: [{ required: true, message: '请输入证书内容', trigger: 'blur' }],
-  private_key: [{ required: true, message: '请输入私钥内容', trigger: 'blur' }]
-}
 
 // 获取来源类型名称
 const getSourceTypeName = (type: string) => {
@@ -899,7 +891,7 @@ const formatErrorMessage = (error: string) => {
 // 格式化时间
 const formatDateTime = (dateTime: string | null | undefined) => {
   if (!dateTime) return '-'
-  return String(dateTime).replace('T', ' ').split('+')[0].split('.')[0]
+  return String(dateTime).replace('T', ' ').split(/[+.]/, 1)[0] ?? ''
 }
 
 // 获取到期天数
@@ -1086,33 +1078,6 @@ const handleApplySubmit = async () => {
   })
 }
 
-// 导入证书提交
-const handleImportSubmit = async () => {
-  if (!importFormRef.value) return
-  await importFormRef.value.validate(async (valid) => {
-    if (valid) {
-      submitting.value = true
-      try {
-        await importCertificate({
-          name: importForm.name,
-          domain: importForm.domain,
-          san_domains: importForm.san_domains,
-          certificate: importForm.certificate,
-          private_key: importForm.private_key,
-          cert_chain: importForm.cert_chain
-        })
-        ElMessage.success('证书导入成功')
-        importDialogVisible.value = false
-        loadData()
-      } catch (error: any) {
-        // 错误已由 request 拦截器处理
-      } finally {
-        submitting.value = false
-      }
-    }
-  })
-}
-
 // 处理证书上传
 const handleCertificateUploaded = async (certData: any) => {
   submitting.value = true
@@ -1276,18 +1241,6 @@ const downloadFile = (content: string, filename: string) => {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
   ElMessage.success(`已下载 ${filename}`)
-}
-
-// 下载全部文件（已弃用，保留兼容）
-const downloadAllFiles = () => {
-  const domain = downloadCertDomain.value
-  if (downloadFormat.value === 'pem') {
-    downloadFile(downloadContent.certificate, `${domain}.pem`)
-    setTimeout(() => downloadFile(downloadContent.private_key, `${domain}.key`), 200)
-  } else {
-    downloadFile(downloadContent.ssl_certificate, `${domain}_fullchain.pem`)
-    setTimeout(() => downloadFile(downloadContent.ssl_certificate_key, `${domain}.key`), 200)
-  }
 }
 
 // 下载全部文件为ZIP压缩包

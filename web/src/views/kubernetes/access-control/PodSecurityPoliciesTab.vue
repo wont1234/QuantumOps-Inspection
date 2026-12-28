@@ -84,11 +84,11 @@ const loadData = async () => {
 
 const handleSearch = () => { currentPage.value = 1 }
 
-const handleEdit = (row: PodSecurityPolicyInfo) => {
+const handleEdit = (_row: PodSecurityPolicyInfo) => {
   ElMessage.info('编辑功能开发中...')
 }
 
-const handleDelete = (row: PodSecurityPolicyInfo) => {
+const handleDelete = (_row: PodSecurityPolicyInfo) => {
   ElMessage.info('删除功能开发中...')
 }
 

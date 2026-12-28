@@ -172,7 +172,7 @@ const handleAdd = () => {
   dialogVisible.value = true
 }
 
-const handleEdit = (cred: Credential) => {
+const handleEdit = (cred: UserCredential) => {
   isEdit.value = true
   dialogTitle.value = '编辑凭证'
   Object.assign(form, {
@@ -188,14 +188,15 @@ const handleEdit = (cred: Credential) => {
 const handleSubmit = async () => {
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
-    if (!valid) return
+    if (!valid || !form.appId) return
+    const payload = { ...form, appId: form.appId }
     submitLoading.value = true
     try {
       if (isEdit.value) {
-        await updateUserCredential(form.id, form)
+        await updateUserCredential(form.id, payload)
         ElMessage.success('更新成功')
       } else {
-        await createUserCredential(form)
+        await createUserCredential(payload)
         ElMessage.success('添加成功')
       }
       dialogVisible.value = false
@@ -208,7 +209,7 @@ const handleSubmit = async () => {
   })
 }
 
-const handleDelete = (cred: Credential) => {
+const handleDelete = (cred: UserCredential) => {
   ElMessageBox.confirm(`确定要删除该凭证吗？`, '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',

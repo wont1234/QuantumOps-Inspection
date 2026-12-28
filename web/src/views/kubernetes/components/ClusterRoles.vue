@@ -126,7 +126,7 @@ const loadClusterRoles = async () => {
   try {
     loading.value = true
     const roles = await getClusterRoles(props.clusterId)
-    roleList.value = roles || []
+    roleList.value = (roles || []).map(role => ({ ...role, isCustom: role.isCustom ?? false }))
   } catch (error: any) {
     ElMessage.error(error.response?.data?.message || '加载集群角色失败')
   } finally {

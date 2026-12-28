@@ -95,7 +95,6 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
 import { TrendCharts, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import {
@@ -326,7 +325,7 @@ const loadBrowserDistribution = async () => {
           label: { show: false },
           emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold' } },
           labelLine: { show: false },
-          data: data.slice(0, 8).map((d, i) => ({
+          data: data.slice(0, 8).map((d, _i) => ({
             name: d.browser || '其他',
             value: d.count,
             itemStyle: { color: getBrowserColor(d.browser) }
@@ -458,7 +457,7 @@ const loadStatusDistribution = async () => {
 // 辅助函数
 const getColorByIndex = (index: number): string => {
   const colors = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#64748b', '#0891b2', '#059669', '#0284c7', '#be123c']
-  return colors[index % colors.length]
+  return colors[index % colors.length] ?? "inherit"
 }
 
 const getBrowserColor = (browser: string): string => {

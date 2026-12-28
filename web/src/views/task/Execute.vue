@@ -385,7 +385,6 @@ const templateFilter = ref({
 })
 
 // 模板列表
-const templates = ref<any[]>([])
 const allTemplates = ref<any[]>([])
 const templatesLoading = ref(false)
 
@@ -435,16 +434,10 @@ const loadHostList = async () => {
 const loadTemplates = async () => {
   templatesLoading.value = true
   try {
-    const response = await getAllJobTemplates()
-    if (Array.isArray(response)) {
-      allTemplates.value = response
-    } else if (response.list && Array.isArray(response.list)) {
-      allTemplates.value = response.list
-    } else if (response.data && Array.isArray(response.data)) {
-      allTemplates.value = response.data
-    } else {
-      allTemplates.value = []
-    }
+    const response: unknown = await getAllJobTemplates()
+    const data = response && typeof response === 'object' ? response : {}
+    const list = 'list' in data ? data.list : 'data' in data ? data.data : response
+    allTemplates.value = Array.isArray(list) ? list : []
   } catch (error) {
     allTemplates.value = []
     ElMessage.error('加载模板列表失败')

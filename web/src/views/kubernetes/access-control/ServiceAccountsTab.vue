@@ -100,7 +100,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, User, PriceTag, Edit, Delete, Plus } from '@element-plus/icons-vue'
+import { User, Edit, Delete } from '@element-plus/icons-vue'
 import { getServiceAccounts, type ServiceAccountInfo } from '@/api/kubernetes'
 import axios from 'axios'
 import * as yaml from 'js-yaml'
@@ -126,7 +126,6 @@ const yamlDialogTitle = ref('')
 const yamlContent = ref('')
 const yamlSaving = ref(false)
 const editingItem = ref<ServiceAccountInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 计算YAML行数
 const yamlLineCount = computed(() => {
@@ -176,16 +175,6 @@ const loadData = async () => {
 // 分页
 const handlePageChange = () => {}
 const handleSizeChange = () => {}
-
-// 显示标签
-const showLabels = (row: ServiceAccountInfo) => {
-  const labels = row.labels || {}
-  labelList.value = Object.keys(labels).map(key => ({
-    key,
-    value: labels[key]
-  }))
-  labelDialogVisible.value = true
-}
 
 // 新增
 const handleCreate = () => {
@@ -339,45 +328,6 @@ const handleYamlScroll = (e: Event) => {
   if (lineNumbers) {
     lineNumbers.scrollTop = target.scrollTop
   }
-}
-
-// 简单的 JSON 转 YAML (临时方案)
-const JSONToYAML = (obj: any): string => {
-  const yaml: string[] = []
-  const convert = (o: any, indent = 0) => {
-    const spaces = '  '.repeat(indent)
-    if (Array.isArray(o)) {
-      o.forEach(item => {
-        if (typeof item === 'object' && item !== null) {
-          yaml.push(spaces + '- ')
-          const firstKey = Object.keys(item)[0]
-          if (firstKey) {
-            yaml.push(spaces + firstKey + ':')
-            convert(item[firstKey], indent + 1)
-          }
-        } else {
-          yaml.push(spaces + '- ' + item)
-        }
-      })
-    } else if (typeof o === 'object' && o !== null) {
-      Object.keys(o).forEach(key => {
-        const value = o[key]
-        if (value === null) {
-          yaml.push(spaces + key + ': null')
-        } else if (Array.isArray(value)) {
-          yaml.push(spaces + key + ':')
-          convert(value, indent + 1)
-        } else if (typeof value === 'object') {
-          yaml.push(spaces + key + ':')
-          convert(value, indent + 1)
-        } else {
-          yaml.push(spaces + key + ': ' + value)
-        }
-      })
-    }
-  }
-  convert(obj)
-  return yaml.join('\n')
 }
 
 // 监听 props 变化

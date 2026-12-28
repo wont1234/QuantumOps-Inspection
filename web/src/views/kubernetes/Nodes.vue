@@ -1166,7 +1166,6 @@ import {
   Clock,
   Cpu,
   Coin,
-  View,
   Odometer,
   Refresh,
   CopyDocument,
@@ -1175,7 +1174,6 @@ import {
   DataAnalysis,
   Document,
   CircleClose,
-  Setting,
   Delete,
   Warning,
   Plus,
@@ -1315,7 +1313,6 @@ const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const yamlSaving = ref(false)
 const selectedNode = ref<NodeInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 节点监控弹窗
 const monitorDialogVisible = ref(false)
@@ -1332,76 +1329,10 @@ let terminal: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let ws: WebSocket | null = null
 
-// CloudTTY 相关状态
-const cloudttyInstalled = ref(false)
-const cloudttyLoading = ref(false)
-const cloudttyDialogVisible = ref(false)
-const cloudttyTerminalVisible = ref(false)
-const cloudttyDeploying = ref(false)
-const deployProgress = ref(0)
-const deployStatus = ref<'success' | 'exception' | ''>('')
-const deployMessage = ref('')
-const deployMethod = ref('auto')
-const cloudttyCommands = ref(`#1、安装并等待 Pod 运行起来
-helm repo add cloudtty https://cloudtty.github.io/cloudtty
-helm repo update
-helm install cloudtty-operator cloudtty/cloudtty \\
-  --version 0.5.0 \\
-  --create-namespace \\
-  --namespace cloudtty-system
-
-#2、创建 cloudshell.yaml
-cat <<EOF > cloudshell.yaml
-apiVersion: cloudshell.cloudtty.io/v1alpha1
-kind: CloudShell
-metadata:
-  name: permanent-terminal
-  namespace: cloudtty-system
-spec:
-  # 命令 - 使用交互式 bash
-  commandAction: "bash -il"
-  # 暴露方式
-  exposureMode: NodePort
-  # 单次连接模式 - false 表示允许多次连接
-  once: false
-  # 不自动清理
-  cleanup: false
-  ttlSecondsAfterStarted: 315360000
-  # 允许 URL 参数
-  urlArg: true
-  # 环境变量 - 配置 ttyd 参数
-  env:
-  - name: TTYD_WRITABLE
-    value: "true"
-  - name: TTYD_SERVER_BUFFER_SIZE
-    value: "4096"
-  - name: TTYD_CLIENT_BUFFER_SIZE
-    value: "4096"
-  # ttyd 客户端选项
-  ttydClientOptions:
-    fontSize: "14"
-    fontFamily: "Monaco, Menlo, Consolas, 'Courier New', monospace"
-    cursorBlink: "true"
-    rendererType: "canvas"
-  # 镜像
-  image: "cloudshell/cloudshell:latest"
-EOF
-
-kubectl apply -f cloudshell.yaml
-
-#3、观察 CR 状态，获取访问接入点
-kubectl get cloudshell -w`)
-
 // 计算YAML行数
 const yamlLineCount = computed(() => {
   if (!yamlContent.value) return 1
   return yamlContent.value.split('\n').length
-})
-
-// 计算CloudTTY命令行数
-const cloudttyCommandLines = computed(() => {
-  if (!cloudttyCommands.value) return 1
-  return cloudttyCommands.value.split('\n').length
 })
 
 // 过滤后的节点列表
@@ -1472,9 +1403,6 @@ const getProgressStatus = (percent?: number) => {
   return 'success'
 }
 
-const getActiveClusterId = (node?: NodeInfo | null) => {
-  return node?.clusterId || selectedClusterId.value || 0
-}
 
 const totalPodCount = computed(() => {
   const usedPods = nodeList.value.reduce((sum, node) => sum + (node.podCount || 0), 0)
@@ -1502,66 +1430,6 @@ const parseCPU = (cpu: string): number => {
   return parseFloat(cpu) || 0
 }
 
-// 格式化 CPU 显示
-const formatCPU = (cpu: string) => {
-  if (!cpu) return '-'
-  if (cpu.endsWith('m')) {
-    const millicores = parseInt(cpu)
-    if (isNaN(millicores)) return cpu
-    return (millicores / 1000).toFixed(2) + ' 核'
-  }
-  return cpu + ' 核'
-}
-
-// 格式化内存显示
-const formatMemory = (memory: string) => {
-  if (!memory) return '-'
-
-  const match = memory.match(/^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti)?$/i)
-  if (!match) return memory
-
-  const value = parseFloat(match[1])
-  const unit = match[2]?.toUpperCase()
-
-  if (!unit) {
-    const bytes = value
-    const tb = bytes / (1024 * 1024 * 1024 * 1024)
-    if (tb >= 1) return Math.ceil(tb) + ' TB'
-    const gb = bytes / (1024 * 1024 * 1024)
-    if (gb >= 1) return Math.ceil(gb) + ' GB'
-    const mb = bytes / (1024 * 1024)
-    if (mb >= 1) return Math.ceil(mb) + ' MB'
-    return memory
-  }
-
-  let bytes = 0
-  switch (unit) {
-    case 'KI':
-      bytes = value * 1024
-      break
-    case 'MI':
-      bytes = value * 1024 * 1024
-      break
-    case 'GI':
-      bytes = value * 1024 * 1024 * 1024
-      break
-    case 'TI':
-      bytes = value * 1024 * 1024 * 1024 * 1024
-      break
-  }
-
-  const tb = bytes / (1024 * 1024 * 1024 * 1024)
-  if (tb >= 1) return Math.ceil(tb) + ' TB'
-
-  const gb = bytes / (1024 * 1024 * 1024)
-  if (gb >= 1) return Math.ceil(gb) + ' GB'
-
-  const mb = bytes / (1024 * 1024)
-  if (mb >= 1) return Math.ceil(mb) + ' MB'
-
-  return memory
-}
-
 // 格式化 CPU 显示（包含使用量）
 const formatCPUWithUsage = (node: NodeInfo) => {
   const usedCores = (node.cpuUsed || 0) / 1000 // 毫核转核
@@ -1581,7 +1449,7 @@ const formatMemoryWithUsage = (node: NodeInfo) => {
   const match = node.memoryCapacity.match(/^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti)?$/i)
   if (!match) return '-'
 
-  const value = parseFloat(match[1])
+  const value = parseFloat(match[1]!)
   const unit = match[2]?.toUpperCase()
 
   let totalBytes = 0
@@ -1751,7 +1619,7 @@ const showLabels = (row: NodeInfo) => {
   const labels = row.labels || {}
   labelList.value = Object.keys(labels).map(key => ({
     key,
-    value: labels[key]
+    value: labels[key] ?? ''
   }))
   labelEditMode.value = false
   selectedNode.value = row
@@ -1938,7 +1806,7 @@ ${labelsStr}
 `
 
     // 调用 API 保存
-    const response = await axios.put(
+    await axios.put(
       `/api/v1/plugins/kubernetes/resources/nodes/${nodeName}/yaml`,
       {
         clusterId: selectedClusterId.value,
@@ -1959,7 +1827,7 @@ ${labelsStr}
       selectedNode.value = updatedNode
       labelList.value = Object.keys(updatedNode.labels || {}).map(key => ({
         key,
-        value: updatedNode.labels![key]
+        value: updatedNode.labels?.[key] ?? ''
       }))
     }
   } catch (error: any) {
@@ -2077,7 +1945,7 @@ const saveTaints = async () => {
     let taintsFound = false
 
     while (i < lines.length) {
-      const line = lines[i]
+      const line = lines[i]!
 
       // 检测 spec: 开始
       if (/^spec:\s*$/.test(line)) {
@@ -2086,7 +1954,7 @@ const saveTaints = async () => {
         i++
         // 处理 spec 下的内容
         while (i < lines.length) {
-          const specLine = lines[i]
+          const specLine = lines[i]!
 
           // 检测 taints: 开始（在 spec 下的 2 空格缩进）
           if (/^  taints:\s*$/.test(specLine)) {
@@ -2109,10 +1977,10 @@ const saveTaints = async () => {
             // 跳过原有的污点内容
             i++
             // 跳过所有污点条目（2 空格缩进的 "- " 开头）
-            while (i < lines.length && /^  -\s/.test(lines[i])) {
+            while (i < lines.length && /^  -\s/.test(lines[i]!)) {
               i++
               // 跳过污点的属性行（4 空格缩进）
-              while (i < lines.length && /^    /.test(lines[i])) {
+              while (i < lines.length && /^    /.test(lines[i]!)) {
                 i++
               }
             }
@@ -2286,9 +2154,9 @@ const loadClusters = async () => {
       if (savedClusterId !== null && savedClusterId !== undefined) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
       await loadNodes()
     }
@@ -2330,11 +2198,6 @@ const handleSearch = () => {
   // 搜索时重置到第一页
   currentPage.value = 1
   savePaginationState()
-}
-
-// 查看详情
-const handleViewDetails = (row: NodeInfo) => {
-  ElMessage.info('详情功能开发中...')
 }
 
 // 处理下拉菜单命令
@@ -2597,7 +2460,7 @@ const handleShellOpened = async () => {
       background: '#000000',
       foreground: '#d4af37',
       cursor: '#d4af37',
-      selection: '#ffffff40'
+      selectionBackground: '#ffffff40'
     },
     fontFamily: 'Monaco, Menlo, Courier New, monospace',
     fontSize: 14,
@@ -2624,20 +2487,20 @@ const handleShellOpened = async () => {
   ws = new WebSocket(wsUrl)
 
   ws.onopen = () => {
-    terminal.writeln('连接成功...\r\n')
+    terminal?.writeln('连接成功...\r\n')
   }
 
   ws.onmessage = (event) => {
-    terminal.write(event.data)
+    terminal?.write(event.data)
   }
 
-  ws.onerror = (error) => {
-    terminal.writeln('\r\n\x1b[31m✗ 节点终端 WebSocket 连接错误\x1b[0m')
-    terminal.writeln('\x1b[33m提示: 若报 400 Bad Request，请确保反向代理已配置 WebSocket Upgrade 头；并确保节点健康且具备调试权限。\x1b[0m')
+  ws.onerror = (_error) => {
+    terminal?.writeln('\r\n\x1b[31m✗ 节点终端 WebSocket 连接错误\x1b[0m')
+    terminal?.writeln('\x1b[33m提示: 若报 400 Bad Request，请确保反向代理已配置 WebSocket Upgrade 头；并确保节点健康且具备调试权限。\x1b[0m')
   }
 
   ws.onclose = (event) => {
-    terminal.writeln(`\r\n\x1b[33m[连接已关闭] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
+    terminal?.writeln(`\r\n\x1b[33m[连接已关闭] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
   }
 
   // 监听终端输入
@@ -2670,61 +2533,6 @@ const handleCloseShell = () => {
     fitAddon = null
   }
   shellDialogVisible.value = false
-}
-
-// 检查 CloudTTY 是否已安装
-const checkCloudTTY = async () => {
-  try {
-    const token = localStorage.getItem('token')
-    const response = await axios.get(
-      `/api/v1/plugins/kubernetes/cloudtty/status`,
-      {
-        params: { clusterId: selectedClusterId.value },
-        headers: { Authorization: `Bearer ${token}` }
-      }
-    )
-    cloudttyInstalled.value = response.data.data?.installed || false
-  } catch (error) {
-    // CloudTTY check failed
-  }
-}
-
-// 处理 CloudTTY 按钮
-const handleCloudTTY = () => {
-  cloudttyDialogVisible.value = true
-}
-
-// 开始部署
-const startDeploy = async () => {
-  // 自动部署改为提示用户使用手动部署
-  deployMethod.value = 'manual'
-  await copyCommands()
-  ElMessage.success('命令已复制，请在控制台执行')
-}
-
-// 复制命令
-const copyCommands = () => {
-  navigator.clipboard.writeText(cloudttyCommands.value)
-  ElMessage.success('命令已复制到剪贴板')
-}
-
-// 处理部署完成
-const handleDeployComplete = async () => {
-  cloudttyLoading.value = true
-  await checkCloudTTY()
-  cloudttyLoading.value = false
-
-  if (cloudttyInstalled.value) {
-    ElMessage.success('CloudTTY 部署成功！')
-    cloudttyDialogVisible.value = false
-  } else {
-    ElMessage.warning('未检测到 CloudTTY，请确认部署已完成')
-  }
-}
-
-// 打开 CloudTTY (已废弃，使用对话框替代)
-const openCloudTTY = () => {
-  ElMessage.info('请手动部署 CloudTTY 或使用自动部署功能')
 }
 
 // 批量操作相关函数

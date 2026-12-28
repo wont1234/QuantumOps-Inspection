@@ -759,7 +759,7 @@ const handleSave = async () => {
         tls: formData.value.tls
           .filter(t => t.secretName)
           .map(t => ({
-            hosts: t.hosts.length > 0 ? t.hosts : undefined,
+            hosts: t.hosts,
             secretName: t.secretName
           }))
       }

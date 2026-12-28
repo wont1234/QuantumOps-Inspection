@@ -101,7 +101,7 @@
           </template>
         </el-table-column>
         <el-table-column label="Access Key" min-width="140">
-          <template #default="{ row }">
+          <template #default>
             <span class="access-key">************</span>
           </template>
         </el-table-column>
@@ -778,12 +778,6 @@ const executeSync = async () => {
     syncingId.value = null
     syncAllLoading.value = false
   }
-}
-
-// 掩码Access Key
-const maskAccessKey = (key: string) => {
-  if (!key || key.length <= 8) return key
-  return key.substring(0, 4) + '****' + key.substring(key.length - 4)
 }
 
 // 加载账号列表

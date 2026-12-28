@@ -176,7 +176,7 @@ const form = reactive({
   enabled: true
 })
 const selectedOptionCount = computed(() => Object.values(form.options).filter(Boolean).length)
-const isRowBusy = (id: number) => runningScheduleId.value !== null || togglingScheduleId.value !== null || deletingScheduleId.value !== null || submitting.value
+const isRowBusy = (_id: number) => runningScheduleId.value !== null || togglingScheduleId.value !== null || deletingScheduleId.value !== null || submitting.value
 
 const cronFieldDefinitions = [
   { min: 0, max: 59 },
@@ -187,6 +187,7 @@ const cronFieldDefinitions = [
 ]
 function parseCronAtom(value: string, fieldIndex: number): number | null {
   const definition = cronFieldDefinitions[fieldIndex]
+  if (!definition) return null
   const parsed = /^\d+$/.test(value) ? Number(value) : NaN
   return Number.isInteger(parsed) && parsed >= definition.min && parsed <= definition.max ? parsed : null
 }
@@ -196,15 +197,15 @@ function validateCronField(part: string, fieldIndex: number): boolean {
     if (!segment) return false
     const pieces = segment.split('/')
     if (pieces.length > 2) return false
-    if (pieces.length === 2 && (!/^\d+$/.test(pieces[1]) || Number(pieces[1]) <= 0)) return false
-    const base = pieces[0]
+    if (pieces.length === 2 && (!/^\d+$/.test(pieces[1] ?? '') || Number(pieces[1]) <= 0)) return false
+    const base = pieces[0] ?? ''
     if (base === '*') return true
     const range = base.split('-')
     if (range.length > 2 || !range[0]) return false
     const start = parseCronAtom(range[0], fieldIndex)
     if (start === null) return false
     if (range.length === 1) return true
-    const end = parseCronAtom(range[1], fieldIndex)
+    const end = parseCronAtom(range[1] ?? '', fieldIndex)
     return end !== null && start <= end
   })
 }
@@ -301,10 +302,10 @@ function openEdit(row: InspectionSchedule) {
   const weekly = row.cronExpr.match(/^(\d{1,2}) (\d{1,2}) \* \* ([0-7])$/)
   if (daily && Number(daily[1]) <= 59 && Number(daily[2]) <= 23) {
     form.scheduleMode = 'daily'
-    form.time = `${daily[2].padStart(2, '0')}:${daily[1].padStart(2, '0')}`
+    form.time = `${daily[2]!.padStart(2, '0')}:${daily[1]!.padStart(2, '0')}`
   } else if (weekly && Number(weekly[1]) <= 59 && Number(weekly[2]) <= 23) {
     form.scheduleMode = 'weekly'
-    form.time = `${weekly[2].padStart(2, '0')}:${weekly[1].padStart(2, '0')}`
+    form.time = `${weekly[2]!.padStart(2, '0')}:${weekly[1]!.padStart(2, '0')}`
     form.weeklyDay = Number(weekly[3])
   } else {
     form.scheduleMode = 'custom'

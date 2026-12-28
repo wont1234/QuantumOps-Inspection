@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2333"></a>
+## 🛠️ [v2.3.33] - 2026-12-28
+
+### ⚡ 优化与修复
+
+- 清除前端应用原有 647 条 TypeScript 诊断，保留严格检查、未使用声明检查和原有编译范围。清理未引用的组件逻辑和空监听器，区分运行时导入与类型导入。
+- 修正插件重定向路由、登录多因素认证响应、身份凭证、权限提交、告警模板与域名监控参数类型。岗位列表加载失败时显示错误并清空列表，防止将模拟岗位误认为真实数据。
+- 补全 Kubernetes 角色绑定用户查询导入，修复凭据下载文件名引用。集群未选定时暂缓创建相关子组件，处理容器和卷索引失效、终端关闭后收到异步回调等边界情况。
+- 修正诊断面板的 ANSI 转义序列，改进 Markdown 表格、巡检 Cron、上传文件及监控数据的缺失值处理。
+
+### 🛠️ 构建与部署
+
+- 在 `web` 目录执行 `npx vue-tsc --noEmit -p tsconfig.app.json` 和 `npm run build` 验证。无需调整编译选项。
+- 基于 v2.3.32 的前端补丁只更新 Nginx 静态文件。解压后依次执行 `bash web-delta/update.sh check` 和 `bash web-delta/update.sh`，回退使用 `bash web-delta/update.sh rollback`。保留原版后端和 Windows 中转服务。
+
 <a id="v2332"></a>
 ## ✨ [v2.3.32] - 2026-12-26
 

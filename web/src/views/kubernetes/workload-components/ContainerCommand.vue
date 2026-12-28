@@ -17,7 +17,7 @@
     <div class="form-section-block">
       <label class="form-label">运行命令 (Command)</label>
       <div class="command-list">
-        <div v-for="(cmd, index) in localContainer.command" :key="'cmd-'+index" class="command-item">
+        <div v-for="(_cmd, index) in localContainer.command" :key="'cmd-'+index" class="command-item">
           <el-input v-model="localContainer.command[index]" placeholder="命令参数" @input="update">
             <template #prepend>{{ index + 1 }}</template>
           </el-input>
@@ -35,7 +35,7 @@
     <div class="form-section-block">
       <label class="form-label">启动参数 (Args)</label>
       <div class="command-list">
-        <div v-for="(arg, index) in localContainer.args" :key="'arg-'+index" class="command-item">
+        <div v-for="(_arg, index) in localContainer.args" :key="'arg-'+index" class="command-item">
           <el-input v-model="localContainer.args[index]" placeholder="参数值" @input="update">
             <template #prepend>{{ index + 1 }}</template>
           </el-input>
@@ -73,7 +73,7 @@ interface Container {
 }
 
 const props = defineProps<{
-  container: Container
+  container: Partial<Container>
 }>()
 
 const emit = defineEmits<{

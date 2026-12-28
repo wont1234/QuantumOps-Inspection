@@ -26,7 +26,7 @@
         :header-cell-style="{ background: '#fafbfc', color: '#606266', fontWeight: '600' }"
       >
         <el-table-column width="60">
-          <template #default="{ row }">
+          <template #default>
             <div class="table-avatar">
               <el-icon><User /></el-icon>
             </div>
@@ -324,7 +324,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   User,
@@ -340,7 +340,6 @@ import {
 } from '@element-plus/icons-vue'
 import {
   getServiceAccountKubeConfig,
-  getClusterCredentialUsers,
   revokeCredentialFully,
   getClusterRoles,
   getNamespacesForRoles,
@@ -412,7 +411,7 @@ const existingNamespacePermissions = computed(() => {
     if (!grouped[binding.roleNamespace]) {
       grouped[binding.roleNamespace] = []
     }
-    grouped[binding.roleNamespace].push(binding)
+    (grouped[binding.roleNamespace] ??= []).push(binding)
   })
 
   return Object.entries(grouped).map(([namespace, bindings]) => ({
@@ -481,7 +480,7 @@ const handleDownloadKubeConfig = () => {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `kubeconfig-${currentUser?.username || 'user'}-${props.cluster?.name || 'cluster'}.yaml`
+  a.download = `kubeconfig-${currentUser.value?.username || 'user'}-${props.cluster?.name || 'cluster'}.yaml`
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
@@ -522,10 +521,6 @@ const formatDate = (dateStr: string) => {
   const date = new Date(dateStr)
   return date.toLocaleString('zh-CN')
 }
-
-// 监听计算属性变化，用于调试
-watch(existingNamespacePermissions, (newVal) => {
-}, { immediate: true })
 
 // 授权相关方法
 const handleAuthorize = async (user: any) => {
@@ -658,7 +653,7 @@ const loadNamespaceRoles = async () => {
     // 如果角色数量不等于12，说明角色缺失，需要创建
     if (!roles || roles.length !== expectedNamespaceRoles.length) {
       try {
-        await createDefaultNamespaceRoles(props.cluster.id, authorizeForm.value.namespace)
+        await createDefaultNamespaceRoles(props.cluster.id)
         // 重新加载角色列表
         roles = await getNamespaceRoles(props.cluster.id, authorizeForm.value.namespace)
       } catch (createError) {

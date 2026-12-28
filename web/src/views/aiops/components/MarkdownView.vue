@@ -61,8 +61,10 @@ const tableAlignments = (line: string) => splitTableRow(line).map(cell => {
 })
 
 const renderTable = (lines: string[]) => {
-  const headers = splitTableRow(lines[0])
-  const alignments = tableAlignments(lines[1])
+  const [header, divider] = lines
+  if (!header || !divider) return ''
+  const headers = splitTableRow(header)
+  const alignments = tableAlignments(divider)
   const rows = lines.slice(2).filter(line => line.trim()).map(splitTableRow)
   return `<div class="table-wrap"><table><thead><tr>${headers.map((cell, index) => `<th style="text-align:${alignments[index] || 'left'}">${inlineMarkdown(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${headers.map((_, index) => `<td style="text-align:${alignments[index] || 'left'}">${inlineMarkdown(row[index] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
@@ -78,7 +80,7 @@ const parseOrderedLine = (line: string) => {
 
 const renderBlock = (block: string, options?: { orderedStart?: number; numberedHeading?: boolean }) => {
   const lines = block.split('\n').filter(line => line.trim())
-  if (lines.length >= 2 && lines[0].includes('|') && isTableSeparator(lines[1])) {
+  if (lines[0]?.includes('|') && lines[1] && isTableSeparator(lines[1])) {
     return renderTable(lines)
   }
   if (lines.every(line => /^[-*+]\s+\[[ xX]\]\s+/.test(line.trim()))) {
@@ -95,7 +97,7 @@ const renderBlock = (block: string, options?: { orderedStart?: number; numberedH
     const items = lines.map(line => parseOrderedLine(line)).filter(Boolean) as Array<{ number: number; text: string }>
     const start = options?.orderedStart || items[0]?.number || 1
     if (options?.numberedHeading && items.length === 1) {
-      return `<h4 class="numbered-heading"><span class="number-badge">${start}</span><span class="number-title">${inlineMarkdown(items[0].text)}</span></h4>`
+      return `<h4 class="numbered-heading"><span class="number-badge">${start}</span><span class="number-title">${inlineMarkdown(items[0]!.text)}</span></h4>`
     }
     return `<ol start="${start}">${items.map(item => `<li>${inlineMarkdown(item.text)}</li>`).join('')}</ol>`
   }
@@ -103,7 +105,7 @@ const renderBlock = (block: string, options?: { orderedStart?: number; numberedH
     return `<blockquote>${lines.map(line => inlineMarkdown(line.trim().replace(/^>\s?/, ''))).join('<br>')}</blockquote>`
   }
   if (lines.length === 1) {
-    const line = lines[0].trim()
+    const line = lines[0]?.trim() ?? ''
     if (/^---+$/.test(line)) {
       return '<hr>'
     }
@@ -147,7 +149,7 @@ const renderTextSegment = (segment: string) => {
   }
 
   for (let index = 0; index < lines.length;) {
-    const line = lines[index]
+    const line = lines[index] ?? ''
     const trimmed = line.trim()
     if (!trimmed) {
       flushParagraph()
@@ -157,10 +159,10 @@ const renderTextSegment = (segment: string) => {
 
     if (isTableStart(lines, index)) {
       flushParagraph()
-      const tableLines = [lines[index], lines[index + 1]]
+      const tableLines = lines.slice(index, index + 2)
       index += 2
       while (index < lines.length) {
-        const row = lines[index]
+        const row = lines[index] ?? ''
         const rowTrimmed = row.trim()
         if (!rowTrimmed || !row.includes('|') || isSpecialBlockStart(lines, index)) {
           break
@@ -188,8 +190,10 @@ const renderTextSegment = (segment: string) => {
         : /^\d+\.\s+/.test(trimmed)
           ? /^\d+\.\s+/
           : /^>\s?/
-      while (index < lines.length && matcher.test(lines[index].trim())) {
-        group.push(lines[index])
+      while (index < lines.length) {
+        const item = lines[index]
+        if (!item || !matcher.test(item.trim())) break
+        group.push(item)
         index += 1
       }
       if (/^\d+\.\s+/.test(trimmed)) {
@@ -228,7 +232,7 @@ const renderMarkdown = (raw?: string) => {
       parts.push(renderTextSegment(before))
     }
     const lang = match[1] ? `<span>${escapeHtml(match[1])}</span>` : ''
-    parts.push(`<pre><div class="code-head">${lang}</div><code>${escapeHtml(match[2].trim())}</code></pre>`)
+    parts.push(`<pre><div class="code-head">${lang}</div><code>${escapeHtml(match[2]!.trim())}</code></pre>`)
     lastIndex = match.index + match[0].length
     if (match[3] !== '```') {
       break

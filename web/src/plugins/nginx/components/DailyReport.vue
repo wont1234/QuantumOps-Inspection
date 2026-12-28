@@ -242,7 +242,7 @@ const calculateErrorRate = (row: NginxDailyStats) => {
 
 // 获取错误率样式
 const getErrorRateClass = (row: NginxDailyStats) => {
-  const rate = parseFloat(calculateErrorRate(row))
+  const rate = Number(calculateErrorRate(row))
   if (rate < 1) return 'error-rate-low'
   if (rate < 5) return 'error-rate-medium'
   return 'error-rate-high'
@@ -267,11 +267,11 @@ const loadSources = async () => {
         filterForm.value.sourceId = savedState.sourceId
       } else if (sources.value.length > 0) {
         // 没有保存的状态或数据源不存在，选择第一个数据源
-        filterForm.value.sourceId = sources.value[0].id
+        filterForm.value.sourceId = sources.value[0]!.id
       }
     } else if (sources.value.length > 0 && !filterForm.value.sourceId) {
       // 首次进入，自动选择第一个数据源
-      filterForm.value.sourceId = sources.value[0].id
+      filterForm.value.sourceId = sources.value[0]!.id
     }
 
     // 尝试从缓存恢复数据（缓存键包含数据源ID）
@@ -362,7 +362,7 @@ const refreshData = async () => {
 // 重置筛选
 const handleReset = () => {
   filterForm.value = {
-    sourceId: sources.value.length > 0 ? sources.value[0].id : undefined,
+    sourceId: sources.value.length > 0 ? sources.value[0]!.id : undefined,
     dateRange: [],
   }
   // 清除保存的状态
@@ -495,9 +495,6 @@ const exportToPDF = async () => {
     // 计算图片在PDF中的尺寸（保持宽高比）
     const imgWidth = pageWidth - 20 // 左右各留10mm边距
     const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-    // 将截图添加到PDF
-    const imgData = canvas.toDataURL('image/png')
 
     // 如果图片高度超过一页，需要分页
     let yPosition = 10

@@ -205,7 +205,6 @@ import { distributeFiles } from '@/api/task'
 
 // 文件列表
 const fileList = ref<UploadUserFile[]>([])
-const uploadRef = ref()
 
 // 目标路径
 const targetPath = ref('')
@@ -225,7 +224,6 @@ const hostSearchKeyword = ref('')
 const tempSelectedHosts = ref<any[]>([])
 const allHosts = ref<any[]>([])
 const hostsLoading = ref(false)
-const hostTableRef = ref()
 
 // 过滤后的主机列表
 const filteredHosts = computed(() => {
@@ -244,7 +242,7 @@ const filteredHosts = computed(() => {
 })
 
 // 文件变化
-const handleFileChange = (file: any, files: UploadUserFile[]) => {
+const handleFileChange = (_file: any, files: UploadUserFile[]) => {
   fileList.value = files
 }
 

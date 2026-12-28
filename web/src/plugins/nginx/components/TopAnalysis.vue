@@ -363,10 +363,10 @@ const loadSources = async () => {
       if (savedState.selectedSourceId && sources.value.some((s: NginxSource) => s.id === savedState.selectedSourceId)) {
         selectedSourceId.value = savedState.selectedSourceId
       } else if (sources.value.length > 0) {
-        selectedSourceId.value = sources.value[0].id
+        selectedSourceId.value = sources.value[0]!.id
       }
     } else if (sources.value.length > 0) {
-      selectedSourceId.value = sources.value[0].id
+      selectedSourceId.value = sources.value[0]!.id
     }
 
     // 尝试从缓存恢复数据（缓存键包含数据源ID）
@@ -404,36 +404,6 @@ const buildParams = () => {
     params.endTime = dateRange.value[1] + ' 23:59:59'
   }
   return params
-}
-
-// 加载所有数据
-const loadData = () => {
-  if (!selectedSourceId.value) {
-    ElMessage.warning('请选择数据源')
-    return
-  }
-
-  // 保存状态
-  saveState({
-    selectedSourceId: selectedSourceId.value,
-    dateRange: dateRange.value,
-    activeTab: activeTab.value,
-  })
-
-  switch (activeTab.value) {
-    case 'urls':
-      loadTopUrls()
-      break
-    case 'ips':
-      loadTopIps()
-      break
-    case 'browsers':
-      loadBrowsers()
-      break
-    case 'devices':
-      loadDevices()
-      break
-  }
 }
 
 // 刷新数据（先采集日志再加载所有数据）
@@ -645,7 +615,7 @@ const getDeviceIcon = (type: string) => {
 }
 
 // 监听数据源变化
-watch(selectedSourceId, (newVal, oldVal) => {
+watch(selectedSourceId, () => {
   // 初始化期间不触发加载
   if (isInitialLoad.value) return
 
@@ -680,7 +650,7 @@ watch(selectedSourceId, (newVal, oldVal) => {
 })
 
 // 监听日期范围变化（用户手动修改日期时才加载）
-watch(dateRange, (newVal, oldVal) => {
+watch(dateRange, () => {
   // 初始化期间不触发加载
   if (isInitialLoad.value) return
 

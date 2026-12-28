@@ -184,7 +184,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance, FormRules, ElTable } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -216,7 +216,7 @@ const isRootGroup = ref(false)
 
 // 表单引用
 const formRef = ref<FormInstance>()
-const tableRef = ref<InstanceType<typeof ElTable>>()
+const tableRef = ref<TableInstance>()
 
 // 分组树数据
 const groupTree = ref<any[]>([])
@@ -447,7 +447,7 @@ const handleDelete = (row: any) => {
 const handleParentChange = (value: number[]) => {
   if (value && value.length > 0) {
     const parentId = value[value.length - 1]
-    groupForm.parentId = parentId
+    groupForm.parentId = parentId ?? 0
   } else {
     groupForm.parentId = 0
   }

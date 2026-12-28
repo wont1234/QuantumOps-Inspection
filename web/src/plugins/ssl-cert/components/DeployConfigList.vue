@@ -357,7 +357,7 @@
 import { ref, reactive, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { Plus, Refresh, Edit, Delete, Upload, Connection, Warning } from '@element-plus/icons-vue'
+import { Plus, Refresh, Edit, Delete, Upload, Connection } from '@element-plus/icons-vue'
 import {
   getDeployConfigs,
   createDeployConfig,
@@ -472,7 +472,7 @@ watch(() => form.deploy_type, (newType) => {
 // 格式化时间
 const formatDateTime = (dateTime: string | null | undefined) => {
   if (!dateTime) return null
-  return String(dateTime).replace('T', ' ').split('+')[0].split('.')[0]
+  return String(dateTime).replace('T', ' ').split(/[+.]/, 1)[0] ?? ''
 }
 
 // 加载数据

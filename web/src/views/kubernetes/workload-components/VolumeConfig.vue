@@ -312,6 +312,7 @@ const toggleExpand = (index: number) => {
   } else {
     // 展开前初始化对应的对象结构
     const volume = props.volumes[index]
+    if (!volume) return
     if (volume.type === 'emptyDir') {
       volume.medium = volume.medium ?? ''
       volume.sizeLimit = volume.sizeLimit ?? ''
@@ -330,12 +331,13 @@ const toggleExpand = (index: number) => {
   }
 }
 
-const updateVolume = (index: number) => {
+const updateVolume = (_index: number) => {
   emit('update', [...props.volumes])
 }
 
 const handleTypeChange = (index: number) => {
   const volume = props.volumes[index]
+  if (!volume) return
   const newType = volume.type
 
   // 清理所有类型的属性

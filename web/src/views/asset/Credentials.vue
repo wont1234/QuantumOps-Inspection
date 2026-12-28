@@ -210,7 +210,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance, FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -254,7 +254,7 @@ const pagination = reactive({
 })
 
 // 凭证列表
-const credentialList = ref([])
+const credentialList = ref<{ id: number; name: string; typeText: string }[]>([])
 
 // 表单
 const form = reactive({

@@ -226,7 +226,7 @@ const getProviderName = (provider: string) => {
 // 格式化时间
 const formatDateTime = (dateTime: string | null | undefined) => {
   if (!dateTime) return null
-  return String(dateTime).replace('T', ' ').split('+')[0].split('.')[0]
+  return String(dateTime).replace('T', ' ').split(/[+.]/, 1)[0] ?? ''
 }
 
 // 加载数据

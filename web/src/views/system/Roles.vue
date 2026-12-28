@@ -224,7 +224,7 @@
           :check-strictly="false"
           class="permission-tree"
         >
-          <template #default="{ node, data }">
+          <template #default="{ data }">
             <div class="tree-node">
               <el-icon v-if="data.type === 1" class="tree-node-icon folder-icon">
                 <Folder />
@@ -256,7 +256,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance, FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -553,48 +553,6 @@ const getLeafMenuIdsFromTree = (tree: any[], authorizedIds: number[]): number[] 
 
   traverse(tree)
   return leafIds
-}
-
-// 获取叶子节点ID（避免父节点被自动选中）
-const getLeafMenuIds = (menus: any[]): number[] => {
-  if (!menus || menus.length === 0) return []
-
-  const menuIds = menus.map((m: any) => m.ID || m.id).filter(id => id)
-  const leafIds: number[] = []
-
-  // 从菜单树中找出所有节点
-  const allMenusFlat = flattenMenuTree(menuTree.value)
-
-  // 判断每个已分配的菜单是否为叶子节点
-  menuIds.forEach((menuId: number) => {
-    // 检查这个菜单是否有子节点
-    const hasChildren = allMenusFlat.some((m: any) => {
-      const parentId = m.ParentID || m.parentId || m.parent_id
-      return parentId === menuId
-    })
-
-    // 如果没有子节点，就是叶子节点
-    if (!hasChildren) {
-      leafIds.push(menuId)
-    }
-  })
-
-  return leafIds
-}
-
-// 扁平化菜单树
-const flattenMenuTree = (tree: any[]): any[] => {
-  const result: any[] = []
-  const traverse = (nodes: any[]) => {
-    nodes.forEach((node: any) => {
-      result.push(node)
-      if (node.children && node.children.length > 0) {
-        traverse(node.children)
-      }
-    })
-  }
-  traverse(tree)
-  return result
 }
 
 // 提交授权

@@ -227,8 +227,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   Plus,
   Refresh,
@@ -376,21 +376,6 @@ const handleEdit = (row: any) => {
     remark: row.description || '',  // description -> remark
   }
   showTemplateDialog.value = true
-}
-
-// 删除模板
-const handleDelete = async (row: any) => {
-  try {
-    await ElMessageBox.confirm(`确定要删除模板 "${row.name}" 吗？`, '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-    ElMessage.success('删除成功')
-    loadTemplates()
-  } catch {
-    // 用户取消
-  }
 }
 
 // 保存模板

@@ -30,7 +30,7 @@
               </div>
             </template>
             <div class="container-detail">
-              <el-tabs :model-value="getContainerActiveTab('containers', index)" @tab-change="(tab) => setContainerActiveTab('containers', index, tab as string)">
+              <el-tabs :model-value="getContainerActiveTab('containers', index)" @tab-change="(tab: string | number) => setContainerActiveTab('containers', index, String(tab))">
                 <el-tab-pane label="基础配置" name="basic">
                   <ContainerBasicInfo :container="container" @update="updateContainer('containers', index, $event)" />
                 </el-tab-pane>
@@ -102,7 +102,7 @@
               </div>
             </template>
             <div class="container-detail">
-              <el-tabs :model-value="getContainerActiveTab('initContainers', index)" @tab-change="(tab) => setContainerActiveTab('initContainers', index, tab as string)">
+              <el-tabs :model-value="getContainerActiveTab('initContainers', index)" @tab-change="(tab: string | number) => setContainerActiveTab('initContainers', index, String(tab))">
                 <el-tab-pane label="基础配置" name="basic">
                   <ContainerBasicInfo :container="container" @update="updateContainer('initContainers', index, $event)" />
                 </el-tab-pane>
@@ -170,6 +170,9 @@ interface Container {
   volumeMounts?: any[]
   stdin?: boolean
   tty?: boolean
+  livenessProbe?: InstanceType<typeof HealthCheck>['$props']['livenessProbe']
+  readinessProbe?: InstanceType<typeof HealthCheck>['$props']['readinessProbe']
+  startupProbe?: InstanceType<typeof HealthCheck>['$props']['startupProbe']
   activeTab?: string
 }
 
@@ -197,15 +200,7 @@ const getContainerActiveTab = (type: 'containers' | 'initContainers', index: num
 
 // 设置容器的活动标签页
 const setContainerActiveTab = (type: 'containers' | 'initContainers', index: number, tabName: string) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], activeTab: tabName }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], activeTab: tabName }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { activeTab: tabName })
 }
 
 const addContainer = (type: 'containers' | 'initContainers') => {
@@ -243,75 +238,32 @@ const removeContainer = (type: 'containers' | 'initContainers', index: number) =
 }
 
 const updateContainer = (type: 'containers' | 'initContainers', index: number, data: Partial<Container>) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], ...data }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], ...data }
-    emit('updateInitContainers', updated)
-  }
+  const current = props[type][index]
+  if (!current) return
+  const updated = [...props[type]]
+  updated[index] = { ...current, ...data }
+  if (type === 'containers') emit('updateContainers', updated)
+  else emit('updateInitContainers', updated)
 }
 
 const updateContainerEnv = (type: 'containers' | 'initContainers', index: number, envs: any[]) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], env: envs }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], env: envs }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { env: envs })
 }
 
 const updateContainerResources = (type: 'containers' | 'initContainers', index: number, resources: any) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], resources }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], resources }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { resources })
 }
 
 const updateContainerPorts = (type: 'containers' | 'initContainers', index: number, ports: any[]) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], ports }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], ports }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { ports })
 }
 
 const updateContainerVolumeMounts = (type: 'containers' | 'initContainers', index: number, volumeMounts: any[]) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], volumeMounts }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], volumeMounts }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { volumeMounts })
 }
 
 const updateContainerProbe = (type: 'containers' | 'initContainers', index: number, probeType: string, probe: any) => {
-  if (type === 'containers') {
-    const updated = [...props.containers]
-    updated[index] = { ...updated[index], [probeType]: probe }
-    emit('updateContainers', updated)
-  } else {
-    const updated = [...props.initContainers]
-    updated[index] = { ...updated[index], [probeType]: probe }
-    emit('updateInitContainers', updated)
-  }
+  updateContainer(type, index, { [probeType]: probe })
 }
 </script>
 

@@ -84,7 +84,6 @@ class SSLCertPlugin implements Plugin {
       {
         path: '/ssl-cert',
         name: 'SSLCert',
-        component: () => import('./components/CertificateList.vue'),
         redirect: '/ssl-cert/certificates',
         meta: { title: 'SSL证书' },
       },

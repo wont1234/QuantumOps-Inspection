@@ -240,7 +240,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, nextTick, watch } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance, FormRules, ElTable } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
 import {
   Plus,
   Search,
@@ -248,10 +248,7 @@ import {
   Edit,
   Delete,
   Sort,
-  Fold,
-  Expand,
-  Key,
-  Menu as MenuIcon
+  Key
 } from '@element-plus/icons-vue'
 import {
   HomeFilled,
@@ -272,7 +269,6 @@ import {
   Odometer
 } from '@element-plus/icons-vue'
 import { getMenuTree, createMenu, updateMenu, deleteMenu } from '@/api/menu'
-import { pluginManager } from '@/plugins/manager'
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -281,7 +277,7 @@ const dialogTitle = ref('')
 const isEdit = ref(false)
 const editingPluginMenu = ref(false)
 const formRef = ref<FormInstance>()
-const tableRef = ref<InstanceType<typeof ElTable>>()
+const tableRef = ref<TableInstance>()
 const expandAll = ref(false)
 const tableKey = ref(0) // 强制重新渲染表格
 
@@ -471,96 +467,7 @@ const savePluginMenuSort = (menuPath: string, sort: number) => {
   }
 }
 
-// 构建插件菜单列表
-const buildPluginMenuList = () => {
-  const pluginMenus: any[] = []
-  const installedPlugins = pluginManager.getInstalled()
-
-  // 加载自定义排序
-  const customSort = loadPluginMenuSort()
-
-  installedPlugins.forEach(plugin => {
-    if (plugin.getMenus) {
-      const menus = plugin.getMenus()
-      menus.forEach(menu => {
-        const parentId = (menu.parentPath && menu.parentPath !== '') ? menu.parentPath : null
-        const sort = customSort.get(menu.path) ?? menu.sort
-
-        pluginMenus.push({
-          ID: menu.path,
-          id: menu.path,
-          name: menu.name,
-          code: menu.path.replace(/\//g, '_'),
-          type: menu.parentPath && menu.parentPath !== '' ? 2 : 1,
-          parentId: parentId,
-          path: menu.path,
-          component: '',
-          icon: menu.icon,
-          sort: sort,
-          visible: menu.hidden ? 0 : 1,
-          status: 1,
-          isPlugin: true,
-          pluginName: plugin.name
-          // 不设置 children 属性，让 buildMenuTree 根据原始数据判断
-        })
-      })
-    }
-  })
-
-  return pluginMenus
-}
-
 // 构建菜单树 - 关键：从一开始就正确处理children
-const buildMenuTree = (menus: any[]) => {
-  const menuMap = new Map()
-
-
-  // 第一遍循环: 创建所有菜单的副本并放入 Map
-  menus.forEach(menu => {
-    const id = menu.ID || menu.id
-    if (!id) {
-      return
-    }
-
-    // 检查原始数据是否有children
-    const hasOriginalChildren = menu.children && menu.children.length > 0
-
-    // 创建菜单副本，保留原始children状态
-    const menuCopy = {
-      ...menu,
-      children: hasOriginalChildren ? [...menu.children] : undefined,
-      hasChildren: hasOriginalChildren
-    }
-
-    menuMap.set(id, menuCopy)
-  })
-
-  const tree: any[] = []
-
-  // 第二遍循环: 只处理顶级菜单
-  menus.forEach(menu => {
-    const id = menu.ID || menu.id
-
-    // 统一处理 parentId
-    let parentId = menu.parentId
-
-    // 对于系统菜单，如果 parentId 是 0，视为顶级菜单
-    if (!menu.isPlugin && (!parentId || parentId === 0)) {
-      parentId = null
-    }
-
-    // 只有顶级菜单才添加到tree
-    if (!parentId) {
-      const menuItem = menuMap.get(id)
-      if (menuItem && !tree.includes(menuItem)) {
-        tree.push(menuItem)
-      }
-    }
-  })
-
-
-  return tree
-}
 
 const loadMenus = async () => {
   loading.value = true
@@ -626,35 +533,6 @@ const menuCodeExists = (tree: any[], code: string): boolean => {
     }
   }
   return false
-}
-
-// 将插件菜单插入到系统菜单树中（去重：不添加已存在的菜单）
-const insertPluginMenus = (tree: any[], pluginMenus: any[]) => {
-  pluginMenus.forEach(pluginMenu => {
-    // 检查该菜单是否已存在（通过code判断）
-    if (menuCodeExists(tree, pluginMenu.code)) {
-      return // 跳过已存在的菜单
-    }
-
-    const parentId = pluginMenu.parentId
-
-    if (!parentId) {
-      // 顶级插件菜单，直接添加到树根
-      tree.push(pluginMenu)
-    } else {
-      // 查找父菜单并添加
-      const parent = findMenuInTree(tree, parentId)
-      if (parent) {
-        if (!parent.children) {
-          parent.children = []
-        }
-        parent.children.push(pluginMenu)
-        // 设置 hasChildren 标记
-        parent.hasChildren = true
-      } else {
-      }
-    }
-  })
 }
 
 // 在树中查找菜单

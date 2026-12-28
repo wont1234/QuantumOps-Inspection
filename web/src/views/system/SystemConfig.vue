@@ -458,17 +458,6 @@ const handleTestLDAP = async () => {
 }
 
 // 保存LDAP配置
-const handleSaveLDAP = async () => {
-  saving.value = true
-  try {
-    await saveLDAPConfig({ ...ldapConfig })
-    ElMessage.success('LDAP配置保存成功')
-  } catch (error) {
-    ElMessage.error('LDAP配置保存失败')
-  } finally {
-    saving.value = false
-  }
-}
 
 const loadConfig = async () => {
   try {

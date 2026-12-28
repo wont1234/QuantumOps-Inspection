@@ -191,7 +191,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox, FormInstance, FormRules, ElTable } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -224,7 +224,7 @@ const isRootDept = ref(false)
 
 // 表单引用
 const formRef = ref<FormInstance>()
-const tableRef = ref<InstanceType<typeof ElTable>>()
+const tableRef = ref<TableInstance>()
 
 // 部门树数据
 const deptTree = ref<any[]>([])
@@ -434,41 +434,6 @@ const loadDeptTree = async () => {
   }
 }
 
-// 构建树形结构
-const buildTree = (data: any[]) => {
-  const map = new Map()
-  data.forEach(item => {
-    map.set(item.id, { ...item, children: [] })
-  })
-
-  const tree: any[] = []
-  data.forEach(item => {
-    const node = map.get(item.id)
-    if (item.parentId === 0 || item.parentId === null) {
-      tree.push(node)
-    } else {
-      const parent = map.get(item.parentId)
-      if (parent) {
-        parent.children.push(node)
-      }
-    }
-  })
-
-  // 清理空children
-  const cleanEmptyChildren = (nodes: any[]) => {
-    nodes.forEach(node => {
-      if (node.children.length === 0) {
-        delete node.children
-      } else {
-        cleanEmptyChildren(node.children)
-      }
-    })
-  }
-  cleanEmptyChildren(tree)
-
-  return tree
-}
-
 // 加载父级选项
 const loadParentOptions = async () => {
   try {
@@ -558,7 +523,7 @@ const handleDeptTypeChange = () => {
 const handleParentChange = (value: number[]) => {
   if (value && value.length > 0) {
     const parentId = value[value.length - 1]
-    deptForm.parentId = parentId
+    deptForm.parentId = parentId ?? 0
   } else {
     deptForm.parentId = 0
   }

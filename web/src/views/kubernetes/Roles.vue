@@ -82,7 +82,7 @@ const loadClusters = async () => {
 
     // 如果有集群列表，默认选择第一个
     if (list.length > 0 && !selectedClusterId.value) {
-      selectedClusterId.value = list[0].id
+      selectedClusterId.value = list[0]!.id
     }
   } catch (error) {
     // 错误处理

@@ -269,7 +269,7 @@ let ws: WebSocket | null = null
 const cleanOutput = computed(() => {
   return rawOutput.value
     .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/\033\[[0-9;]*m/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/\[\d+;\d+m/g, '')
     .replace(/\[\d+m/g, '')
     .replace(/\[0m/g, '')
@@ -310,7 +310,7 @@ const parseMonitorOutput = (content: string) => {
   for (const line of lines) {
     const trimmedLine = line.trim()
       .replace(/\x1b\[[0-9;]*m/g, '')
-      .replace(/\033\[[0-9;]*m/g, '')
+      .replace(/\x1b\[[0-9;]*m/g, '')
 
     // 跳过表头和空行
     if (!trimmedLine || trimmedLine.startsWith('timestamp') ||
@@ -324,15 +324,15 @@ const parseMonitorOutput = (content: string) => {
     const parts = trimmedLine.split(/\s+/)
     if (parts.length >= 8) {
       // 检查第一部分是否像日期
-      if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0] ?? '')) {
         const record: MonitorRecord = {
           timestamp: `${parts[0]} ${parts[1]}`,
           class: parts[2] || '',
           method: parts[3] || '',
-          total: parseInt(parts[4]) || 0,
-          success: parseInt(parts[5]) || 0,
-          fail: parseInt(parts[6]) || 0,
-          avgRt: parseFloat(parts[7]) || 0,
+          total: parseInt(parts[4] ?? '') || 0,
+          success: parseInt(parts[5] ?? '') || 0,
+          fail: parseInt(parts[6] ?? '') || 0,
+          avgRt: parseFloat(parts[7] ?? '') || 0,
           failRate: (parts[8] || '0%').replace('%', ''),
           minRt: 0,
           maxRt: 0
@@ -340,8 +340,8 @@ const parseMonitorOutput = (content: string) => {
 
         // 如果有更多字段，尝试解析 rt 范围
         if (parts.length >= 10) {
-          record.minRt = parseFloat(parts[9]) || 0
-          record.maxRt = parseFloat(parts[10]) || 0
+          record.minRt = parseFloat(parts[9] ?? '') || 0
+          record.maxRt = parseFloat(parts[10] ?? '') || 0
         }
 
         // 计算失败率（如果没有提供）
@@ -418,7 +418,7 @@ const startMonitor = async () => {
       }
     }
 
-    ws.onerror = (error) => {
+    ws.onerror = (_error) => {
       rawOutput.value += '\n[ERROR] WebSocket 连接错误\n'
       monitoring.value = false
       starting.value = false

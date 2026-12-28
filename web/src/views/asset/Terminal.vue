@@ -119,7 +119,7 @@
               <div class="tab-content">
                 <div v-if="tab.host" class="terminal-connected">
                   <div class="terminal-body">
-                    <div :ref="el => terminalRefs[tab.id] = el" class="xterm-container"></div>
+                    <div :ref="el => setTerminalRef(tab.id, el)" class="xterm-container"></div>
                   </div>
                 </div>
                 <div v-else class="terminal-empty">
@@ -143,7 +143,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
-import { Collection, Search, Monitor, Folder } from '@element-plus/icons-vue'
+import { Collection, Search, Folder } from '@element-plus/icons-vue'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
 import 'xterm/css/xterm.css'
@@ -152,10 +152,13 @@ import { getGroupTree } from '@/api/assetGroup'
 import { getWebSocketUrl } from '@/utils/websocket'
 
 const route = useRoute()
-const treeRef = ref()
 const searchKeyword = ref('')
 const activeTab = ref('1')
 const terminalRefs = ref<Record<string, HTMLElement>>({})
+const setTerminalRef = (id: string, el: unknown) => {
+  if (el instanceof HTMLElement) terminalRefs.value[id] = el
+  else delete terminalRefs.value[id]
+}
 const terminals = ref<Record<string, Terminal>>({})
 const fitAddons = ref<Record<string, FitAddon>>({})
 const wss = ref<Record<string, WebSocket>>({})
@@ -287,7 +290,7 @@ const getStatusClass = (status: number) => {
 }
 
 // 双击节点
-const handleNodeDblClick = (data: any, node: any, event: Event) => {
+const handleNodeDblClick = (data: any, _node: any, event: Event) => {
   event.preventDefault()
   event.stopPropagation()
 
@@ -359,7 +362,7 @@ const initTerminal = async (tabId: string, host: any) => {
       background: '#1e1e1e',
       foreground: '#d4d4d4',
       cursor: '#d4d4d4',
-      selection: '#264f78',
+      selectionBackground: '#264f78',
       black: '#1e1e1e',
       red: '#f14c4c',
       green: '#23d18b',
@@ -472,7 +475,7 @@ const initTerminal = async (tabId: string, host: any) => {
     }
   }
 
-  ws.onerror = (error) => {
+  ws.onerror = (_error) => {
     if (term) {
       term.writeln('\x1b[1;31m✗ 连接错误\x1b[0m')
     }
@@ -580,7 +583,7 @@ const closeTerminal = (tabId: string) => {
   }
 
   // 切换到第一个标签
-  activeTab.value = terminalTabs.value[0].id
+  activeTab.value = terminalTabs.value[0]!.id
 }
 
 // 处理标签关闭

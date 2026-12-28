@@ -1080,8 +1080,8 @@ function normalizePodDetail(
   const totalRestarts = containers.reduce((sum, c) => sum + c.restartCount, 0)
 
   if (liveMetrics && containers.length === 1) {
-    containers[0].cpuUsage = liveMetrics.cpuMilli
-    containers[0].memoryUsage = liveMetrics.memoryMiB
+    containers[0]!.cpuUsage = liveMetrics.cpuMilli
+    containers[0]!.memoryUsage = liveMetrics.memoryMiB
   }
 
   return {
@@ -1391,7 +1391,7 @@ const activateTab = (id: string) => {
 
 const closeTab = (id: string) => {
   const idx = tabs.value.findIndex((t) => t.id === id)
-  if (idx === -1 || !tabs.value[idx].closable) return
+  if (idx === -1 || !tabs.value[idx]?.closable) return
   tabs.value.splice(idx, 1)
   recentTerminalIds.value = recentTerminalIds.value.filter((x) => x !== id)
 
@@ -1782,7 +1782,7 @@ onMounted(async () => {
 
     if (selectedClusterId.value === null && clusters.value.length > 0) {
       const online = clusters.value.find((c) => c.status === 1)
-      selectedClusterId.value = (online || clusters.value[0]).id
+      selectedClusterId.value = (online || clusters.value[0]!).id
     }
   } catch (err: unknown) {
     clusterError.value = classifyApiError(err)

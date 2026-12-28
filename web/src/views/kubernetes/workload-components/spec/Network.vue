@@ -65,7 +65,7 @@
             <label class="form-label">服务器地址</label>
             <div class="dns-inputs-wrapper">
               <template v-if="formData.dnsConfig">
-                <div v-for="(ns, index) in formData.dnsConfig.nameservers" :key="'ns-'+index" class="dns-input-item">
+                <div v-for="(_ns, index) in formData.dnsConfig.nameservers" :key="'ns-'+index" class="dns-input-item">
                   <el-input v-model="formData.dnsConfig.nameservers[index]" placeholder="如: 8.8.8.8" size="small" style="width: 200px;" />
                   <el-button type="danger" link @click="emit('removeDNSNameserver', index)" :icon="Delete" size="small">删除</el-button>
                 </div>
@@ -78,7 +78,7 @@
             <label class="form-label">搜索域</label>
             <div class="dns-inputs-wrapper">
               <template v-if="formData.dnsConfig">
-                <div v-for="(search, index) in formData.dnsConfig.searches" :key="'search-'+index" class="dns-input-item">
+                <div v-for="(_search, index) in formData.dnsConfig.searches" :key="'search-'+index" class="dns-input-item">
                   <el-input v-model="formData.dnsConfig.searches[index]" placeholder="如: default.svc.cluster.local" size="small" style="width: 250px;" />
                   <el-button type="danger" link @click="emit('removeDNSSearch', index)" :icon="Delete" size="small">删除</el-button>
                 </div>

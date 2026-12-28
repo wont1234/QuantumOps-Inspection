@@ -87,7 +87,6 @@
 import { ref, onMounted } from 'vue'
 import { Refresh, FolderOpened, Platform, Coin, Folder, Box } from '@element-plus/icons-vue'
 import { getClusterList, type Cluster } from '@/api/kubernetes'
-import axios from 'axios'
 import PVCList from './storage-components/PVCList.vue'
 import PVList from './storage-components/PVList.vue'
 import StorageClassList from './storage-components/StorageClassList.vue'
@@ -125,9 +124,9 @@ const loadClusters = async () => {
       if (savedClusterId) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
     }
   } catch (error) {

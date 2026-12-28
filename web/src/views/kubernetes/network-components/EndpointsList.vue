@@ -51,7 +51,7 @@
                   {{ subset.notReadyAddresses.length }} 未就绪
                 </el-tag>
                 <div class="ports-display">
-                  {{ subset.ports.map(p => `${p.port}/${p.protocol}`).join(', ') }}
+                  {{ subset.ports.map((p: { port: number; protocol: string }) => `${p.port}/${p.protocol}`).join(', ') }}
                 </div>
               </div>
             </div>
@@ -127,7 +127,7 @@
           <div v-if="!subset.notReadyAddresses.length">无</div>
 
           <div style="margin-top: 10px;"><strong>端口:</strong></div>
-          <div>{{ subset.ports.map(p => `${p.name || '-'}: ${p.port}/${p.protocol}`).join(', ') || '-' }}</div>
+          <div>{{ subset.ports.map((p: { port: number; protocol: string; name?: string }) => `${p.name || '-'}: ${p.port}/${p.protocol}`).join(', ') || '-' }}</div>
         </div>
       </div>
       <template #footer>
@@ -164,7 +164,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Document, Connection, Delete } from '@element-plus/icons-vue'
-import { getEndpoints, getEndpointsDetail, createEndpointYAML, getEndpointYAML, updateEndpointYAML, deleteEndpoint, getNamespaces, type EndpointsInfo } from '@/api/kubernetes'
+import { getEndpoints, createEndpointYAML, getEndpointYAML, updateEndpointYAML, deleteEndpoint, getNamespaces, type EndpointsInfo } from '@/api/kubernetes'
 import { load, dump } from 'js-yaml'
 
 const props = defineProps<{
@@ -187,7 +187,6 @@ const selectedEndpoint = ref<EndpointsInfo | null>(null)
 // YAML 编辑相关
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const originalJsonData = ref<any>(null)
 const saving = ref(false)
 
@@ -195,7 +194,6 @@ const saving = ref(false)
 const createYamlDialogVisible = ref(false)
 const creating = ref(false)
 const createYamlContent = ref('')
-const createYamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 // 使用 js-yaml 库解析 YAML
 const yamlToJson = (yaml: string): any => {
@@ -263,10 +261,6 @@ const handleSearch = () => {
   currentPage.value = 1
 }
 
-const handleDetail = (endpoint: EndpointsInfo) => {
-  selectedEndpoint.value = endpoint
-  detailDialogVisible.value = true
-}
 
 const handleEditYAML = async (endpoint: EndpointsInfo) => {
   if (!props.clusterId) return

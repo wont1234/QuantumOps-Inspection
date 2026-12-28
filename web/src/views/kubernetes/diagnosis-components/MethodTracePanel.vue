@@ -149,7 +149,7 @@
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Connection, VideoPlay, VideoPause, Delete, Folder, Promotion, Filter, Search, Loading } from '@element-plus/icons-vue'
-import { createArthasWebSocket, executeArthasCommand, type ArthasWSMessage } from '@/api/arthas'
+import { createArthasWebSocket, type ArthasWSMessage } from '@/api/arthas'
 
 const props = defineProps<{
   clusterId: number | null
@@ -187,7 +187,7 @@ const outputLineCount = computed(() => {
 const cleanOutput = computed(() => {
   return rawOutput.value
     .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/\033\[[0-9;]*m/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/\[\d+;\d+m/g, '')
     .replace(/\[\d+m/g, '')
     .replace(/\[0m/g, '')
@@ -281,7 +281,7 @@ const startTrace = async () => {
       }
     }
 
-    ws.onerror = (error) => {
+    ws.onerror = (_error) => {
       rawOutput.value += '\n[ERROR] WebSocket 连接错误\n'
       tracing.value = false
       starting.value = false

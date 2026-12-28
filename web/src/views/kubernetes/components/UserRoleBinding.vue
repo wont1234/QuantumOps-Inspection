@@ -442,10 +442,7 @@ import {
 import {
   getClusterRoles,
   getNamespacesForRoles,
-  getNamespaceRoles,
   getRoleDetail,
-  createDefaultClusterRoles,
-  createDefaultNamespaceRoles,
   deleteRole,
   createRole,
   getAPIGroups,
@@ -554,41 +551,6 @@ const handleViewRoleDetail = async (namespace: string, roleName: string) => {
     detailDialogVisible.value = true
   } catch (error) {
     ElMessage.error('加载角色详情失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-// 创建默认角色
-const handleCreateRoles = async () => {
-  if (!props.cluster) return
-
-  try {
-    await ElMessageBox.confirm(
-      '确定要创建所有默认角色吗？这将为集群和所有命名空间创建标准角色。',
-      '创建默认角色',
-      { type: 'info' }
-    )
-
-    loading.value = true
-
-    // 创建默认集群角色
-    await createDefaultClusterRoles(props.cluster.id)
-    ElMessage.success('集群角色创建成功')
-
-    // 创建默认命名空间角色
-    const nsList = await getNamespacesForRoles(props.cluster.id)
-    for (const ns of nsList) {
-      await createDefaultNamespaceRoles(props.cluster.id, ns.name)
-    }
-    ElMessage.success(`已为 ${nsList.length} 个命名空间创建角色`)
-
-    // 重新加载
-    await loadRoles()
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.message || '创建失败')
-    }
   } finally {
     loading.value = false
   }

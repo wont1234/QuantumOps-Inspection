@@ -18,6 +18,9 @@ export interface DomainMonitor {
   updatedAt?: string
 }
 
+type DomainMonitorInput = Pick<DomainMonitor,
+  'domain' | 'checkInterval' | 'enableSSL' | 'enableAlert' | 'responseThreshold' | 'sslExpiryDays'>
+
 export interface DomainCheckHistory {
   id: number
   domainId: number
@@ -43,12 +46,12 @@ export const getDomainMonitor = (id: number) => {
 }
 
 // 创建域名监控
-export const createDomainMonitor = (data: DomainMonitor) => {
+export const createDomainMonitor = (data: DomainMonitorInput) => {
   return request.post('/api/v1/plugins/monitor/domains', data)
 }
 
 // 更新域名监控
-export const updateDomainMonitor = (id: number, data: DomainMonitor) => {
+export const updateDomainMonitor = (id: number, data: DomainMonitorInput) => {
   return request.put(`/api/v1/plugins/monitor/domains/${id}`, data)
 }
 

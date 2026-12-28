@@ -276,7 +276,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, markRaw } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { TableInstance } from 'element-plus'
 import {
   Search,
   RefreshLeft,
@@ -295,9 +294,6 @@ import {
   batchDeleteExecutionHistory,
   exportExecutionHistory
 } from '@/api/task'
-
-// 表格引用
-const tableRef = ref<TableInstance>()
 
 // 加载状态
 const loading = ref(false)

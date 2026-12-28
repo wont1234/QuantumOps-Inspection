@@ -236,9 +236,9 @@ const loadClusters = async () => {
       if (savedClusterId) {
         const savedId = parseInt(savedClusterId)
         const exists = clusterList.value.some(c => c.id === savedId)
-        selectedClusterId.value = exists ? savedId : clusterList.value[0].id
+        selectedClusterId.value = exists ? savedId : clusterList.value[0]!.id
       } else {
-        selectedClusterId.value = clusterList.value[0].id
+        selectedClusterId.value = clusterList.value[0]!.id
       }
       if (savedNs) {
         selectedNamespace.value = savedNs
@@ -290,29 +290,29 @@ const loadCurrentResources = () => {
 }
 
 // Service 操作
-const handleEditService = (service: any) => {
+const handleEditService = (_service: any) => {
   ElMessage.info('编辑 Service 功能开发中...')
 }
 
-const handleEditServiceYAML = (service: any) => {
+const handleEditServiceYAML = (_service: any) => {
   ElMessage.info('编辑 Service YAML 功能开发中...')
 }
 
 // Ingress 操作
-const handleEditIngress = (ingress: any) => {
+const handleEditIngress = (_ingress: any) => {
   ElMessage.info('编辑 Ingress 功能开发中...')
 }
 
-const handleEditIngressYAML = (ingress: any) => {
+const handleEditIngressYAML = (_ingress: any) => {
   ElMessage.info('编辑 Ingress YAML 功能开发中...')
 }
 
 // NetworkPolicy 操作
-const handleEditNetworkPolicy = (policy: any) => {
+const handleEditNetworkPolicy = (_policy: any) => {
   ElMessage.info('编辑 NetworkPolicy 功能开发中...')
 }
 
-const handleEditNetworkPolicyYAML = (policy: any) => {
+const handleEditNetworkPolicyYAML = (_policy: any) => {
   ElMessage.info('编辑 NetworkPolicy YAML 功能开发中...')
 }
 
@@ -360,7 +360,7 @@ const handleTerminal = async (data: { namespace: string; name: string }) => {
     // 默认使用第一个容器
     terminalData.value = {
       pod: data.name,
-      container: containers[0].name,
+      container: containers[0]!.name,
       namespace: data.namespace
     }
     terminalConnected.value = false
@@ -388,7 +388,7 @@ const handleLogs = async (data: { namespace: string; name: string }) => {
     // 默认使用第一个容器
     logsData.value = {
       pod: data.name,
-      container: containers[0].name,
+      container: containers[0]!.name,
       namespace: data.namespace
     }
     logsContent.value = ''
@@ -461,7 +461,7 @@ const initTerminal = async () => {
   fitAddon.fit()
 
   // 欢迎信息
-  terminal.writeln('\x1b[1;32m正在连接到容器...\x1b[0m')
+  terminal?.writeln('\x1b[1;32m正在连接到容器...\x1b[0m')
 
   // 构建统一标准的 WebSocket URL
   const wsUrl = getWebSocketUrl('/api/v1/plugins/kubernetes/shell/pods', {
@@ -480,29 +480,29 @@ const initTerminal = async () => {
 
     terminalWebSocket.onopen = () => {
       terminalConnected.value = true
-      terminal.clear()
-      terminal.writeln('\x1b[1;32m✓ 已成功连接到容器: ' + (terminalData.value.container || '默认容器') + '\x1b[0m')
-      terminal.writeln('')
+      terminal?.clear()
+      terminal?.writeln('\x1b[1;32m✓ 已成功连接到容器: ' + (terminalData.value.container || '默认容器') + '\x1b[0m')
+      terminal?.writeln('')
     }
 
     terminalWebSocket.onmessage = (event) => {
-      terminal.write(event.data)
+      terminal?.write(event.data)
     }
 
-    terminalWebSocket.onerror = (error) => {
+    terminalWebSocket.onerror = (_error) => {
       terminalConnected.value = false
-      terminal.writeln('\r\n\x1b[1;31m✗ 容器终端 WebSocket 连接异常\x1b[0m')
-      terminal.writeln('\x1b[33m常见排查指引:\x1b[0m')
-      terminal.writeln('1. 若控制台报 400 Bad Request，请确保反向代理（Nginx）已正确配置 WebSocket Upgrade 透传。')
-      terminal.writeln('2. 确认当前 Pod 与容器正处于 Running 状态且具备可执行 shell。')
-      terminal.writeln('3. 检查当前用户的 K8s 集群访问授权凭据是否有效。')
+      terminal?.writeln('\r\n\x1b[1;31m✗ 容器终端 WebSocket 连接异常\x1b[0m')
+      terminal?.writeln('\x1b[33m常见排查指引:\x1b[0m')
+      terminal?.writeln('1. 若控制台报 400 Bad Request，请确保反向代理（Nginx）已正确配置 WebSocket Upgrade 透传。')
+      terminal?.writeln('2. 确认当前 Pod 与容器正处于 Running 状态且具备可执行 shell。')
+      terminal?.writeln('3. 检查当前用户的 K8s 集群访问授权凭据是否有效。')
     }
 
     terminalWebSocket.onclose = (event) => {
       terminalConnected.value = false
       if (terminal) {
         try {
-          terminal.writeln(`\r\n\x1b[1;33m[终端已断开连接] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
+          terminal?.writeln(`\r\n\x1b[1;33m[终端已断开连接] (代码: ${event.code || '未知'}, 原因: ${event.reason || '无'})\x1b[0m`)
         } catch (e) {
         }
       }
@@ -516,14 +516,14 @@ const initTerminal = async () => {
     })
 
     // 处理窗口大小变化
-    terminal.onResize(({ cols, rows }) => {
+    terminal.onResize(({ cols, rows }: { cols: number; rows: number }) => {
       if (terminalWebSocket && terminalWebSocket.readyState === WebSocket.OPEN) {
         terminalWebSocket.send(JSON.stringify({ type: 'resize', cols, rows }))
       }
     })
 
   } catch (error: any) {
-    terminal.writeln('\x1b[1;31m✗ 连接失败: ' + error.message + '\x1b[0m')
+    terminal?.writeln('\x1b[1;31m✗ 连接失败: ' + error.message + '\x1b[0m')
   }
 }
 

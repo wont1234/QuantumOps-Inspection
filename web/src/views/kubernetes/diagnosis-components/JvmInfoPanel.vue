@@ -213,26 +213,26 @@ const parseJvmOutput = (output: string): Record<string, Record<string, any>> => 
       const spaceMatch = trimmedLine.match(/^(\S+)\s{2,}(.+)$/)
 
       if (spaceMatch) {
-        const key = spaceMatch[1].trim()
-        const value = spaceMatch[2].trim()
+        const key = spaceMatch[1]!.trim()
+        const value = spaceMatch[2]!.trim()
         if (key && result[currentSection]) {
-          result[currentSection][key] = value
+          result[currentSection]![key] = value
         }
       } else {
         const key = trimmedLine.substring(0, colonIndex).trim()
         const value = trimmedLine.substring(colonIndex + 1).trim()
         if (key && result[currentSection]) {
-          result[currentSection][key] = value
+          result[currentSection]![key] = value
         }
       }
     } else if (currentSection && trimmedLine.includes('  ')) {
       // 处理 "key    value" 格式
       const parts = trimmedLine.split(/\s{2,}/)
       if (parts.length >= 2) {
-        const key = parts[0].trim()
+        const key = parts[0]!.trim()
         const value = parts.slice(1).join(' ').trim()
         if (key && result[currentSection]) {
-          result[currentSection][key] = value
+          result[currentSection]![key] = value
         }
       }
     }

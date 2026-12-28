@@ -70,7 +70,7 @@
                   action="#"
                   :auto-upload="false"
                   :show-file-list="false"
-                  :on-change="(file) => handleFileUpload(p.name, file)"
+                  :on-change="(file: UploadFile) => handleFileUpload(p.name, file)"
                 >
                   <el-button :icon="UploadFilled" size="small" :loading="uploadingParam[p.name]">
                     {{ paramValues[p.name] ? '重新上传' : '选择 Excel / CSV / 配置文件' }}
@@ -351,8 +351,9 @@
 </template>
 
 <script setup lang="ts">
+import type { UploadFile } from 'element-plus'
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Back, Edit, VideoPlay, CircleClose, Timer, UploadFilled } from '@element-plus/icons-vue'
 import {
@@ -366,7 +367,6 @@ import {
 import { getWebSocketUrl } from '@/utils/websocket'
 
 const route = useRoute()
-const router = useRouter()
 
 const scriptId = computed(() => route.params.id as string)
 
@@ -441,7 +441,7 @@ async function loadScript() {
 }
 
 // 处理输入文件上传
-async function handleFileUpload(paramName: string, uploadFile: any) {
+async function handleFileUpload(paramName: string, uploadFile: UploadFile) {
   if (!uploadFile?.raw) return
   uploadingParam[paramName] = true
   const formData = new FormData()
@@ -739,11 +739,11 @@ function onSheetTabChange(tabName: any) {
 function parseCSVText(csvText: string, separator: string = ',') {
   const lines = csvText.trim().split('\n').map(l => l.trim()).filter(Boolean)
   if (lines.length === 0) return
-  const headers = lines[0].split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
+  const headers = lines[0]!.split(separator).map(h => h.trim().replace(/^["']|["']$/g, ''))
   tableColumns.value = headers
   const rows = []
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
+    const cols = lines[i]!.split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''))
     const rowObj: Record<string, string> = {}
     headers.forEach((h, idx) => {
       rowObj[h] = cols[idx] || ''

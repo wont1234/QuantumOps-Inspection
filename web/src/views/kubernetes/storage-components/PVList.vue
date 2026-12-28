@@ -171,14 +171,12 @@ const searchName = ref('')
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedPV = ref<PVInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const originalJsonData = ref<any>(null)
 
 // YAML 创建相关
 const createYamlDialogVisible = ref(false)
 const creating = ref(false)
 const createYamlContent = ref('')
-const createYamlTextarea = ref<HTMLTextAreaElement | null>(null)
 
 const yamlLineCount = computed(() => {
   if (!yamlContent.value) return 1

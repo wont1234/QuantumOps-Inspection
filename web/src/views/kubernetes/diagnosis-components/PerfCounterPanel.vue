@@ -134,7 +134,7 @@ const stripAnsi = (str: string): string => {
   // 匹配 ANSI 转义序列: \x1b[...m 或 \033[...m 或 [数字;数字m 格式
   return str
     .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/\033\[[0-9;]*m/g, '')
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/\[\d+;\d+m/g, '')
     .replace(/\[\d+m/g, '')
     .replace(/\[0m/g, '')
@@ -209,8 +209,8 @@ const parsePerfCounterOutput = (output: string): PerfCounter[] => {
     const parts = trimmedLine.split(/\s{2,}/)
 
     if (parts.length >= 2) {
-      const name = parts[0].trim()
-      const value = parts[1].trim()
+      const name = parts[0]!.trim()
+      const value = parts[1]!.trim()
       const unit = parts[2]?.trim() || ''
 
       // 验证是否是有效的计数器名称

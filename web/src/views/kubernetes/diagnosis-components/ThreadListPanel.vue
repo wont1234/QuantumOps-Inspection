@@ -150,7 +150,7 @@ const stateStats = computed(() => {
   }
   threads.value.forEach(t => {
     if (stats[t.state] !== undefined) {
-      stats[t.state]++
+      stats[t.state] = (stats[t.state] ?? 0) + 1
     } else {
       stats[t.state] = 1
     }
@@ -224,7 +224,7 @@ const parseThreadOutput = (output: string): ThreadInfo[] => {
       // 线程行格式: ID NAME GROUP PRIORITY STATE CPU DELTA_TIME TIME INTERRUPTED DAEMON
       const parts = trimmedLine.split(/\s+/)
       if (parts.length >= 8) {
-        const id = parts[0]
+        const id = parts[0] ?? ''
         // 验证ID是数字
         if (!/^\d+$/.test(id)) continue
 
@@ -232,12 +232,11 @@ const parseThreadOutput = (output: string): ThreadInfo[] => {
         const n = parts.length
         const daemon = parts[n - 1] === 'true'
         const interrupted = parts[n - 2] === 'true'
-        const time = parts[n - 3]
-        const deltaTime = parts[n - 4]
-        const cpu = parts[n - 5]
-        const state = parts[n - 6]
-        const priority = parts[n - 7]
-        const group = parts[n - 8]
+        const time = parts[n - 3] ?? ''
+        const cpu = parts[n - 5] ?? ''
+        const state = parts[n - 6] ?? ''
+        const priority = parts[n - 7] ?? ''
+        const group = parts[n - 8] ?? ''
 
         // 名称是ID和group之间的部分
         const nameEndIdx = n - 8

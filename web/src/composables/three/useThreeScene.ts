@@ -53,7 +53,6 @@ export function useThreeScene(
   let intersectionObserver: IntersectionObserver | null = null
 
   let rendererRef: ThreeNamespace.WebGLRenderer | null = null
-  let sceneRef: ThreeNamespace.Scene | null = null
   let cameraRef: ThreeNamespace.PerspectiveCamera | null = null
   let particlesGeo: ThreeNamespace.BufferGeometry | null = null
   let particlesMat: ThreeNamespace.PointsMaterial | null = null
@@ -132,10 +131,8 @@ export function useThreeScene(
         arr[idx3 + 2] = 0.267
         particleAlertMask[i] = 2
       }
-      particleBaseColors[idx3] = arr[idx3]
-      particleBaseColors[idx3 + 1] = arr[idx3 + 1]
-      particleBaseColors[idx3 + 2] = arr[idx3 + 2]
     }
+    particleBaseColors.set(arr)
     colorAttr.needsUpdate = true
   }
 
@@ -197,7 +194,6 @@ export function useThreeScene(
     knotMat = null
     spriteTex = null
     rendererRef = null
-    sceneRef = null
     cameraRef = null
   }
 
@@ -231,7 +227,6 @@ export function useThreeScene(
     rendererRef = renderer
 
     const scene = new THREE.Scene()
-    sceneRef = scene
 
     const rect = canvas.getBoundingClientRect()
     const camera = new THREE.PerspectiveCamera(
@@ -426,7 +421,7 @@ export function useThreeScene(
           if (avg < 45 && !degraded.value && particlesGeo) {
             lowFpsStreak += 1
             if (lowFpsStreak >= 2) {
-              drawnParticles = Math.max(400, Math.floor(totalParticles * 0.55))
+              drawnParticles = Math.min(totalParticles, Math.max(400, Math.floor(totalParticles * 0.55)))
               particlesGeo.setDrawRange(0, drawnParticles)
               degraded.value = true
             }
@@ -455,7 +450,6 @@ export function useThreeScene(
       // Particle drift & error pulse
       if (particlesGeo) {
         const posAttr = particlesGeo.getAttribute('position') as ThreeNamespace.BufferAttribute
-        const posArr = posAttr.array as Float32Array
         const colorAttr = particlesGeo.getAttribute('color') as ThreeNamespace.BufferAttribute
         const colArr = colorAttr.array as Float32Array
 
@@ -463,22 +457,18 @@ export function useThreeScene(
         const halfY = spreadY * 0.5
         for (let i = 0; i < drawnParticles; i++) {
           const idx3 = i * 3
-          posArr[idx3] += particleVelocities[idx3]
-          posArr[idx3 + 1] += particleVelocities[idx3 + 1]
-          posArr[idx3 + 2] += particleVelocities[idx3 + 2]
-
-          if (posArr[idx3] > halfX) posArr[idx3] = -halfX
-          else if (posArr[idx3] < -halfX) posArr[idx3] = halfX
-
-          if (posArr[idx3 + 1] > halfY) posArr[idx3 + 1] = -halfY
-          else if (posArr[idx3 + 1] < -halfY) posArr[idx3 + 1] = halfY
+          const x = posAttr.getX(i) + (particleVelocities[idx3] ?? 0)
+          const y = posAttr.getY(i) + (particleVelocities[idx3 + 1] ?? 0)
+          const z = posAttr.getZ(i) + (particleVelocities[idx3 + 2] ?? 0)
+          posAttr.setXYZ(i, x > halfX ? -halfX : x < -halfX ? halfX : x,
+            y > halfY ? -halfY : y < -halfY ? halfY : y, z)
 
           // Error particles gently pulse brightness
           if (particleAlertMask[i] === 2) {
             const pulse = 0.65 + 0.35 * Math.sin(elapsedTotal * 5 + i)
-            colArr[idx3] = particleBaseColors[idx3] * pulse
-            colArr[idx3 + 1] = particleBaseColors[idx3 + 1] * pulse
-            colArr[idx3 + 2] = particleBaseColors[idx3 + 2] * pulse
+            colArr[idx3] = (particleBaseColors[idx3] ?? 0) * pulse
+            colArr[idx3 + 1] = (particleBaseColors[idx3 + 1] ?? 0) * pulse
+            colArr[idx3 + 2] = (particleBaseColors[idx3 + 2] ?? 0) * pulse
           }
         }
         posAttr.needsUpdate = true
@@ -492,23 +482,28 @@ export function useThreeScene(
           const thresholdSq = 68
 
           for (let a = 0; a < anchorIndices.length && vertexCount < maxSegments * 2; a++) {
-            const iA = anchorIndices[a] * 3
-            const ax = posArr[iA]
-            const ay = posArr[iA + 1]
-            const az = posArr[iA + 2]
+            const iA = anchorIndices[a]
+            if (iA === undefined) continue
+            const ax = posAttr.getX(iA)
+            const ay = posAttr.getY(iA)
+            const az = posAttr.getZ(iA)
             for (let b = a + 1; b < anchorIndices.length && vertexCount < maxSegments * 2; b++) {
-              const iB = anchorIndices[b] * 3
-              const dx = ax - posArr[iB]
-              const dy = ay - posArr[iB + 1]
-              const dz = az - posArr[iB + 2]
+              const iB = anchorIndices[b]
+              if (iB === undefined) continue
+              const bx = posAttr.getX(iB)
+              const by = posAttr.getY(iB)
+              const bz = posAttr.getZ(iB)
+              const dx = ax - bx
+              const dy = ay - by
+              const dz = az - bz
               if (dx * dx + dy * dy + dz * dz < thresholdSq) {
                 const offset = vertexCount * 3
                 lArr[offset] = ax
                 lArr[offset + 1] = ay
                 lArr[offset + 2] = az
-                lArr[offset + 3] = posArr[iB]
-                lArr[offset + 4] = posArr[iB + 1]
-                lArr[offset + 5] = posArr[iB + 2]
+                lArr[offset + 3] = bx
+                lArr[offset + 4] = by
+                lArr[offset + 5] = bz
                 vertexCount += 2
               }
             }

@@ -156,7 +156,6 @@ class MonitorPlugin implements Plugin {
       {
         path: '/monitor',
         name: 'Monitor',
-        component: () => import('./components/MonitorDashboard.vue'),
         redirect: '/monitor/dashboard',
         meta: { title: '监控中心' },
       },

@@ -340,7 +340,6 @@ const pageSize = ref(10)
 const yamlDialogVisible = ref(false)
 const yamlContent = ref('')
 const selectedSecret = ref<SecretInfo | null>(null)
-const yamlTextarea = ref<HTMLTextAreaElement | null>(null)
 const saving = ref(false)
 const isCreateMode = ref(false)
 const isEditMode = ref(false)
@@ -519,8 +518,8 @@ const handleEditForm = async (row: SecretInfo) => {
       namespace: secret.metadata?.namespace || '',
       type: secret.type || 'Opaque',
       data: secret.data ? Object.entries(secret.data).map(([key, value]) => ({ key, value: String(value) })) : [],
-      labels: secret.metadata?.labels ? Object.entries(secret.metadata.labels).map(([key, value]) => ({ key, value })) : [],
-      annotations: secret.metadata?.annotations ? Object.entries(secret.metadata.annotations).map(([key, value]) => ({ key, value })) : []
+      labels: secret.metadata?.labels ? Object.entries(secret.metadata.labels).map(([key, value]) => ({ key, value: String(value) })) : [],
+      annotations: secret.metadata?.annotations ? Object.entries(secret.metadata.annotations).map(([key, value]) => ({ key, value: String(value) })) : []
     }
 
 
@@ -573,7 +572,6 @@ const handleSaveYAML = async () => {
       ElMessage.error('YAML 中缺少必要的 metadata.name 字段')
       return
     }
-    const name = yamlObj.metadata.name
     const namespace = yamlObj.metadata.namespace || 'default'
 
     if (isCreateMode.value) {
@@ -785,7 +783,7 @@ const handleFileChange = (event: Event) => {
       // 处理 Unicode 字符
       try {
         // 先将字符串转为 UTF-8 字节数组，再编码
-        const utf8Bytes = encodeURIComponent(content).replace(/%([0-9A-F]{2})/g, (match, p1) => {
+        const utf8Bytes = encodeURIComponent(content).replace(/%([0-9A-F]{2})/g, (_match, p1) => {
           return String.fromCharCode(parseInt(p1, 16))
         })
         const base64Content = btoa(utf8Bytes)
@@ -802,7 +800,7 @@ const handleFileChange = (event: Event) => {
             // 检查是否已存在 tls.crt，如果存在则替换
             const existingCrtIndex = formData.value.data.findIndex(d => d.key === 'tls.crt')
             if (existingCrtIndex !== -1) {
-              formData.value.data[existingCrtIndex].value = base64Content
+              formData.value.data[existingCrtIndex]!.value = base64Content
               ElMessage.success('证书文件已更新 (tls.crt)')
               return
             }
@@ -812,7 +810,7 @@ const handleFileChange = (event: Event) => {
             // 检查是否已存在 tls.key，如果存在则替换
             const existingKeyIndex = formData.value.data.findIndex(d => d.key === 'tls.key')
             if (existingKeyIndex !== -1) {
-              formData.value.data[existingKeyIndex].value = base64Content
+              formData.value.data[existingKeyIndex]!.value = base64Content
               ElMessage.success('私钥文件已更新 (tls.key)')
               return
             }

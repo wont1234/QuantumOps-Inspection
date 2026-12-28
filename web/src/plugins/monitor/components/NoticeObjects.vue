@@ -476,7 +476,7 @@ const loadMeta = async () => {
     getMonitorDutyTables(),
     getUserList({ page: 1, pageSize: 500 })
   ])
-  templates.value = (templateData || []).filter(item => isAllowedNoticeType(item.noticeType))
+  templates.value = (templateData || []).filter((item: MonitorNoticeTemplate) => isAllowedNoticeType(item.noticeType))
   dutyTables.value = dutyData || []
   const list = Array.isArray(users?.list) ? users.list : Array.isArray(users) ? users : []
   userOptions.value = list.map((item: any) => ({

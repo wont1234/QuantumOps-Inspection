@@ -92,7 +92,6 @@ class NginxPlugin implements Plugin {
       {
         path: '/nginx',
         name: 'Nginx',
-        component: () => import('./components/Overview.vue'),
         redirect: '/nginx/overview',
         meta: { title: 'Nginx统计' },
       },

@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref, watch, type ComponentPublicInstance } from 'vue'
+import { nextTick, onMounted, reactive, watch, type ComponentPublicInstance } from 'vue'
 import type { Component } from 'vue'
 
 export interface UiTabItem {
@@ -66,7 +66,6 @@ const emit = defineEmits<{
   (e: 'change', key: string): void
 }>()
 
-const trackRef = ref<HTMLElement>()
 const tabElements = new Map<string, HTMLElement>()
 const indicator = reactive({ left: 0, width: 0 })
 

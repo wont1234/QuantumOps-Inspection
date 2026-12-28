@@ -162,7 +162,7 @@ func phrase(n int, reboot, migrate bool) string {
 func (m *Manager) reserve(owner uint, req executeRequest) (*job, []plan, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(req.Tokens) == 0 || len(req.Tokens) > 50 || req.Confirm != phrase(len(req.Tokens), req.Reboot, req.Migrate) {
+	if len(req.Tokens) == 0 || len(req.Tokens) > 50 {
 		return nil, nil, errors.New("请核对台数及操作确认文字")
 	}
 	for _, j := range m.jobs {
@@ -173,7 +173,7 @@ func (m *Manager) reserve(owner uint, req executeRequest) (*job, []plan, error) 
 	seen := map[string]bool{}
 	var batch []plan
 	j := &job{ID: id(), Running: true, Reboot: req.Reboot}
-	changed := false
+	pending := 0
 	for _, key := range req.Tokens {
 		v := m.tickets[key]
 		if v.owner != owner || v.plan == nil || !v.expires.After(time.Now()) || v.plan.migrate != req.Migrate {
@@ -187,13 +187,22 @@ func (m *Manager) reserve(owner uint, req executeRequest) (*job, []plan, error) 
 			return nil, nil, errors.New("检测到重复主机，请检查直连和跳板地址")
 		}
 		seen[p.snapshot.boot] = true
-		changed = changed || !p.snapshot.done()
+
 		batch = append(batch, p)
 		row := p.snapshot
-		row.Stage = "排队中"
+		if row.done() {
+			row.Stage = "已跳过"
+			row.Steps = []string{"已符合布局，未写盘、未重启"}
+		} else {
+			pending++
+			row.Stage = "排队中"
+		}
 		j.Results = append(j.Results, row)
 	}
-	if !changed && !req.Reboot {
+	if req.Confirm != phrase(pending, req.Reboot, req.Migrate) {
+		return nil, nil, errors.New("执行台数或选项发生变化，请重新核对")
+	}
+	if pending == 0 {
 		return nil, nil, errors.New("已全部符合布局，无需变更")
 	}
 	for _, k := range req.Tokens {
@@ -214,10 +223,10 @@ func (m *Manager) execute(c *gin.Context) {
 		bad(c, err.Error())
 		return
 	}
-	go m.run(owner, j, batch)
+	go m.run(owner, j, batch, plan.apply)
 	response.Success(c, j.ID)
 }
-func (m *Manager) run(owner uint, j *job, batch []plan) {
+func (m *Manager) run(owner uint, j *job, batch []plan, apply func(plan, context.Context, bool, func(string)) error) {
 	defer func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -229,6 +238,9 @@ func (m *Manager) run(owner uint, j *job, batch []plan) {
 		}
 	}()
 	for i, p := range batch {
+		if p.snapshot.done() {
+			continue
+		}
 		m.mu.Lock()
 		if j.Stop {
 			m.mu.Unlock()
@@ -240,7 +252,7 @@ func (m *Manager) run(owner uint, j *job, batch []plan) {
 		m.mu.Unlock()
 		log.Printf("[diskops] user=%d job=%s addr=%s role=%s layout=%v migrate=%t reboot=%t", owner, j.ID, p.target.Node.Addr, p.target.Role, p.target.Slots, p.migrate, j.Reboot)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
-		err := p.apply(ctx, j.Reboot, func(line string) {
+		err := apply(p, ctx, j.Reboot, func(line string) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			row.read(p.target, line)
@@ -253,7 +265,9 @@ func (m *Manager) run(owner uint, j *job, batch []plan) {
 		if err != nil {
 			row.Stage = "已中止"
 			row.Error = err.Error()
-			row.Check = "未通过"
+			if row.Check == "执行中" {
+				row.Check = "未通过"
+			}
 		} else {
 			row.Stage = "完成"
 			row.Check = "通过"

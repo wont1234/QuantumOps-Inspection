@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { h, computed, onUnmounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   HardDrive,
@@ -49,7 +49,6 @@ type Form = {
   Ticket: string
 }
 type Row = {
-  reviewed: boolean
   input: Form
   pins: { Node: string; Via: string }
   result?: Result
@@ -76,8 +75,7 @@ const job = ref<Job | null>(null),
 const migrate = ref(false),
   reboot = ref(false),
   busy = ref(false),
-  progress = ref(''),
-  confirm = ref('')
+  progress = ref('')
 const panel = ref<'edit' | 'review' | 'job'>('edit')
 const file = ref<HTMLInputElement>()
 let timer: number | undefined
@@ -93,20 +91,13 @@ const checked = computed(() => rows.value.filter((r) => r.token).length)
 const pending = computed(() => rows.value.filter((r) => r.token && r.result?.Check === '待配置').length)
 const blocked = computed(() => rows.value.filter((r) => !r.token && (r.error || r.result)).length)
 const stageLabel = (row: Row) => {
-  if (row.reviewed) return '已核对'
   if (row.error) return '未通过'
-  if (row.token && row.result?.Check === '通过') return '已符合布局'
+  if (row.token && row.result?.Check === '通过') return '符合布局 · 跳过'
   return row.result?.Stage || '未检查'
 }
-const reviewed = computed(() => rows.value.filter((r) => r.reviewed).length)
-const allowed = computed(
-  () =>
-    !!rows.value.length &&
-    rows.value.length === checked.value &&
-    (reboot.value || rows.value.some((r) => r.result?.Check === '待配置')),
-)
+const allowed = computed(() => checked.value === rows.value.length && pending.value > 0 && rows.value.length <= 50)
 const phrase = computed(
-  () => '确认分盘 ' + rows.value.length + ' 台' + (migrate.value ? ' 迁移' : '') + (reboot.value ? ' 重启' : ''),
+  () => '确认分盘 ' + pending.value + ' 台' + (migrate.value ? ' 迁移' : '') + (reboot.value ? ' 重启' : ''),
 )
 function make(v: Partial<Form> = {}): Row {
   const f: Form = {
@@ -127,14 +118,12 @@ function make(v: Partial<Form> = {}): Row {
     ...v,
   }
   if (!f.Disks?.length) f.Disks = layout(f.Role).map((s) => s.Disk)
-  return { reviewed: false, input: f, pins: { Node: '', Via: '' }, token: '', devices: [], error: '' }
+  return { input: f, pins: { Node: '', Via: '' }, token: '', devices: [], error: '' }
 }
 function reset(r: Row, connection = false) {
-  r.reviewed = false
   r.result = undefined
   r.error = ''
   r.token = ''
-  confirm.value = ''
   if (connection) {
     r.devices = []
     r.pins = { Node: '', Via: '' }
@@ -159,7 +148,9 @@ function chooseJob(j: Job) {
   panel.value = 'job'
   active.value = Math.max(
     0,
-    j.Results.findIndex((x) => x.Stage !== '排队中' && !['完成', '重启复检通过'].includes(x.Stage)),
+    j.Results.findIndex(
+      (x) => x.Stage !== '排队中' && !['完成', '重启复检通过', '已跳过', '未执行'].includes(x.Stage),
+    ),
   )
 }
 async function poll() {
@@ -173,8 +164,17 @@ async function poll() {
       statusWarning.value = '任务记录已丢失，执行结果未知。请核实主机现场，切勿直接重试。'
       return
     }
-    if (j && panel.value === 'job' && j.ID === job.value?.ID) job.value = j
-    else if (j?.Running) chooseJob(j)
+    if (j && panel.value === 'job' && j.ID === job.value?.ID) {
+      const focus = j.Results.findIndex((r) => r.Error || r.Check === '执行中' || r.Check.startsWith('重启前通过'))
+      if (
+        focus >= 0 &&
+        (!job.value?.Results.length ||
+          results.value[active.value]?.Stage !== j.Results[active.value]?.Stage ||
+          !j.Running)
+      )
+        active.value = focus
+      job.value = j
+    } else if (j?.Running) chooseJob(j)
     if (j?.Running) timer = window.setTimeout(poll, 2200)
   } catch {
     if (show.value && job.value?.Running) {
@@ -195,7 +195,6 @@ watch(show, async (v) => {
   panel.value = 'edit'
   statusWarning.value = ''
   active.value = 0
-  confirm.value = ''
   reboot.value = false
   migrate.value = false
   try {
@@ -228,7 +227,6 @@ async function upload() {
     const data = await request.post<Form[]>(api + '/import', body)
     rows.value = data.map((v) => make(v))
     active.value = 0
-    confirm.value = ''
   } finally {
     busy.value = false
   }
@@ -264,45 +262,67 @@ async function check(all: boolean) {
   busy.value = true
   const batch = all ? rows.value : current.value ? [current.value] : []
   try {
-    for (const r of batch) {
-      reset(r)
-      active.value = rows.value.indexOf(r)
-      progress.value = '只读检查 ' + (active.value + 1) + ' / ' + rows.value.length
-      try {
-        for (let n = 0; n < 3; n++) {
+    for (const r of batch) reset(r)
+    let queue = batch
+    // 跳板和目标分别核验。只复用本次已核对的地址和指纹，改变地址时仍会清空。
+    for (let round = 0; queue.length && round < 3; round++) {
+      const challenges: { row: Row; key: 'Node' | 'Via'; address: string; fp: string }[] = []
+      for (const [index, r] of queue.entries()) {
+        active.value = rows.value.indexOf(r)
+        progress.value = '只读预检 ' + (index + 1) + ' / ' + queue.length
+        try {
           const res = await request.post<Verification>(
             api + '/inspect',
             { Input: r.input, Pins: r.pins, Migrate: migrate.value },
             opts,
           )
-          if (res.challenge) {
-            const c = res.challenge
-            await ElMessageBox.confirm(
-              c.Address + '  ·  ' + c.Fingerprint + '\n请与可信渠道的 SSH 主机指纹核对，一致后再发送登录凭据。',
-              c.Jump ? '核对部署机指纹' : '核对目标机指纹',
-              {
-                confirmButtonText: '一致，继续检查',
-                cancelButtonText: '取消',
-                type: 'warning',
-                closeOnClickModal: false,
-              },
-            )
-            if (c.Jump) r.pins.Via = c.Fingerprint
-            else r.pins.Node = c.Fingerprint
-            continue
+          const c = res.challenge
+          if (c) {
+            challenges.push({ row: r, key: c.Jump ? 'Via' : 'Node', address: c.Address, fp: c.Fingerprint })
+          } else {
+            r.result = res.result
+            r.token = res.planToken || ''
+            r.devices = r.result?.Devices || []
           }
-          r.result = res.result
-          r.token = res.planToken || ''
-          r.devices = r.result?.Devices || []
-          break
+        } catch (e) {
+          r.error = errorMessage(e)
         }
-      } catch (e) {
-        if (e === 'cancel' || e === 'close') {
-          r.error = '已取消指纹确认'
-          break
-        }
-        r.error = errorMessage(e)
       }
+      if (!challenges.length) break
+      const pins = new Map<string, string>()
+      for (const c of challenges) {
+        const prior = pins.get(c.address)
+        if (prior && prior !== c.fp) {
+          for (const entry of challenges)
+            entry.row.error = '同一地址返回不同 SSH 指纹，已停止认证，请核实 ' + c.address
+          return
+        }
+        pins.set(c.address, c.fp)
+      }
+      try {
+        await ElMessageBox.confirm(
+          h('div', [
+            h('p', '请通过可信渠道逐项核对。确认后仅向匹配这些指纹的主机发送认证信息。'),
+            h(
+              'div',
+              { style: 'max-height:45vh;overflow:auto;overflow-wrap:anywhere' },
+              Array.from(pins, ([address, fp]) =>
+                h('div', { style: 'margin-top:10px' }, [
+                  h('strong', address),
+                  h('div', { style: 'font-family:monospace;font-size:12px' }, fp),
+                ]),
+              ),
+            ),
+          ]),
+          '核对 SSH 主机指纹 · ' + pins.size + ' 个地址',
+          { confirmButtonText: '一致，继续预检', cancelButtonText: '取消', closeOnClickModal: false },
+        )
+      } catch {
+        for (const c of challenges) c.row.error = '已取消指纹确认'
+        break
+      }
+      for (const c of challenges) c.row.pins[c.key] = c.fp
+      queue = challenges.map((c) => c.row)
     }
     if (all && batch.length && batch.every((r) => r.token)) {
       reviewPlans()
@@ -317,13 +337,12 @@ async function check(all: boolean) {
   }
 }
 async function execute() {
-  if (!allowed.value || reviewed.value !== rows.value.length || confirm.value !== phrase.value || busy.value)
-    return
+  if (!allowed.value || busy.value) return
   busy.value = true
   try {
     const id = await request.post<string>(api + '/execute', {
       Tokens: rows.value.map((r) => r.token),
-      Confirm: confirm.value,
+      Confirm: phrase.value,
       Migrate: migrate.value,
       Reboot: reboot.value,
     })
@@ -333,7 +352,6 @@ async function execute() {
     active.value = 0
     await poll()
   } catch {
-    confirm.value = ''
     await poll()
   } finally {
     busy.value = false
@@ -344,21 +362,18 @@ async function stop() {
   await request.post(api + '/stop', { ID: job.value.ID })
   await poll()
 }
-function resetReview() {
-  confirm.value = ''
-  rows.value.forEach((r) => (r.reviewed = false))
-}
 function reviewPlans() {
-  resetReview()
+  reboot.value = false
   panel.value = 'review'
-  active.value = 0
+  active.value = Math.max(
+    0,
+    rows.value.findIndex((r) => r.result?.Check === '待配置'),
+  )
 }
 function back() {
-  rows.value.forEach((r) => (r.reviewed = false))
   reboot.value = false
   if (!rows.value.length) add()
   active.value = 0
-  confirm.value = ''
   panel.value = 'edit'
 }
 function changeAll(role: string) {
@@ -418,14 +433,14 @@ function changeAll(role: string) {
             ><History :size="15" />最近任务</el-button
           >
         </template>
-        <span v-else-if="panel === 'review'" class="font-medium"
-          >逐台核对设备 · 执行前再次校验，任一台失败即停止后续节点</span
-        >
+        <span v-else-if="panel === 'review'" class="font-medium">整批确认一次 · 逐台执行，异常时停止</span>
         <span v-else class="font-medium">{{
-          statusWarning || (job?.Running ? (job.Stop ? '当前节点完成后停止' : '任务执行中，关闭窗口不终止任务') : '任务已结束')
+          statusWarning ||
+          (job?.Running ? (job.Stop ? '当前节点完成后停止' : '任务执行中，关闭窗口不终止任务') : '任务已结束')
         }}</span>
         <span class="ml-auto text-xs text-slate-600" v-if="panel !== 'job'">{{
-          progress || `待分盘 ${pending} · 已符合 ${checked - pending} · 未通过 ${blocked} · 未检 ${rows.length - checked - blocked}`
+          progress ||
+          `待分盘 ${pending} · 已符合 ${checked - pending} · 未通过 ${blocked} · 未检 ${rows.length - checked - blocked}`
         }}</span>
         <el-button
           v-if="panel === 'job' || rows.some((r) => r.result || r.error)"
@@ -458,8 +473,7 @@ function changeAll(role: string) {
                         ? 'text-emerald-700'
                         : 'text-slate-500'
                   "
-                  >{{ item.input.Role }} ·
-                  {{ stageLabel(item) }}</span
+                  >{{ item.input.Role }} · {{ stageLabel(item) }}</span
                 ></template
               >
               <template v-else
@@ -613,11 +627,47 @@ function changeAll(role: string) {
             </p>
             <p v-if="current.error" class="mt-3 rounded bg-rose-50 p-3 text-rose-800">{{ current.error }}</p>
           </template>
+          <template v-if="panel === 'review'">
+            <div v-if="allowed" class="mt-4 space-y-2">
+              <strong>待分盘 {{ pending }} 台 · 自动跳过 {{ checked - pending }} 台</strong>
+              <div class="max-h-44 overflow-auto rounded border border-slate-200">
+                <button
+                  v-for="(r, i) in rows"
+                  :key="i"
+                  type="button"
+                  :disabled="busy"
+                  @click="active = i"
+                  class="block w-full border-b border-slate-100 p-2 text-left text-xs hover:bg-slate-50"
+                >
+                  {{ r.result?.Address }} · {{ r.input.Role }} ·
+                  {{
+                    r.result?.Check === '通过'
+                      ? '跳过，不写盘、不重启'
+                      : r.result?.Changes?.map((c) => c.Disk + ' ' + c.Action).join(' / ')
+                  }}
+                  <span v-for="w in r.result?.Warnings" :key="w" class="block text-amber-800">{{ w }}</span>
+                </button>
+              </div>
+              <div class="rounded bg-amber-50 p-3 text-amber-950">
+                确认前请核对整盘、备份及业务排空。新建卷将写入 LVM 并格式化为 XFS，无法自动撤销。
+                <p v-if="migrate">已允许停服迁移，失败时可能需要手动恢复服务。</p>
+              </div>
+              <el-checkbox v-model="reboot" :disabled="busy">
+                分盘后自动重启并复检，仅处理待分盘的 {{ pending }} 台
+              </el-checkbox>
+            </div>
+            <p v-else class="mt-4 text-emerald-700">全部符合布局，已跳过，无需写盘或重启。</p>
+          </template>
           <div v-if="viewed" class="mt-3 space-y-2">
             <div class="flex flex-wrap items-center gap-2">
               <b>{{ viewed.Hostname || viewed.Address }}</b
               ><span class="text-slate-500">{{ viewed.Address }} · {{ viewed.Role }}</span>
-              <span class="ml-auto text-sm font-medium">{{ viewed.Stage }}</span>
+              <span class="ml-auto text-sm font-medium"
+                >{{ viewed.Stage
+                }}<template v-if="panel === 'job' && viewed.Check && viewed.Check !== '执行中'">
+                  · {{ viewed.Check }}</template
+                ></span
+              >
             </div>
             <div v-if="panel !== 'edit'" class="divide-y divide-slate-100 rounded-lg border border-slate-200">
               <div v-for="v in viewed.Changes" :key="v.VG" class="p-3">
@@ -641,42 +691,6 @@ function changeAll(role: string) {
             </ol>
             <p v-if="viewed.Error" class="rounded bg-rose-50 p-3 text-rose-800">{{ viewed.Error }}</p>
           </div>
-          <template v-if="panel === 'review'">
-            <div class="mt-4 rounded-lg bg-amber-50 p-3 leading-6 text-amber-950">
-              <p>
-                本批 {{ rows.length }} 台。新建卷将写入 LVM 元数据并格式化为
-                XFS。无法自动撤销，请确认已备份、业务已排空，且逐台核对盘符和容量。
-              </p>
-              <p v-if="migrate">允许停服迁移。失败时服务可能保持停止，需人工恢复。</p>
-              <el-checkbox
-                v-model="reboot"
-                :disabled="busy"
-                @change="resetReview"
-                >对本批全部节点逐台重启并复检（含已符合布局的节点）</el-checkbox
-              >
-            </div>
-            <div v-if="allowed && current" class="mt-3 flex flex-wrap items-center justify-between">
-              <el-checkbox v-model="current.reviewed" :disabled="busy">已核对本机及目标整盘</el-checkbox>
-              <span class="text-xs text-slate-600">已核对 {{ reviewed }} / {{ rows.length }} 台</span>
-              <el-button
-                v-if="current.reviewed && reviewed < rows.length"
-                text
-                :disabled="busy"
-                @click="active = rows.findIndex((r) => !r.reviewed)"
-                >核对下一台</el-button
-              >
-            </div>
-            <p v-if="!allowed" class="mt-4">所有节点均符合布局，无需写入。</p>
-            <label v-else class="mt-4 block"
-              >请输入 <strong class="select-all">{{ phrase }}</strong> 确认本批操作
-              <el-input
-                v-model="confirm"
-                :disabled="busy"
-                placeholder="需完整输入上方确认文字"
-                autocomplete="off"
-              />
-            </label>
-          </template>
         </main>
       </div>
     </div>
@@ -701,16 +715,14 @@ function changeAll(role: string) {
         </template>
         <template v-else-if="panel === 'review'">
           <el-button :disabled="busy" @click="back">返回调整</el-button>
-          <el-button
-            type="danger"
-            :disabled="busy || !allowed || reviewed !== rows.length || confirm !== phrase"
-            :loading="busy"
-            @click="execute"
-            >{{ reboot ? '执行并重启' : '执行分盘，不重启' }}</el-button
+          <el-button v-if="allowed" type="danger" :disabled="busy" :loading="busy" @click="execute"
+            >确认分盘 {{ pending }} 台{{ reboot ? '并重启复检' : '，不重启' }}</el-button
           >
         </template>
         <template v-else>
-          <el-button v-if="job?.Running" :disabled="job.Stop || !!statusWarning" @click="stop">当前节点完成后停止</el-button>
+          <el-button v-if="job?.Running" :disabled="job.Stop || !!statusWarning" @click="stop"
+            >当前节点完成后停止</el-button
+          >
           <el-button v-else @click="back">返回配置</el-button>
           <el-button @click="show = false">关闭</el-button>
         </template>

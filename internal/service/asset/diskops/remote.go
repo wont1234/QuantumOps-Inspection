@@ -169,12 +169,15 @@ type plan struct {
 }
 
 func (p plan) apply(ctx context.Context, reboot bool, log func(string)) error {
+	if p.snapshot.done() {
+		return nil
+	}
 	r, err := connect(ctx, p.target, p.pins)
 	if err != nil {
 		return err
 	}
 	defer r.close()
-	if !p.snapshot.done() {
+	{
 		body, e := render(p.target, "apply", p.snapshot.stamp, p.migrate)
 		if e != nil {
 			return e
@@ -204,7 +207,7 @@ func (p plan) apply(ctx context.Context, reboot bool, log func(string)) error {
 	}
 	log("STEP|重启安全检查")
 	check := inspect(ctx, r, p.target, false)
-	if !check.done() || check.boot != p.snapshot.boot || check.Hostname != p.snapshot.Hostname || p.snapshot.done() && check.stamp != p.snapshot.stamp {
+	if !check.done() || check.boot != p.snapshot.boot || check.Hostname != p.snapshot.Hostname {
 		for _, b := range check.Blocks {
 			log("BLOCK|" + b)
 		}
@@ -214,30 +217,91 @@ func (p plan) apply(ctx context.Context, reboot bool, log func(string)) error {
 	if !reboot {
 		return nil
 	}
-	log("STEP|请求重启，等待新 boot_id")
-	if err = r.run(ctx, "systemctl reboot --no-block", func(string) {}); err != nil {
-		return errors.New("重启请求未确认，请核查节点，不会重复下发")
+	log("CHECK|重启前通过，重启待核实")
+	send := func(ctx context.Context, body string, onLine func(string)) error {
+		defer r.close()
+		return r.run(ctx, body, onLine)
 	}
-	r.close()
+	probe := func(ctx context.Context) Result {
+		c, err := connect(ctx, p.target, p.pins)
+		if err != nil {
+			return Result{Error: err.Error()}
+		}
+		defer c.close()
+		return inspect(ctx, c, p.target, false)
+	}
+	return rebootAndVerify(ctx, check, send, probe, 10*time.Second, log)
+}
+
+// 只发送一次。节点关机可能先于 SSH 退出状态到达，回执丢失时只能通过只读复检判定。
+func rebootAndVerify(ctx context.Context, before Result,
+	send func(context.Context, string, func(string)) error,
+	probe func(context.Context) Result, interval time.Duration, log func(string)) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	log("STEP|请求重启，等待新 boot_id")
+	request, cancelRequest := context.WithTimeout(ctx, 20*time.Second)
+	var rejected string
+	err := send(request, `systemctl --no-block reboot || { printf 'REJECTED|%d\n' "$?"; exit 1; }`, func(line string) {
+		if strings.HasPrefix(line, "REJECTED|") {
+			rejected = strings.TrimPrefix(line, "REJECTED|")
+		}
+	})
+	cancelRequest()
+	if rejected != "" {
+		log("CHECK|重启前通过，命令失败")
+		return fmt.Errorf("systemctl 重启命令返回 %s，已停止后续节点，请核实现场", rejected)
+	}
+	if err != nil {
+		log("STEP|重启回执未确认，仅重连复检，不重复下发")
+	}
 	sub, cancel := context.WithTimeout(ctx, 8*time.Minute)
 	defer cancel()
+	last := "尚未取得启动标识"
 	for {
 		select {
 		case <-sub.Done():
-			return errors.New("等待重启复检超时，请人工复核")
-		case <-time.After(10 * time.Second):
+			return fmt.Errorf("重启复检未完成（%s），请人工核实，不会重复重启", last)
+		case <-time.After(interval):
 		}
-		c, e := connect(sub, p.target, p.pins)
-		if e != nil {
+		attempt, stop := context.WithTimeout(sub, 45*time.Second)
+		post := probe(attempt)
+		stop()
+		if sub.Err() != nil {
+			return fmt.Errorf("重启复检已超时或中断（%s），请人工核实", last)
+		}
+		if post.Hostname != "" && post.Hostname != before.Hostname {
+			return errors.New("重连后主机名不一致，已停止后续节点")
+		}
+		if post.boot == "" {
+			if post.Error != "" {
+				last = post.Error
+			}
 			continue
 		}
-		post := inspect(sub, c, p.target, false)
-		c.close()
-		if post.boot == "" || post.boot == check.boot {
+		if post.boot == before.boot {
+			last = "boot_id 尚未变化"
 			continue
 		}
-		if !post.done() || post.Hostname != check.Hostname {
-			return errors.New("主机已重新连接，重启后复检未通过")
+		if post.Error != "" && len(post.Blocks) == 0 {
+			// 引导期间 SSH 可能已可用，但系统尚未就绪。只重试读取。
+			last = post.Error
+			continue
+		}
+		if !post.done() || post.Hostname != before.Hostname || !digest.MatchString(post.stamp) {
+			log("CHECK|已重启，复检未通过")
+			for _, reason := range post.Blocks {
+				log("BLOCK|" + reason)
+			}
+			detail := post.Error
+			if detail == "" {
+				detail = post.Check
+			}
+			if detail == "" {
+				detail = "未取得完整结果"
+			}
+			return errors.New("boot_id 已变化，重启后挂载复检未通过。" + detail)
 		}
 		log("STEP|boot_id 已变化，重启后挂载与 fstab 复检通过")
 		return nil

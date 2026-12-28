@@ -90,6 +90,14 @@ const statusWarning = ref('')
 const results = computed(() => job.value?.Results || [])
 const viewed = computed(() => (panel.value === 'job' ? results.value[active.value] : current.value?.result))
 const checked = computed(() => rows.value.filter((r) => r.token).length)
+const pending = computed(() => rows.value.filter((r) => r.token && r.result?.Check === '待配置').length)
+const blocked = computed(() => rows.value.filter((r) => !r.token && (r.error || r.result)).length)
+const stageLabel = (row: Row) => {
+  if (row.reviewed) return '已核对'
+  if (row.error) return '未通过'
+  if (row.token && row.result?.Check === '通过') return '已符合布局'
+  return row.result?.Stage || '未检查'
+}
 const reviewed = computed(() => rows.value.filter((r) => r.reviewed).length)
 const allowed = computed(
   () =>
@@ -417,7 +425,7 @@ function changeAll(role: string) {
           statusWarning || (job?.Running ? (job.Stop ? '当前节点完成后停止' : '任务执行中，关闭窗口不终止任务') : '任务已结束')
         }}</span>
         <span class="ml-auto text-xs text-slate-600" v-if="panel !== 'job'">{{
-          progress || '预检可用 ' + checked + ' / ' + rows.length
+          progress || `待分盘 ${pending} · 已符合 ${checked - pending} · 未通过 ${blocked} · 未检 ${rows.length - checked - blocked}`
         }}</span>
         <el-button
           v-if="panel === 'job' || rows.some((r) => r.result || r.error)"
@@ -451,7 +459,7 @@ function changeAll(role: string) {
                         : 'text-slate-500'
                   "
                   >{{ item.input.Role }} ·
-                  {{ item.reviewed ? '已核对' : item.error ? '未通过' : item.result?.Stage || '未检查' }}</span
+                  {{ stageLabel(item) }}</span
                 ></template
               >
               <template v-else
@@ -465,6 +473,10 @@ function changeAll(role: string) {
           <p v-if="!rows.length && panel !== 'job'" class="p-4 text-slate-500">添加节点或导入 Excel</p>
         </aside>
         <main :key="panel + active" class="min-w-0 p-5 md:overflow-auto">
+          <div v-if="viewed?.Blocks?.length" class="mb-3 rounded bg-rose-50 p-3 text-rose-800" role="alert">
+            <strong>{{ viewed.Address }} · 已拦截</strong>
+            <p v-for="(reason, i) in viewed.Blocks" :key="i" class="mt-1 break-all">{{ reason }}</p>
+          </div>
           <template v-if="panel === 'edit' && current && input">
             <div class="mb-4 flex flex-wrap items-center gap-3">
               <el-radio-group
@@ -620,9 +632,6 @@ function changeAll(role: string) {
                 <div class="mt-1 text-xs text-slate-500">{{ v.Path }} {{ v.Detail }}</div>
               </div>
             </div>
-            <p v-for="(s, i) in viewed.Blocks" :key="'b' + i" class="rounded bg-rose-50 p-2 text-rose-800">
-              {{ s }}
-            </p>
             <p v-for="(s, i) in viewed.Warnings" :key="'w' + i" class="rounded bg-amber-50 p-2 text-amber-900">
               {{ s }}
             </p>
@@ -674,6 +683,9 @@ function changeAll(role: string) {
     <template #footer>
       <div class="mx-2 flex flex-wrap items-center justify-end gap-2">
         <template v-if="panel === 'edit'">
+          <p v-if="blocked" class="w-full text-left text-sm text-rose-700">
+            {{ blocked }} 台未通过。请处理后重新预检，或从本批移除这些节点。已符合布局的节点无需分盘。
+          </p>
           <el-checkbox v-model="migrate" class="mr-auto" :disabled="busy" @change="rows.forEach((r) => reset(r))"
             >允许停服迁移非空目录（保留源数据）</el-checkbox
           >
@@ -684,7 +696,7 @@ function changeAll(role: string) {
             type="primary"
             :disabled="busy || !rows.length || rows.length > 50 || checked !== rows.length"
             @click="reviewPlans"
-            >核对变更</el-button
+            >{{ checked === rows.length && !pending ? '核对布局' : '开始分盘 · 核对变更' }}</el-button
           >
         </template>
         <template v-else-if="panel === 'review'">

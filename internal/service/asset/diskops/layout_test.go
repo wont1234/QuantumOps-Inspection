@@ -87,13 +87,27 @@ pvs(){
 lvs(){ if [[ $scenario == ready ]];then printf 'containerd-vg:containerd-lv:lv-b\nkubelet-vg:kubelet-lv:lv-c\n';fi; }
 vgs(){ :; }
 blkid(){
+ if [[ $scenario == blkid-error ]];then return 8;fi
+ if [[ $scenario == blkid-signature ]];then return 0;fi
  if [[ $scenario != ready ]];then return 2;fi
  if [[ $* == *TYPE* ]];then echo xfs;elif [[ $* == *containerd* ]];then echo b;else echo c;fi
 }
 du(){ echo 1024; }
 rsync(){ exit 92; }
 find(){ echo file; }
-wipefs(){ if [[ $scenario == signature && $* == *vdb ]];then echo xfs;fi; }
+wipefs(){
+ if [[ $1 == --help ]];then
+   if [[ $scenario != legacy-tool ]];then echo '-O, --output list';fi
+   return 0
+ fi
+ if [[ $scenario == legacy-tool ]];then
+   [[ $1 == --no-act && $# == 2 ]] || return 1
+ else
+   [[ $1 == --no-act && $2 == --noheadings && $3 == --output && $4 == TYPE && $# == 5 ]] || return 1
+ fi
+ if [[ $scenario == tool-error ]];then return 1;fi
+ if [[ $scenario == signature && $* == *vdb ]];then echo xfs;fi
+}
 for cmd in pvcreate vgcreate lvcreate mkfs.xfs mount umount systemctl flock;do
  eval "$cmd(){ exit 91; }"
 done
@@ -105,7 +119,11 @@ done
 		{"move", "PLAN|迁移", ""},
 		{"running", "仍有 containerd-shim", ""},
 		{"legacy", "指向 LVM 物理卷", "/dev/vde /third auto defaults 0 0\n"},
-		{"signature", "有分区、签名", ""},
+		{"signature", "wipefs 检出磁盘签名", ""},
+		{"tool-error", "wipefs 无法读取签名", ""},
+		{"legacy-tool", "CHECK|待配置", ""},
+		{"blkid-error", "blkid 探测异常", ""},
+		{"blkid-signature", "blkid 检出设备签名", ""},
 		{"other", "禁止接管", ""},
 		{"root", "是系统盘", ""},
 		{"child", "存在子挂载", ""},
@@ -158,7 +176,7 @@ done
 			for _, v := range strings.Split(string(b), "\n") {
 				r.read(target, v)
 			}
-			if (tc.scenario == "blank" || tc.scenario == "cloud" || tc.scenario == "move") != r.actionable() {
+			if (tc.scenario == "blank" || tc.scenario == "cloud" || tc.scenario == "move" || tc.scenario == "legacy-tool") != r.actionable() {
 				t.Fatalf("unexpected plan: %s", b)
 			}
 			if (tc.scenario == "ready") != r.done() {

@@ -38,7 +38,7 @@ roots=$(lsblk -snro KNAME "$rootdev") || die '系统盘识别'
 inventory=$(lsblk -dbnro KNAME,SIZE,TYPE,RO)
 while read -r d size kind ro;do
  [[ $kind == disk ]] || continue
- label=候选
+ label=待核验
  if grep -Fxq "$d" <<< "$roots";then label=系统盘
  elif [[ $ro != 0 ]];then label=只读
  elif [[ $(lsblk -nro KNAME "/dev/$d") != "$d" ]];then label=有子设备
@@ -91,15 +91,24 @@ specok(){
 # 只有完全空白的整盘才允许初始化，不能根据 /dev 名称猜测用途。
 blank(){
  local disk=$1 out rc
+ reason='lsblk 读取子设备失败'
  out=$(lsblk -nro KNAME "$disk") || return 1
- [[ $out == "${disk##*/}" ]] || return 1
- out=$(wipefs -n --noheadings -o TYPE "$disk") || return 1
- [[ -z $out ]] || return 1
- if blkid -p -c /dev/null "$disk" >/dev/null 2>&1;then return 1;else rc=$?;fi
- [[ $rc == 2 ]] || return 1
+ [[ $out == "${disk##*/}" ]] || { reason='存在分区或其他子设备';return 1; }
+ # wipefs 的 -o 是偏移量。使用完整选项名，旧版本仅做只读列表检查。
+ reason='wipefs 无法读取签名，请核对 util-linux 版本和设备权限'
+ if wipefs --help | grep -F -- '--output' >/dev/null;then
+   out=$(wipefs --no-act --noheadings --output TYPE "$disk") || return 1
+ else
+   out=$(wipefs --no-act "$disk") || return 1
+ fi
+ [[ -z $out ]] || { reason='wipefs 检出磁盘签名，请核实磁盘用途';return 1; }
+ if blkid -p -c /dev/null "$disk" >/dev/null 2>&1;then reason='blkid 检出设备签名';return 1;else rc=$?;fi
+ [[ $rc == 2 ]] || { reason="blkid 探测异常（退出码 $rc）";return 1; }
+ reason='lsblk 读取挂载点失败'
  out=$(lsblk -dnro MOUNTPOINT "$disk") || return 1
- [[ -z $out ]] || return 1
- if compgen -G "/sys/class/block/${disk##*/}/holders/*" >/dev/null;then return 1;fi
+ [[ -z $out ]] || { reason='磁盘已挂载';return 1; }
+ if compgen -G "/sys/class/block/${disk##*/}/holders/*" >/dev/null;then reason='磁盘正被其他块设备占用';return 1;fi
+ reason='磁盘正在用作交换空间'
  ! grep -Fq "$disk " <<< "$swaps"
 }
 check_slot(){
@@ -120,7 +129,7 @@ check_slot(){
  if [[ -n $pv && $current != "$vg" ]];then block "$disk 已是其他或未归属的 PV，禁止接管";return;fi
  if [[ -z $pv ]];then
    if grep -Fxq "$vg" <<< "$vglist";then block "$vg 已存在于其他设备";return;fi
-   blank "$disk" || { block "$disk 有分区、签名、挂载或无法证明为空盘";return; }
+   blank "$disk" || { block "$disk $reason";return; }
    if [[ -n $lv ]];then
      size=$(lsblk -dbnro SIZE "$disk")
      if [[ ! $size =~ ^[0-9]+$ ]] || ((size<536870912));then block "$disk 不足 512 MiB，不能创建 XFS";return;fi
@@ -255,7 +264,7 @@ for i in "${!specs[@]}";do
  if [[ $action == 新建 || $action == 迁移 ]];then
   step "$disk → $vg"
   [[ $(identity "$disk") == "${identities[$d]}" ]] || die "$disk 写入前身份复核"
-  blank "$disk" || die "$disk 写入前空盘复核"
+  blank "$disk" || die "$disk $reason，写入前空盘复核"
   pvcreate "$disk"
   vgcreate -s 4M "$vg" "$disk"
   [[ -n $lv ]] || continue

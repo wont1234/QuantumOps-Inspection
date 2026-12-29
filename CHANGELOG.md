@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2340"></a>
+## [v2.3.40] - 2026-12-29
+
+- 脚本库 → 中间件数量统计。保留原横表，另生成分集群纵表 middleware_by_cluster.csv，并追加到控制台输出。保留零值和不完整标记，不增加集群查询。
+- 实时执行串行写入输出，保证两列汇总在脚本输出完成后显示。HTTP 和定时执行也生成纵表。
+- 从 v2.3.39 仅升级后端，原 v1.3.1 脚本、参数和 CSV 模板保持不变。
+
 <a id="v2339"></a>
 ## [v2.3.39] - 2026-12-29
 

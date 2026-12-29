@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -1162,28 +1163,35 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 	// 收集全部输出（用于存库）
 	var fullOutput strings.Builder
 
-	// 实时推送 stdout
-	go func() {
-		scanner := bufio.NewScanner(stdout)
+	// 同一 WebSocket 和日志只允许单个写入者，避免纵表与脚本末尾输出交错。
+	var readers sync.WaitGroup
+	var outputMu sync.Mutex
+	stream := func(src io.Reader, kind, prefix string) {
+		defer readers.Done()
+		scanner := bufio.NewScanner(src)
+		scanner.Buffer(make([]byte, 64*1024), 2*1024*1024)
 		for scanner.Scan() {
 			line := scanner.Text() + "\n"
-			fullOutput.WriteString(line)
-			sendWSMsg(conn, "stdout", line)
+			outputMu.Lock()
+			fullOutput.WriteString(prefix + line)
+			sendWSMsg(conn, kind, line)
+			outputMu.Unlock()
 		}
-	}()
-
-	// 实时推送 stderr
-	go func() {
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			line := scanner.Text() + "\n"
-			fullOutput.WriteString("[stderr] " + line)
-			sendWSMsg(conn, "stderr", line)
+		if scanner.Err() != nil {
+			_, _ = io.Copy(io.Discard, src)
 		}
-	}()
-
-	// 等待执行完成
+	}
+	stopPipes := context.AfterFunc(ctx, func() { _ = stdout.Close(); _ = stderr.Close() })
+	defer stopPipes()
+	readers.Add(2)
+	go stream(stdout, "stdout", "")
+	go stream(stderr, "stderr", "[stderr] ")
+	readers.Wait()
 	waitErr := cmd.Wait()
+	if extra := clusterCounts(script, workDir); extra != "" {
+		fullOutput.WriteString(extra)
+		sendWSMsg(conn, "stdout", extra)
+	}
 	duration := time.Since(startTime).Milliseconds()
 
 	exitCode := 0
@@ -1276,6 +1284,7 @@ func executeWithMaster(script *model.PythonScript, paramValues map[string]string
 	}
 	defer release()
 	out, err := cmd.CombinedOutput()
+	out = append(out, clusterCounts(script, workDir)...)
 	duration = time.Since(startTime).Milliseconds()
 
 	artifacts = scanArtifacts(workDir, "main.py")

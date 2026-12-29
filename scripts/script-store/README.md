@@ -10,7 +10,7 @@
 - 只输出每个集群各类型业务实例数和合计。已部署但未就绪也计入，不查询副本状态。
 - 默认精确排除 kube-system、kube-public、kube-node-lease、caas-system、sisyphus-system、middleware-operator、monitoring、logging、harbor-system、cert-manager、kube-prometheus-stack、ingress-nginx、istio-system、cattle-system、kubeblocks-system、velero。其他空间默认按业务判断，不通过 devops 或 system 子串排除。系统自用和业务混布时需核对明细。
 - 可在脚本库添加可选文本参数，多个值用英文逗号分隔，作用于本次全部集群。exclude_namespaces 追加系统空间，business_namespaces 恢复被排除的空间，exclude_instances 按 命名空间/实例名 排除混合空间中的特定实例。namespaces 仍用于限定查询范围。
-- 仅生成一份 middleware_count.csv，每个集群一行、每种类型一列，末行总计。
+- Python 输出 middleware_count.csv，每个集群一行、每种类型一列，末行总计。平台 v2.3.40 起执行后自动生成 middleware_by_cluster.csv，按集群分块，每块首行为集群名，随后十行展示中间件类型和数量。集群之间留空行，不重复计入总计。自定义横表文件名与纵表冲突时，纵表使用 middleware_vertical.csv。
 - 权限需包含 list statefulsets.apps 和 deployments.apps。默认每个独立集群增加两次工作负载列表查询，指定命名空间时逐空间查询。SSH 路径用 kubectl JSONPath 只输出所需字段，不按 Pod 逐个查询。没有写入集群、重启或告警推送行为。
 
 ## 加密清单
@@ -34,7 +34,7 @@
 1. 在脚本库找到“中间件数量统计”，先备份原文和参数。编辑原记录，完整替换成 middleware_count.py，保留原记录 ID，检查已绑定的定时任务。仅上传新的 .py 可能会新增另一条记录。
 2. 增加一个可选参数，参数名 `master_file`，标签“Master 清单”，类型选文件，默认值留空。建议脚本超时 600 秒，单请求 timeout 默认 20 秒。保存并确认已发布。已有 ssh_hosts 等参数可保留。若只希望改脚本正文，可直接把平台机上的 CSV 绝对路径填到原 ssh_hosts。定时任务建议引用长期保存的 CSV 路径。
 3. 用 Excel 编辑 masters.csv，替换全部示例行，另存为 CSV UTF-8。执行时上传，或通过 ssh_hosts 填写文件路径。清单优先于 ssh_hosts 和本地 kubeconfig。原 ssh_hosts 直接填写 user@host:port 的格式也可继续使用。
-4. 在执行记录中下载 middleware_count.csv。
+4. 在执行记录中下载横向汇总和分集群纵表。
 
 ## 清单与认证
 

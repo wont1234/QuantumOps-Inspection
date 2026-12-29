@@ -88,7 +88,7 @@ func (h *Handler) masterKey(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	var script model.PythonScript
 	if err != nil || h.db.Where("id = ? AND deleted_at IS NULL", id).First(&script).Error != nil || !hasMasterFile(&script) || !officialCount(script.Content) {
-		response.ErrorCode(c, 400, "请使用平台配套的中间件数量统计 v1.3.0 原文，参数 master_file 设为文件")
+		response.ErrorCode(c, 400, "请使用平台配套的中间件数量统计 v1.3.1 原文，参数 master_file 设为文件")
 		return
 	}
 	key, err := issueMasterKey(owner, script.ID)

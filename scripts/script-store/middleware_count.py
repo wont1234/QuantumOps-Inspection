@@ -36,7 +36,7 @@ Kafka / Nacos / RabbitMQ / MongoDB 十类中间件在各个 Kubernetes 集群中
   business_namespaces 可选，明确按业务统计的例外命名空间，优先于排除
   namespaces         可选，限定命名空间，多个用 , 或 ; 分隔；留空统计全部命名空间
   timeout            可选，单次请求超时秒数，默认 20
-  output             可选，CSV 文件名，默认 middleware_count.csv
+  output             可选，CSV 文件名，默认 middleware_count.csv（仅数量汇总）
 """
 
 import atexit
@@ -712,6 +712,7 @@ def load_masters(path, user, port):
                     raise ValueError("缺少部署机地址")
             except ValueError as exc:
                 raise ValueError(f"清单第 {i} 行：{exc}") from None
+            conn["display"] = r["集群"]
             conn["label"] = (r["集群"] + " " if r["集群"] else "") + conn["host"] + ":" + str(conn["port"])
             conns.append(conn)
     if not conns:
@@ -853,9 +854,8 @@ OWNER = {
 AUX = re.compile(r"(?:^|-)(?:operator|exporter|manager|dashboard|metrics|console|backup|proxy|sentinel|cruise-control|canary|kafka-ui|kafka-connect|kafka-bridge)(?:-|$)")
 WORKLOAD_FIELDS = (
     ".metadata.namespace", ".metadata.name", '.metadata.ownerReferences[?(@.controller==true)].kind',
-    '.metadata.ownerReferences[?(@.controller==true)].name', ".spec.replicas", ".status.readyReplicas",
+    '.metadata.ownerReferences[?(@.controller==true)].name',
     ".spec.template.spec.containers[*].image", ".spec.template.spec.containers[*].name",
-    ".metadata.generation", ".status.observedGeneration",
 )
 
 
@@ -867,13 +867,11 @@ def workload_rows(target, resource, ns, timeout):
         if code != 200:
             raise ValueError(f"HTTP {code}")
         for obj in json.loads(body)["items"]:
-            meta, spec, status = obj["metadata"], obj["spec"], obj.get("status") or {}
+            meta, spec = obj["metadata"], obj["spec"]
             owner = next((r for r in meta.get("ownerReferences") or [] if r.get("controller")), {})
             containers = spec["template"]["spec"]["containers"]
             yield (meta["namespace"], meta["name"], owner.get("kind", ""), owner.get("name", ""),
-                   str(spec.get("replicas", 1)), str(status.get("readyReplicas", 0)),
-                   " ".join(c["image"] for c in containers), " ".join(c["name"] for c in containers),
-                   str(meta.get("generation", "")), str(status.get("observedGeneration", "")))
+                   " ".join(c["image"] for c in containers), " ".join(c["name"] for c in containers))
         return
     fields = r'{"\t"}'.join("{" + f + "}" for f in WORKLOAD_FIELDS)
     projection = 'jsonpath={range .items[*]}' + fields + r'{"\n"}{end}'
@@ -889,7 +887,7 @@ def workload_rows(target, resource, ns, timeout):
 
 
 def classify_workload(row, crs):
-    ns, name, kind, owner, _, _, images, containers, _, _ = row
+    ns, name, kind, owner, images, containers = row
     # 先找控制器；其次按同命名空间的 CR 名和常见角色后缀关联。
     engine = OWNER.get(kind.lower())
     suffix = re.sub(r"-(?:rs\d+|broker(?:-\d+)?|namesrv|server|kafka|master|replica|slave|redis|rabbitmq|es-[a-z0-9-]+)$", "", name)
@@ -927,71 +925,40 @@ def classify_workload(row, crs):
 def merge_inventory(results, workloads, failures):
     exclude = (SYSTEM_NS | set(_split(_param("exclude_namespaces")))) - set(_split(_param("business_namespaces")))
     exclude_instances = set(_split(_param("exclude_instances")))
-    crs = {name: {} for name, _ in MIDDLEWARE_TYPES}
-    notes = {name: list(failures) for name in crs}
-    records, excluded = {}, set()
-    def add(engine, ns, name, source, replica=None):
-        if ns in exclude or ns + "/" + name in exclude_instances:
-            reason = "系统命名空间" if ns in exclude else "指定排除实例"
-            excluded.add((ns, engine, name, source, reason))
-            return
-        item = records.setdefault((engine, ns, name), {"sources": set(), "replicas": []})
-        item["sources"].add(source)
-        if replica is not None:
-            item["replicas"].append(replica)
+    instances = {name: set() for name, _ in MIDDLEWARE_TYPES}
+    partial = set(instances) if failures else set()
 
-    components = []
+    def business(ns, name):
+        return ns not in exclude and ns + "/" + name not in exclude_instances
+
+    components = set()
     for (engine, group, resource, instance), (status, items, message) in results.items():
         if status == "missing":
             continue
-        source = resource + "." + group
         if status != "ok":
-            notes[engine].append(source + ": " + message)
+            partial.add(engine)
             continue
         for ns, name in items:
-            if not instance:
-                components.append((ns, name, source))
+            if not business(ns, name):
                 continue
-            crs[engine][ns, name] = True
-            add(engine, ns, name, source)
+            if instance:
+                instances[engine].add((ns, name))
+            else:
+                components.add(ns)
+    crs = {engine: values.copy() for engine, values in instances.items()}
     for resource, row in workloads:
-        ns, name, _, _, desired, ready, _, _, generation, observed = row
-        match = classify_workload(row, crs)
-        if not match:
-            if AUX.search(name) and any(x in name.lower() for x in ("mongo", "kafka", "mysql", "redis", "nacos", "rabbit", "rocket", "postgres", "zookeeper", "elastic")):
-                excluded.add((ns, "-", name, resource, "辅助组件"))
+        ns = row[0]
+        if ns in exclude:
             continue
-        engine, instance = match
-        known = desired.isdigit() and (not ready or ready.isdigit()) and (not generation or generation == observed)
-        replica = (int(ready or 0), int(desired)) if known else None
-        add(engine, ns, instance, resource + "/" + name, replica or (None, None))
-    for ns, name, source in components:
-        # 组件数量不等于实例数量，没有明确实例归属时仅列出待核对。
-        if not any(t == "RocketMQ" and space == ns for t, space, _ in records):
-            excluded.add((ns, "RocketMQ", name, source, "系统命名空间" if ns in exclude else "仅组件，实例归属待核对"))
-            if ns not in exclude:
-                notes["RocketMQ"].append(ns + " 只有组件级资源")
-    types, inventory = [], []
-    for engine, _ in MIDDLEWARE_TYPES:
-        entries, sources = [], set()
-        states = {"就绪": 0, "未就绪": 0, "未知": 0}
-        for (t, ns, name), item in sorted(records.items()):
-            if t != engine:
-                continue
-            entries.append(ns + "/" + name)
-            reps = item["replicas"]
-            state = "就绪"
-            if failures or not reps or any(d is None for _, d in reps):
-                state = "未知"
-            if any(d is not None and (d == 0 or r < d) for r, d in reps):
-                state = "未就绪"
-            states[state] += 1
-            ratio = " + ".join(f"{r}/{d}" if d is not None else "未知" for r, d in reps)
-            sources.update(x.split("/")[0] for x in item["sources"])
-            inventory.append([engine, ns, name, state, ratio or "-", "; ".join(sorted(item["sources"]))])
-        types.append(dict(name=engine, partial=bool(notes[engine]), count=len(entries),
-                          sources="; ".join(sorted(sources) + notes[engine]), instances="; ".join(entries), states=states))
-    return types, inventory, sorted(excluded)
+        match = classify_workload(row, crs)
+        if match:
+            engine, name = match
+            if business(ns, name):
+                instances[engine].add((ns, name))
+    if components - {ns for ns, _ in instances["RocketMQ"]}:
+        partial.add("RocketMQ")
+    return [dict(name=engine, count=len(keys), partial=engine in partial)
+            for engine, keys in instances.items()]
 
 
 def collect_cluster(target, namespaces, timeout):
@@ -1027,9 +994,8 @@ def collect_cluster(target, namespaces, timeout):
                 workloads.extend((resource, row) for row in workload_rows(target, resource, ns, timeout))
             except (ValueError, ApiUnreachable, KeyError, TypeError) as exc:
                 failures.append(f"{resource}/{ns or '*'}: {exc}")
-    rows, inventory, excluded = merge_inventory(results, workloads, failures)
-    return dict(label=target["label"], error="", types=rows, total=len(inventory),
-                inventory=inventory, excluded=excluded)
+    rows = merge_inventory(results, workloads, failures)
+    return dict(label=target["label"], error="", types=rows, total=sum(r["count"] for r in rows))
 
 
 # ==================== 输出 ====================
@@ -1097,7 +1063,6 @@ def collect_all(targets, namespaces, timeout):
         uid, members = pair
         best = picked = None
         for target, entry in members:
-            print(f"正在统计 {target['label']}", flush=True)
             try:
                 result = collect_cluster(target, namespaces, timeout)
             except (ApiUnreachable, OSError, ValueError, TypeError, KeyError):
@@ -1109,7 +1074,7 @@ def collect_all(targets, namespaces, timeout):
             errors = sum(row["partial"] for row in result["types"])
             entry[3:] = ["部分数据", f"{errors} 类查询不完整"]
             if best is None or errors < best["errors"]:
-                result.update(uid=uid, errors=errors)
+                result.update(uid=uid, errors=errors, display=(target.get("ssh") or {}).get("display") or target["label"])
                 best, picked = result, entry
             if not errors:
                 break
@@ -1135,7 +1100,7 @@ def csv_report(path, rows):
 
 def main():
     print("=" * 72)
-    print("业务中间件数量统计 v1.3.0（多集群汇总，只读）")
+    print("业务中间件数量统计 v1.3.1（多集群汇总，只读）")
     print(f"统计时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 72)
 
@@ -1174,37 +1139,18 @@ def main():
             print(f"[错误] 无法读取 Master 清单：{exc}")
             return 1
         remote_kubeconfig = _param("ssh_kubeconfig", "remote_kubeconfig", default="")
-        mode = "通过 SSH 在远端主机执行 kubectl"
-    else:
-        mode = "kubectl" if KUBECTL_BIN else "kubeconfig 直连 Kubernetes API（未安装 kubectl）"
-    print(f"查询方式：{mode}")
-    if ssh_conns:
-        print(f"Master 入口 {len(ssh_conns)} 个，其中经部署机跳转 {sum(bool(c.get('jump')) for c in ssh_conns)} 个")
-
     kubeconfigs = _split(_param("kubeconfigs", "kubeconfig", default=""))
     inline = _param("kubeconfig_content", "kubeconfig_inline", default="")
-    inline_used = False
     if inline.strip() and not ssh_conns:
         # 参数里直接粘贴 kubeconfig 内容：落到仅本人可读的临时文件，退出时自动删除
         inline_path = _write_inline_kubeconfig(inline)
         kubeconfigs = [inline_path] + [path for path in kubeconfigs if path != inline_path]
-        inline_used = True
     namespaces = _split(_param("namespaces", "namespace", default=""))
     output = _param("output", "output_file", default=DEFAULT_OUTPUT) or DEFAULT_OUTPUT
     try:
         timeout = max(5, int(_param("timeout", default=str(DEFAULT_TIMEOUT)) or DEFAULT_TIMEOUT))
     except ValueError:
         timeout = DEFAULT_TIMEOUT
-
-    if ssh_conns:
-        print(f"远端 kubeconfig：{remote_kubeconfig or '远端默认 ~/.kube/config（统计其中全部 context）'}")
-    elif inline_used:
-        print(f"kubeconfig：来自参数 kubeconfig_content 的内联内容{' + ' + str(len(kubeconfigs) - 1) + ' 个路径' if len(kubeconfigs) > 1 else ''}")
-    else:
-        print(f"kubeconfig：{', '.join(kubeconfigs) if kubeconfigs else '默认 kubeconfig 的全部 context'}")
-    print("默认排除系统空间：" + ", ".join(sorted(SYSTEM_NS)))
-    print(f"命名空间：{', '.join(namespaces) if namespaces else '全部'}")
-    print(f"单次请求超时：{timeout}s")
 
     targets = build_targets(kubeconfigs, ssh_conns, remote_kubeconfig)
     if not targets:
@@ -1213,59 +1159,37 @@ def main():
         print("       2) 把 kubeconfig 内容直接粘贴到参数 kubeconfig_content 中")
         print("       3) 填写 kubeconfigs（kubeconfig 文件路径，多个用 , 分隔）")
         return 1
-    print(f"待核对入口 {len(targets)} 个，按 kube-system UID 去重")
     clusters, audit, incomplete = collect_all(targets, namespaces, timeout)
-    print_table("入口核对", ["Master / context", "路径", "UID", "状态", "说明"], audit)
-    print(f"成功取得数据的独立集群 {len(clusters)} 个")
-    heading = ["集群 / Master"] + [name for name, _ in MIDDLEWARE_TYPES] + ["已部署", "就绪", "未就绪", "未知"]
-    states = ["就绪", "未就绪", "未知"]
-    inventory = [["集群", "类型", "命名空间", "实例", "状态", "就绪/期望", "依据", "集群 UID"]]
-    excluded = [["集群", "命名空间", "类型", "名称", "来源", "排除原因", "集群 UID"]]
-    by_type = [[0, 0, 0] for _ in MIDDLEWARE_TYPES]
+    if not clusters:
+        print("[错误] 没有成功统计的集群")
+        return 2
+    heading = ["集群"] + [name for name, _ in MIDDLEWARE_TYPES] + ["合计"]
     matrix = []
-    details = [["集群", "中间件类型", "已部署", "来源", "实例清单", "采集状态", "集群 UID"] + states]
     totals = [0] * len(MIDDLEWARE_TYPES)
+    partial = set()
+    labels = [c["display"] for c in clusters]
     for c in clusters:
-        counts, cluster_states = [], [0, 0, 0]
-        inventory.extend([c["label"], *item, c["uid"]] for item in c["inventory"])
-        excluded.extend([c["label"], *item, c["uid"]] for item in c["excluded"])
+        label = c["display"] if labels.count(c["display"]) == 1 else c["label"]
+        counts = []
         for i, row in enumerate(c["types"]):
             totals[i] += row["count"]
-            values = [row["states"][k] for k in states]
-            for j, v in enumerate(values):
-                by_type[i][j] += v
-                cluster_states[j] += v
-            counts.append(str(row["count"]) + ("*" if row["partial"] else ""))
-            details.append([c["label"], row["name"], row["count"], row["sources"], row["instances"],
-                            "不完整" if row["partial"] else "完成", c["uid"]] + values)
-        matrix.append([c["label"]] + counts + [c["total"]] + cluster_states)
-        details.append([c["label"], "合计", c["total"], "", "", "不完整" if c["errors"] else "完成", c["uid"]] + cluster_states)
-    if clusters:
-        label = "已获取小计" if incomplete else "全部集群"
-        overall = [sum(col) for col in zip(*by_type)]
-        matrix.append([label] + totals + [sum(totals)] + overall)
-        for name, count, values in zip(heading[1:], totals + [sum(totals)], by_type + [overall]):
-            details.append([label, name, count, "", "", "不完整" if incomplete else "完成", ""] + values)
-        print_table("业务实例（已部署 = 就绪 + 未就绪 + 未知）", heading, matrix)
-        print_table("按类型统计", ["中间件", "已部署"] + states,
-                    [[name, count] + values for (name, _), count, values in zip(MIDDLEWARE_TYPES, totals, by_type)])
-        print("系统及辅助资源排除明细见 middleware_excluded.csv，副本就绪不代表业务连接可用")
+            if row["partial"]:
+                partial.add(i)
+            counts.append(str(row["count"]) + "*" if row["partial"] else row["count"])
+        matrix.append([label] + counts + [str(c["total"]) + "*" if c["errors"] else c["total"]])
+    matrix.append(["已获取小计" if incomplete else "总计"] +
+                  [str(n) + "*" if i in partial else n for i, n in enumerate(totals)] + [sum(totals)])
+    print_table("业务中间件数量", heading, matrix)
     if incomplete:
-        print("[警告] 入口或资源查询不完整，* 表示部分数据，不能将缺失值当作真实零值")
-    if os.path.basename(output) != output or not output.lower().endswith(".csv") or output in (
-            "middleware_summary.csv", "middleware_masters.csv", "middleware_instances.csv", "middleware_excluded.csv"):
-        print("[错误] output 请填写独立的 CSV 文件名")
+        print("[警告] 部分入口或资源未能统计，* 为不完整数量")
+    if os.path.basename(output) != output or not output.lower().endswith(".csv"):
+        print("[错误] output 请填写 CSV 文件名")
         return 1
     try:
-        csv_report(output, details)
-        csv_report("middleware_instances.csv", inventory)
-        csv_report("middleware_excluded.csv", excluded)
-        csv_report("middleware_summary.csv", [heading] + matrix)
-        csv_report("middleware_masters.csv", [["Master / context", "路径", "集群 UID", "状态", "说明"]] + audit)
+        csv_report(output, [heading] + matrix)
     except OSError as exc:
         print(f"[错误] CSV 写入失败：{exc}")
         return 1
-    print(f"已生成 {output}、middleware_summary.csv、middleware_masters.csv、middleware_instances.csv、middleware_excluded.csv")
     return 2 if incomplete else 0
 
 

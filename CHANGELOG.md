@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2339"></a>
+## [v2.3.39] - 2026-12-29
+
+- 脚本库 → 中间件数量统计 v1.3.1。仅保留十类业务中间件数量及总计，输出单个 middleware_count.csv，不采集就绪状态。保留系统空间过滤、MongoDB 副本集合并和集群去重。
+- 从 v2.3.37 直接升级后端后替换脚本，原有清单无需调整。
+
 <a id="v2338"></a>
 ## [v2.3.38] - 2026-12-29
 

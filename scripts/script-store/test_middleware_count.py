@@ -59,14 +59,14 @@ class InventoryTest(unittest.TestCase):
         def read(name):
             with open(name, encoding="utf-8-sig") as f:
                 return list(csv.reader(f))
-        return code, read("middleware_summary.csv"), read("middleware_masters.csv")
+        self.assertEqual(set(os.listdir(".")), {"masters.csv", "middleware_count.csv"})
+        return code, read("middleware_count.csv")
 
     def test_duplicate_uid_and_same_context(self):
-        code, summary, audit = self.execute()
+        code, summary = self.execute()
         self.assertEqual(code, 0)
-        self.assertEqual(summary[-1][summary[0].index("已部署")], "2")
-        self.assertEqual(audit[2][3], "同集群备用")
-        self.assertEqual(audit[3][1], "jump")
+        self.assertEqual(summary[-1][summary[0].index("合计")], "2")
+        self.assertEqual([r[0] for r in summary[1:]], ["dbs", "mw", "总计"])
         self.assertTrue(any("--kubeconfig /etc/kubernetes/admin.conf" in r for h, r, _ in self.commands if h == "node1"))
         self.assertFalse(any("get kafkaclusters" in r for h, r, _ in self.commands if h == "node2"))
         for h, remote, cmd in self.commands:
@@ -77,18 +77,18 @@ class InventoryTest(unittest.TestCase):
 
     def test_partial_retry_without_duplicate(self):
         self.denied.add("node1")
-        code, summary, audit = self.execute()
-        self.assertEqual((code, summary[-1][summary[0].index("已部署")], audit[2][3]), (0, "2", "计入"))
+        code, summary = self.execute()
+        self.assertEqual((code, summary[-1][summary[0].index("合计")]), (0, "2"))
 
     def test_unreachable(self):
         self.failed.add("node3")
-        code, summary, audit = self.execute()
-        self.assertEqual((code, summary[-1][summary[0].index("已部署")], audit[3][3]), (2, "1", "失败"))
+        code, summary = self.execute()
+        self.assertEqual((code, summary[-1][summary[0].index("合计")]), (2, "1"))
 
     def test_permission_gap(self):
         self.denied.add("node3")
-        code, summary, audit = self.execute()
-        self.assertEqual((code, audit[3][3]), (2, "计入（部分）"))
+        code, summary = self.execute()
+        self.assertEqual(code, 2)
         self.assertEqual(summary[2][summary[0].index("Kafka")], "0*")
 
     def test_excel_encodings_and_independent_passwords(self):
@@ -121,44 +121,39 @@ class InventoryTest(unittest.TestCase):
                 mw.load_masters("masters.csv", "root", 22)
 
     def test_business_mongo(self):
-        def workload(ns, name, ready, image="mongo", replicas="3"):
-            return ("statefulsets", (ns, name, "", "", replicas, ready, image, "", "7", "7"))
-        rows = [workload("gdc-gls-middleware-t-1", "mongodb-gls-t-1-rs0", "3"),
-                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-2-rs0", "3"),
-                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-2-rs1", "3"),
-                workload("znwl-mes-middleware", "mongodb-test1-rs0", "", replicas="1"),
-                workload("sisyphus-system", "mongodb-deployment", "1"),
-                workload("middleware-operator", "mongodb-operator", "0"),
-                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-1-exporter", "1")]
+        def workload(ns, name, image="mongo"):
+            return ("statefulsets", (ns, name, "", "", image, ""))
+        rows = [workload("gdc-gls-middleware-t-1", "mongodb-gls-t-1-rs0"),
+                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-2-rs0"),
+                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-2-rs1"),
+                workload("znwl-mes-middleware", "mongodb-test1-rs0"),
+                workload("sisyphus-system", "mongodb-deployment"),
+                workload("middleware-operator", "mongodb-operator"),
+                workload("gdc-gls-middleware-t-1", "mongodb-gls-t-1-exporter")]
         cr = {("MongoDB", "mongodb.com", "mongodb", True):
               ("ok", [("gdc-gls-middleware-t-1", "mongodb-gls-t-1")], "")}
-        types, history, excluded = mw.merge_inventory(cr, rows, [])
-        self.assertEqual(len(history), 3)
-        self.assertEqual(len(excluded), 3)
-        self.assertEqual(types[-1]["states"], {"就绪": 2, "未就绪": 1, "未知": 0})
-        self.assertEqual(history[-1][2:5], ["mongodb-test1", "未就绪", "0/1"])
+        types = mw.merge_inventory(cr, rows, [])
+        self.assertEqual(types[-1]["count"], 3)
+        self.assertEqual(sum(r["count"] for r in types), 3)
 
-    def test_system_filter_and_status_for_every_engine(self):
+    def test_system_filter_for_every_engine(self):
         cr = {(t, "group", "examples", True):
               ("ok", [("sisyphus-system", "system"), ("logging", "infra"),
                       ("devops-middleware", "app"), ("mixed", "internal")], "") for t in mw.ENGINE}
         with patch.dict(os.environ, dict(business_namespaces="logging", exclude_instances="mixed/internal")):
-            types, history, excluded = mw.merge_inventory(cr, [], [])
-        self.assertEqual(len(history), 20)
-        self.assertEqual(len(excluded), 20)
+            types = mw.merge_inventory(cr, [], [])
+        self.assertEqual(len(types), 10)
         for row in types:
-            self.assertEqual(row["states"]["未知"], 2)
-            self.assertEqual(row["count"], sum(row["states"].values()))
+            self.assertEqual(row["count"], 2)
 
     def test_kubectl_projection_and_partial(self):
-        data = "biz\tkafka-x-broker\tKafkaCluster\tkafka-x\t3\t2\treg/kafka:3\tbroker\t1\t1\n"
+        data = "biz\tkafka-x-broker\tKafkaCluster\tkafka-x\treg/kafka:3\tbroker\n"
         target = dict(context="", kubeconfig="")
         with patch.object(mw, "_run_kubectl", return_value=(0, data, "")):
             row = next(mw.workload_rows(target, "statefulsets", "", 10))
         cr = {("Kafka", "group", "kc", True): ("ok", [("biz", "kafka-x")], "")}
-        types, history, _ = mw.merge_inventory(cr, [("statefulsets", row)], ["deployments forbidden"])
-        self.assertEqual(history[0][2:5], ["kafka-x", "未就绪", "2/3"])
-        self.assertEqual(len(history), 1)
+        types = mw.merge_inventory(cr, [("statefulsets", row)], ["deployments forbidden"])
+        self.assertEqual(sum(r["count"] for r in types), 1)
         self.assertTrue(all(t["partial"] for t in types))
 
     def test_keys_and_legacy(self):

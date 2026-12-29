@@ -1,0 +1,4 @@
+﻿集群,Master,端口,账号,私钥路径,部署机,部署机端口,部署机账号,部署机私钥路径,kubeconfig,context
+示例集群A,192.0.2.11,22,root,/opt/opshub/keys/master-a,,,,,/etc/kubernetes/admin.conf,
+示例集群A,192.0.2.12,22,root,/opt/opshub/keys/master-a,,,,,/etc/kubernetes/admin.conf,
+示例集群B,192.0.2.21,2222,ops,/opt/opshub/keys/master-b,198.51.100.10,22,deploy,/opt/opshub/keys/deploy,/home/ops/.kube/config,

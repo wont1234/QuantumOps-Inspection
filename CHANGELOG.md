@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [中间件数量统计脚本 1.1.0] - 2026-12-29
+
+- 脚本库 → 中间件数量统计。新增 Master CSV 清单，独立配置目标及部署机账号、端口和密钥路径。支持直连与跳转混用，严格校验 SSH 主机指纹。
+- 按 kube-system UID 去重，同集群入口可接替，输出汇总、明细和入口核对三份报表。查询不完整时仅显示已获取小计。
+- 独立脚本更新，无需升级平台。详见[配置与替换步骤](scripts/script-store/README.md)。
+
 <a id="v2336"></a>
 ## 🛠️ [v2.3.36] - 2026-12-28
 

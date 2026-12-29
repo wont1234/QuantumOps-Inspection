@@ -354,7 +354,13 @@ func (h *Handler) RunScriptWS(c *gin.Context) {
 	_ = json.Unmarshal(rawParams, &paramValues)
 
 	// 执行脚本
-	h.runScript(conn, &script, paramValues, getCurrentUserID(c))
+	data, err := openMaster(&script, paramValues, masterOwner(c))
+	if err != nil {
+		sendWSMsg(conn, "error", err.Error())
+		return
+	}
+	defer clear(data)
+	h.runScript(conn, &script, paramValues, getCurrentUserID(c), data)
 }
 
 // RunScriptOnce 一次性执行（HTTP，适合短脚本调试）
@@ -381,7 +387,13 @@ func (h *Handler) RunScriptOnce(c *gin.Context) {
 	}
 
 	userID := getCurrentUserID(c)
-	output, exitCode, duration, artifacts, workDir, runErr := executeScript(&script, paramValues)
+	data, err := openMaster(&script, paramValues, masterOwner(c))
+	if err != nil {
+		response.ErrorCode(c, 400, err.Error())
+		return
+	}
+	defer clear(data)
+	output, exitCode, duration, artifacts, workDir, runErr := executeWithMaster(&script, paramValues, data)
 
 	status := "success"
 	errMsg := ""
@@ -493,8 +505,12 @@ func (h *Handler) ListAllRunLogs(c *gin.Context) {
 	keyword := strings.TrimSpace(c.Query("keyword"))
 	status := strings.TrimSpace(c.Query("status"))
 
-	if page <= 0 { page = 1 }
-	if pageSize <= 0 || pageSize > 100 { pageSize = 15 }
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 15
+	}
 	offset := (page - 1) * pageSize
 
 	buildQuery := func() *gorm.DB {
@@ -825,6 +841,13 @@ type ArtifactInfo struct {
 // @Router /script-store/upload-input [post]
 func (h *Handler) UploadInputFile(c *gin.Context) {
 	initStorageDirs()
+	if id, err := strconv.ParseUint(c.PostForm("script_id"), 10, 32); err == nil {
+		var s model.PythonScript
+		if h.db.Where("id = ?", id).First(&s).Error == nil && officialCount(s.Content) && hasMasterFile(&s) {
+			response.ErrorCode(c, 400, "请刷新页面后使用加密清单上传")
+			return
+		}
+	}
 
 	file, err := c.FormFile("file")
 	if err != nil {
@@ -848,11 +871,11 @@ func (h *Handler) UploadInputFile(c *gin.Context) {
 	absPath, _ := filepath.Abs(savePath)
 
 	response.Success(c, gin.H{
-		"filename":     file.Filename,
-		"savedPath":    savePath,
-		"absPath":      absPath,
-		"size":         file.Size,
-		"ext":          strings.ToLower(filepath.Ext(file.Filename)),
+		"filename":  file.Filename,
+		"savedPath": savePath,
+		"absPath":   absPath,
+		"size":      file.Size,
+		"ext":       strings.ToLower(filepath.Ext(file.Filename)),
 	})
 }
 
@@ -1051,7 +1074,7 @@ func (h *Handler) PreviewArtifact(c *gin.Context) {
 }
 
 // runScript 通过 WebSocket 流式执行脚本（支持工作区隔离、双向 Stdin 输入与产物收集）
-func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, paramValues map[string]string, userID uint) {
+func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, paramValues map[string]string, userID uint, data []byte) {
 	startTime := time.Now()
 	initStorageDirs()
 
@@ -1084,6 +1107,12 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 	cmd.Dir = workDir
 	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 
+	release, err := attachMaster(cmd, data)
+	if err != nil {
+		sendWSMsg(conn, "error", "清单内存传递失败")
+		return
+	}
+	defer release()
 	// 5. 获取 stdout / stderr / stdin 管道
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -1212,6 +1241,9 @@ func (h *Handler) runScript(conn *websocket.Conn, script *model.PythonScript, pa
 
 // executeScript 同步执行脚本（用于 HTTP 接口）
 func executeScript(script *model.PythonScript, paramValues map[string]string) (output string, exitCode int, duration int64, artifacts string, runDir string, runErr error) {
+	return executeWithMaster(script, paramValues, nil)
+}
+func executeWithMaster(script *model.PythonScript, paramValues map[string]string, data []byte) (output string, exitCode int, duration int64, artifacts string, runDir string, runErr error) {
 	startTime := time.Now()
 	initStorageDirs()
 
@@ -1238,6 +1270,11 @@ func executeScript(script *model.PythonScript, paramValues map[string]string) (o
 	cmd.Dir = workDir
 	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 
+	release, err := attachMaster(cmd, data)
+	if err != nil {
+		return "", -1, 0, "", "", err
+	}
+	defer release()
 	out, err := cmd.CombinedOutput()
 	duration = time.Since(startTime).Milliseconds()
 
@@ -1450,7 +1487,7 @@ _opshub_getpass.getpass = _opshub_smart_getpass
 // ==================== WebSocket 消息 ====================
 
 type wsMsg struct {
-	Type    string `json:"type"`   // start / stdout / stderr / error / done / end / artifacts
+	Type    string `json:"type"` // start / stdout / stderr / error / done / end / artifacts
 	Content string `json:"content"`
 }
 
@@ -1948,4 +1985,3 @@ func startScheduleRunnerRoutine(db *gorm.DB) {
 		}
 	}
 }
-

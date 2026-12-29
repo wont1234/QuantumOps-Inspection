@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2337"></a>
+## [v2.3.37] - 2026-12-29
+
+- 脚本库 → 中间件数量统计。配套 v1.2.0 脚本的 master_file 文件参数支持浏览器加密后随执行提交，单次有效期 15 分钟，最大 512 KiB。
+- 新增 POST /api/v1/plugins/script-store/scripts/:id/master-key。绑定账号和脚本，校验脚本正文。实时、HTTP 执行均使用 Linux 匿名管道，不保存上传清单。仍应使用可信 HTTPS。
+- 同时更新前后端，刷新浏览器，把 master_file 设为表格/文件。不会覆盖现有脚本记录。[操作手册](scripts/script-store/README.md)。
+
 ## [中间件数量统计脚本 1.2.0] - 2026-12-29
 
 - 脚本库 → 中间件数量统计。支持中文 Excel 的 GBK、GB18030 和带 BOM 的 UTF-16 文件，保留原 UTF-8 模板。

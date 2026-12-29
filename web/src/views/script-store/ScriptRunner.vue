@@ -14,14 +14,14 @@
         <el-button
           type="primary"
           :icon="VideoPlay"
-          :loading="running || connecting"
+          :loading="running || connecting" :disabled="uploadingParam.master_file"
           @click="startRun"
         >
           {{ running ? '执行中...' : '开始执行' }}
         </el-button>
         <el-button
           :icon="VideoPlay"
-          :disabled="running || connecting"
+          :disabled="running || connecting || uploadingParam.master_file"
           title="使用 HTTP 同步通道快速执行（无需 WebSocket）"
           @click="startRunHTTP"
         >
@@ -65,7 +65,16 @@
               :required="p.required"
             >
               <!-- 文件/表格上传 -->
-              <div v-if="p.type === 'file'" class="file-upload-block">
+              <div v-if="p.type === 'file' && p.name === 'master_file' && isMasterScript" class="file-upload-block">
+                <label class="master-choice">
+                  {{ uploadedFileNames.master_file || '选择 Master 清单 CSV' }}
+                  <input type="file" accept=".csv" :disabled="running || connecting || uploadingParam.master_file" @change="chooseMaster" />
+                </label>
+                <el-button v-if="paramValues.master_file" text :disabled="running || connecting" @click="clearUploadedFile('master_file')">移除</el-button>
+                <div class="file-placeholder-text">单次加密提交 · 仅在执行时发送 · ≤ 512 KiB</div>
+                <div v-if="!securePage" class="master-warning">当前连接为 HTTP，含密码清单建议通过 HTTPS 访问。</div>
+              </div>
+              <div v-else-if="p.type === 'file'" class="file-upload-block">
                 <el-upload
                   action="#"
                   :auto-upload="false"
@@ -351,6 +360,7 @@
 </template>
 
 <script setup lang="ts">
+import nacl from 'tweetnacl'
 import type { UploadFile } from 'element-plus'
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
@@ -358,6 +368,7 @@ import { ElMessage } from 'element-plus'
 import { Back, Edit, VideoPlay, CircleClose, Timer, UploadFilled } from '@element-plus/icons-vue'
 import {
   getScript,
+  getMasterKey,
   uploadInputFile,
   previewArtifact,
   getArtifactDownloadUrl,
@@ -428,6 +439,7 @@ async function loadScript() {
         try {
           params.value = JSON.parse(script.value.parameters)
           params.value.forEach((p: any) => {
+            if (p.name === 'master_file' && p.type === 'file' && isMasterScript.value) return
             if (p.default !== undefined && p.default !== '') {
               paramValues[p.name] = p.default
             }
@@ -438,6 +450,52 @@ async function loadScript() {
   } catch {
     ElMessage.error('加载脚本失败')
   }
+}
+
+const isMasterScript = computed(() => script.value?.content?.includes('def load_masters(') || script.value?.name?.includes('中间件数量统计'))
+const securePage = window.location.protocol === 'https:'
+function base64(bytes: Uint8Array) {
+  let raw = ''
+  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(raw)
+}
+
+async function chooseMaster(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  clearUploadedFile('master_file')
+  if (!/\.csv$/i.test(file.name) || !file.size || file.size > 524288) {
+    ElMessage.error('请选择非空 CSV，最大 512 KiB')
+    return
+  }
+  uploadingParam.master_file = true
+  try {
+    const key: any = await getMasterKey(scriptId.value)
+    const recipient = Uint8Array.from(atob(key.publicKey), c => c.charCodeAt(0))
+    const client = nacl.box.keyPair()
+    const nonce = nacl.randomBytes(nacl.box.nonceLength)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    try {
+      const sealed = nacl.box(bytes, nonce, recipient, client.secretKey)
+      paramValues.master_file = ['mw1', key.publicKey, base64(client.publicKey), base64(nonce), base64(sealed)].join(':')
+      uploadedFileNames.master_file = file.name + ' · 已加密，15 分钟内执行'
+    } finally {
+      bytes.fill(0)
+      client.secretKey.fill(0)
+    }
+  } catch (err: any) {
+    ElMessage.error(err.message || '清单加密失败，请检查平台及脚本版本')
+  } finally {
+    uploadingParam.master_file = false
+  }
+}
+
+function takeParams() {
+  const values = { ...paramValues }
+  if (values.master_file?.startsWith?.('mw1:')) clearUploadedFile('master_file')
+  return values
 }
 
 // 处理输入文件上传
@@ -488,7 +546,7 @@ async function startRunHTTP() {
   addLine('start', `🚀 开始通过 HTTP 任务通道执行脚本: ${script.value?.name || scriptId.value}...\n`)
 
   try {
-    const res: any = await runScriptOnce(scriptId.value, paramValues)
+    const res: any = await runScriptOnce(scriptId.value, takeParams())
     running.value = false
     if (res) {
       lastStatus.value = res.status || 'success'
@@ -544,7 +602,7 @@ function startRun() {
       running.value = true
       hasReceivedStart = true
       // 发送参数给后端
-      ws!.send(JSON.stringify(paramValues))
+      ws!.send(JSON.stringify(takeParams()))
     }
 
     ws.onmessage = (event) => {
@@ -855,6 +913,10 @@ onMounted(loadScript)
   color: var(--el-text-color-primary);
 }
 
+.master-choice { position: relative; cursor: pointer; border: 1px solid var(--el-border-color); border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+.master-choice input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.master-choice:focus-within { outline: 2px solid var(--el-color-primary); }
+.master-warning { color: #92400e; font-size: 12px; }
 .file-upload-block {
   display: flex;
   flex-direction: column;

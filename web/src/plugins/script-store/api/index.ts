@@ -281,3 +281,7 @@ export function previewCronTimes(data: {
 }
 
 
+
+export function getMasterKey(id: number | string) {
+  return request({ url: `/api/v1/plugins/script-store/scripts/${id}/master-key`, method: 'post' })
+}

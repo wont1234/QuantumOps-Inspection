@@ -43,14 +43,15 @@ func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
 
 		// 上传输入数据文件/表格（Excel/CSV/JSON等）
 		g.POST("/upload-input", h.UploadInputFile)
+		g.POST("/scripts/:id/master-key", h.masterKey)
 
 		// 发布 / 撤销发布
 		g.POST("/scripts/:id/publish", h.PublishScript)
 		g.POST("/scripts/:id/unpublish", h.UnpublishScript)
 
 		// 执行
-		g.POST("/scripts/:id/run", h.RunScriptOnce)   // HTTP同步执行（短脚本）
-		g.GET("/scripts/:id/run/ws", h.RunScriptWS)   // WebSocket实时执行（推荐）
+		g.POST("/scripts/:id/run", h.RunScriptOnce) // HTTP同步执行（短脚本）
+		g.GET("/scripts/:id/run/ws", h.RunScriptWS) // WebSocket实时执行（推荐）
 
 		// 产物文件下载与预览
 		g.GET("/logs/:logId/artifacts/:filename", h.DownloadArtifact)

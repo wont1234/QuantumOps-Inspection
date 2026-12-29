@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [中间件数量统计脚本 1.2.0] - 2026-12-29
+
+- 脚本库 → 中间件数量统计。支持中文 Excel 的 GBK、GB18030 和带 BOM 的 UTF-16 文件，保留原 UTF-8 模板。
+- 支持从平台机私有清单分别读取 Master 和部署机密码。含密码清单需限制为仅属主可读写。详见[使用说明](scripts/script-store/README.md)。
+
 ## [中间件数量统计脚本 1.1.0] - 2026-12-29
 
 - 脚本库 → 中间件数量统计。新增 Master CSV 清单，独立配置目标及部署机账号、端口和密钥路径。支持直连与跳转混用，严格校验 SSH 主机指纹。

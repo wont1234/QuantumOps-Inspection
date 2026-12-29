@@ -14,7 +14,7 @@ Kafka / Nacos / RabbitMQ / MongoDB 十类中间件在各个 Kubernetes 集群中
 
 平台脚本库参数（均可留空，建议把脚本超时设为 300 秒以上）：
   方式一：SSH 远端执行 kubectl（运行脚本的机器需有 ssh 命令）
-  master_file        可选，UTF-8 CSV 主机清单，优先于 ssh_hosts，每行独立认证，可混用直连和 SSH 跳转。
+  master_file        可选，UTF-8 / GB18030 / UTF-16 CSV 主机清单，优先于 ssh_hosts，每行独立认证，可混用直连和 SSH 跳转。
                      也可把清单路径填到原 ssh_hosts。密钥路径在平台服务器上，远端只执行 kubectl。
                      多入口按 kube-system UID 去重，返回码 2 表示结果不完整。详见同目录使用说明。
   ssh_hosts          可选，SSH 主机，格式 user@host 或 user@host:port，多个用 , 或 ; 分隔
@@ -40,6 +40,7 @@ import atexit
 import base64
 import csv
 import json
+import io
 import os
 import re
 import shlex
@@ -656,30 +657,52 @@ def _validate_host(host):
 
 
 COLUMNS = ["集群", "Master", "端口", "账号", "私钥路径", "部署机", "部署机端口",
-           "部署机账号", "部署机私钥路径", "kubeconfig", "context"]
+           "部署机账号", "部署机私钥路径", "kubeconfig", "context", "密码", "部署机密码"]
 
 
 def load_masters(path, user, port):
     conns = []
-    with open(path, encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
+    with open(path, "rb") as source:
+        data = source.read()
+        mode = os.fstat(source.fileno()).st_mode
+    if data.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        raise ValueError("这是 Excel 工作簿，请另存为 CSV，不要直接改扩展名")
+    encodings = ("utf-16",) if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig", "gb18030")
+    for encoding in encodings:
+        try:
+            text = data.decode(encoding)
+            break
+        except UnicodeError:
+            continue
+    else:
+        raise ValueError("无法识别清单编码，请另存为 CSV UTF-8")
+    with io.StringIO(text, newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t" if "\t" in text.partition("\n")[0] else ",", strict=True)
         if not reader.fieldnames or "Master" not in reader.fieldnames or any(
                 k not in COLUMNS for k in reader.fieldnames) or len(set(reader.fieldnames)) != len(reader.fieldnames):
-            raise ValueError("请使用模板的 CSV 表头，不能增加密码列")
+            raise ValueError("请使用新版 CSV 模板的表头，检查列名和分隔符")
         for i, row in enumerate(reader, 2):
             if None in row:
                 raise ValueError(f"清单第 {i} 行列数有误")
             r = {key: (row.get(key) or "").strip() for key in COLUMNS}
+            for field in ("密码", "部署机密码"):
+                r[field] = row.get(field) or ""
+                if any(c in r[field] for c in "\n\r\x00"):
+                    raise ValueError(f"清单第 {i} 行密码不能包含换行或空字符")
+                if r[field] and os.name == "posix" and mode & 0o077:
+                    raise ValueError("含密码清单应存放在平台机，权限设为 600，使用 ssh_hosts 指定绝对路径")
             if not any(r.values()):
                 continue
             try:
                 conn = _validate_host(dict(host=r["Master"], port=r["端口"] or port,
                                            user=r["账号"] or user, key_path=r["私钥路径"]))
-                conn.update(kubeconfig=r["kubeconfig"], context=r["context"])
+                if (r["密码"] and r["私钥路径"]) or (r["部署机密码"] and r["部署机私钥路径"]):
+                    raise ValueError("同一主机的密码和私钥路径只能填一项")
+                conn.update(kubeconfig=r["kubeconfig"], context=r["context"], password=r["密码"])
                 if r["部署机"]:
                     conn["jump"] = _validate_host(dict(host=r["部署机"], port=r["部署机端口"] or 22,
-                                                       user=r["部署机账号"] or "root", key_path=r["部署机私钥路径"]))
-                elif any(r[k] for k in COLUMNS[6:9]):
+                                                       user=r["部署机账号"] or "root", key_path=r["部署机私钥路径"], password=r["部署机密码"]))
+                elif r["部署机密码"] or any(r[k] for k in COLUMNS[6:9]):
                     raise ValueError("缺少部署机地址")
             except ValueError as exc:
                 raise ValueError(f"清单第 {i} 行：{exc}") from None
@@ -709,14 +732,14 @@ def _parse_ssh_hosts(value, default_user, default_port):
 
 def _build_ssh_conns(hosts, password, key_path):
     """为每个主机生成登录配置；密码认证时使用 sshpass（若已安装），否则使用 OpenSSH 的 SSH_ASKPASS 机制。"""
-    sshpass = shutil.which("sshpass") if password else None
+    sshpass = shutil.which("sshpass")
     conns = []
     for host in hosts:
         conn = dict(host)
-        conn["password"] = password if not (conn.get("key_path") or key_path) else ""
+        conn["password"] = conn.get("password") or (password if not (conn.get("key_path") or key_path) else "")
         if conn["password"] and sshpass:
             conn["wrapper"] = [sshpass, "-e"]
-        elif conn["password"]:
+        if (conn["password"] and not sshpass) or (conn.get("jump") or {}).get("password"):
             tmpdir = tempfile.mkdtemp(prefix="mwcount-askpass-")
             atexit.register(shutil.rmtree, tmpdir, True)
             askpass = os.path.join(tmpdir, "askpass.sh")
@@ -724,7 +747,13 @@ def _build_ssh_conns(hosts, password, key_path):
                 handle.write('#!/bin/sh\nprintf %s "$MWC_SSH_PASSWORD"\n')
             os.chmod(askpass, 0o700)
             conn["askpass"] = askpass
-        if key_path and not conn.get("key_path"):
+            if (conn.get("jump") or {}).get("password"):
+                helper = os.path.join(tmpdir, "jump.sh")
+                with open(helper, "w", encoding="utf-8") as handle:
+                    handle.write('#!/bin/sh\nprintf %s "$MWC_JUMP_PASSWORD"\n')
+                os.chmod(helper, 0o700)
+                conn["jump_askpass"] = helper
+        if key_path and not conn.get("key_path") and not conn["password"]:
             conn["key_path"] = key_path
         conns.append(conn)
     return conns
@@ -751,8 +780,15 @@ def _ssh_run(conn, argv, timeout):
     jump = conn.get("jump")
     if jump:
         # -W 仅转发 TCP。两个 SSH 客户端均运行在平台机，私钥无需复制到部署机。
-        proxy = [SSH_BIN, "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "-o", "StrictHostKeyChecking=yes",
+        proxy = [SSH_BIN, "-o", "NumberOfPasswordPrompts=1", "-o", "ForwardAgent=no", "-o", "StrictHostKeyChecking=yes",
                  "-o", f"ConnectTimeout={min(timeout, 15)}", "-p", str(jump["port"])]
+        if jump.get("password"):
+            proxy = ["env", "-u", "MWC_SSH_PASSWORD", "-u", "SSHPASS",
+                     "SSH_ASKPASS=" + conn["jump_askpass"], "SSH_ASKPASS_REQUIRE=force",
+                     "DISPLAY=mwcount:0"] + proxy
+            proxy.extend(["-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive"])
+        else:
+            proxy.extend(["-o", "BatchMode=yes"])
         if jump.get("key_path"):
             proxy.extend(["-o", "IdentitiesOnly=yes", "-i", jump["key_path"]])
         proxy.extend(["-W", "[%h]:%p", jump["user"] + "@" + jump["host"]])
@@ -761,14 +797,16 @@ def _ssh_run(conn, argv, timeout):
         options += ["-o", "BatchMode=yes"]
     env = dict(os.environ)
     env.pop("SSH_ASKPASS", None)
+    if jump and jump.get("password"):
+        env["MWC_JUMP_PASSWORD"] = jump["password"]
     if conn.get("key_path"):
         options += ["-i", conn["key_path"], "-o", "IdentitiesOnly=yes"]
-    elif conn.get("askpass"):
+    elif conn.get("password"):
         options += ["-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive"]
     cmd = (conn.get("wrapper") or []) + [SSH_BIN] + options + [f"{conn['user']}@{conn['host']}", remote]
     if conn.get("wrapper"):
         env["SSHPASS"] = conn["password"]
-    if conn.get("askpass"):
+    if conn.get("askpass") and conn.get("password") and not conn.get("wrapper"):
         env["SSH_ASKPASS"] = conn["askpass"]
         env["SSH_ASKPASS_REQUIRE"] = "force"
         env["DISPLAY"] = env.get("DISPLAY") or "mwcount:0"
@@ -955,7 +993,7 @@ def csv_report(path, rows):
 
 def main():
     print("=" * 72)
-    print("中间件数量统计（多集群汇总，只读）")
+    print("中间件数量统计 v1.2.0（多集群汇总，只读）")
     print(f"统计时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 72)
 

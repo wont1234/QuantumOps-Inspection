@@ -89,6 +89,35 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual((code, audit[3][3]), (2, "计入（部分）"))
         self.assertEqual(summary[2][summary[0].index("Kafka")], "0*")
 
+    def test_excel_encodings_and_independent_passwords(self):
+        for enc in ("gbk", "utf-8-sig", "utf-16"):
+            with open("masters.csv", "w", newline="", encoding=enc) as f:
+                writer = csv.writer(f, delimiter="\t" if enc == "utf-16" else ",")
+                writer.writerow(["集群", "Master", "账号", "密码", "部署机", "部署机密码"])
+                writer.writerow(["测试", "master", "root", " test,one ", "jump", "test-two"])
+            os.chmod("masters.csv", 0o600)
+            hosts = mw.load_masters("masters.csv", "ops", 22)
+            with patch.object(mw.shutil, "which", return_value=None), patch.object(mw, "_run") as run:
+                conn = mw._build_ssh_conns(hosts, "", "/fallback")[0]
+                mw._ssh_run(conn, ["kubectl", "version"], 5)
+                cmd = run.call_args[0][0]
+                env = run.call_args[1]["env"]
+                self.assertEqual(env["MWC_SSH_PASSWORD"], " test,one ")
+                self.assertEqual(env["MWC_JUMP_PASSWORD"], "test-two")
+                self.assertIn("root@master", cmd)
+                self.assertNotIn("test-two", str(cmd))
+                self.assertNotIn("test,one", str(cmd))
+                self.assertNotIn("/fallback", cmd)
+                self.assertIn("jump.sh", str(cmd))
+
+    def test_public_password_file_blocked(self):
+        with open("masters.csv", "w", encoding="gbk") as f:
+            f.write("集群,Master,密码\nA,node1,example\n")
+        with patch.object(mw.os, "name", "posix"), patch.object(mw.os, "fstat") as st:
+            st.return_value.st_mode = 0o644
+            with self.assertRaisesRegex(ValueError, "600"):
+                mw.load_masters("masters.csv", "root", 22)
+
     def test_keys_and_legacy(self):
         with patch.object(os.path, "isfile", return_value=True), patch.object(mw, "_run", return_value=(0,"","")) as run:
             target = mw._validate_host(dict(host="master", user="a", port=22, key_path="/keys/a"))

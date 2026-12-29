@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2338"></a>
+## [v2.3.38] - 2026-12-29
+
+- 脚本库 → 中间件数量统计。v1.3.0 对十类中间件统一过滤系统空间，合并 CR 和工作负载，补查 MongoDB 副本集。新增实例状态与排除明细。
+- 已部署包含就绪、未就绪和未知，按集群及类型统计。支持追加系统空间、业务例外及单个实例排除。
+- 更新 ARM64 后端配套脚本校验，继续允许 v1.2.0 原文。升级后按[操作说明](scripts/script-store/README.md)替换脚本正文。前端无变化。
+
 <a id="v2337"></a>
 ## [v2.3.37] - 2026-12-29
 

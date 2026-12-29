@@ -2,7 +2,9 @@ package server
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -34,7 +36,13 @@ func officialCount(s string) bool {
 	normalize := func(x string) string {
 		return strings.TrimSpace(strings.TrimPrefix(strings.ReplaceAll(x, "\r\n", "\n"), "\ufeff"))
 	}
-	return normalize(s) == normalize(scripts.MiddlewareCount)
+	// 允许已发布的 v1.2.0 继续执行，保留对脚本正文的严格校验。
+	body := normalize(s)
+	if body == normalize(scripts.MiddlewareCount) {
+		return true
+	}
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:]) == "c2a361fdb58ee2b1e76251e0c6998bea1a015bccc2570789de5e954fa2f32b13"
 }
 
 func hasMasterFile(s *model.PythonScript) bool {
@@ -80,7 +88,7 @@ func (h *Handler) masterKey(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	var script model.PythonScript
 	if err != nil || h.db.Where("id = ? AND deleted_at IS NULL", id).First(&script).Error != nil || !hasMasterFile(&script) || !officialCount(script.Content) {
-		response.ErrorCode(c, 400, "请使用平台配套的中间件数量统计 v1.2.0 原文，参数 master_file 设为文件")
+		response.ErrorCode(c, 400, "请使用平台配套的中间件数量统计 v1.3.0 原文，参数 master_file 设为文件")
 		return
 	}
 	key, err := issueMasterKey(owner, script.ID)

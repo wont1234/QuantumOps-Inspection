@@ -83,6 +83,7 @@ MIDDLEWARE_TYPES = [
     ("PostgreSQL", [
         ("postgresql.cnpg.io", "clusters", True),
         ("acid.zalan.do", "postgresqls", True),
+        ("postgres-operator.crunchydata.com", "postgresclusters", True),
     ]),
     ("Elasticsearch", [
         ("elasticsearch.k8s.elastic.co", "elasticsearches", True),
@@ -830,10 +831,13 @@ monitoring logging harbor-system cert-manager kube-prometheus-stack ingress-ngin
 istio-system cattle-system kubeblocks-system velero
 """.split())
 
+# 仅排除已确认的平台基线检查库，保留 baseline 中其他实例。
+SYSTEM_INSTANCES = {("PostgreSQL", "baseline", "baseline-checker-pg")}
+
 ENGINE = {
     "MySQL": ("mysql", "mysqld", "mysql-server", "mysql-community-server", "percona-server"),
     "Redis": ("redis", "redis-server", "redis-cluster"),
-    "PostgreSQL": ("postgres", "postgresql", "postgresql-repmgr", "spilo"),
+    "PostgreSQL": ("postgres", "postgresql", "postgresql-repmgr", "spilo", "pgsql"),
     "Elasticsearch": ("elasticsearch",),
     "RocketMQ": ("rocketmq", "rocketmq-broker", "rocketmq-namesrv"),
     "ZooKeeper": ("zookeeper",),
@@ -845,6 +849,8 @@ ENGINE = {
 OWNER = {
     "mysqlcluster": "MySQL", "innodbcluster": "MySQL", "rediscluster": "Redis",
     "redisfailover": "Redis", "redis": "Redis", "postgresql": "PostgreSQL",
+    "postgrescluster": "PostgreSQL", "postgresqlcluster": "PostgreSQL",
+    "pgsqlcluster": "PostgreSQL", "pgcluster": "PostgreSQL",
     "escluster": "Elasticsearch", "elasticsearch": "Elasticsearch",
     "brokercluster": "RocketMQ", "zookeepercluster": "ZooKeeper",
     "kafkacluster": "Kafka", "kafka": "Kafka", "nacos": "Nacos",
@@ -891,6 +897,14 @@ def classify_workload(row, crs):
     # 先找控制器；其次按同命名空间的 CR 名和常见角色后缀关联。
     engine = OWNER.get(kind.lower())
     suffix = re.sub(r"-(?:rs\d+|broker(?:-\d+)?|namesrv|server|kafka|master|replica|slave|redis|rabbitmq|es-[a-z0-9-]+)$", "", name)
+    # PostgreSQL 先按同命名空间的实例控制器归并，主、备工作负载不是独立实例。
+    # 代理、连接池和备份任务即使由该控制器创建也不单独计数。
+    pg_names = crs["PostgreSQL"]
+    pg_role = name[len(owner):] if owner and name.startswith(owner + "-") else name
+    if engine == "PostgreSQL" and owner:
+        if name != owner and (AUX.search(pg_role) or re.search(r"-(?:pgbouncer|pgpool|pgbackrest)$", name)):
+            return None
+        return engine, owner
     if AUX.search(name[len(owner):] if owner and name.startswith(owner + "-") else name):
         return None
     if engine and owner:
@@ -909,6 +923,12 @@ def classify_workload(row, crs):
     engine = candidates[0]
     if (ns, name) in crs[engine]:
         return engine, name
+    if engine == "PostgreSQL":
+        # 没有明确的控制器或父 CR 时，不按相似名称合并独立数据库。
+        base = re.sub(r"-(?:primary|standby|master|slave|replica|replicas|read|write|rw|ro)(?:-\d+)?$", "", name)
+        if (ns, base) in pg_names:
+            return engine, base
+        return engine, name
     if (ns, suffix) in crs[engine]:
         return engine, suffix
     if engine == "MongoDB":
@@ -923,13 +943,16 @@ def classify_workload(row, crs):
 
 
 def merge_inventory(results, workloads, failures):
-    exclude = (SYSTEM_NS | set(_split(_param("exclude_namespaces")))) - set(_split(_param("business_namespaces")))
+    business_ns = set(_split(_param("business_namespaces")))
+    exclude = (SYSTEM_NS | set(_split(_param("exclude_namespaces")))) - business_ns
     exclude_instances = set(_split(_param("exclude_instances")))
     instances = {name: set() for name, _ in MIDDLEWARE_TYPES}
     partial = set(instances) if failures else set()
 
-    def business(ns, name):
-        return ns not in exclude and ns + "/" + name not in exclude_instances
+    def business(engine, ns, name):
+        if ns in exclude or ns + "/" + name in exclude_instances:
+            return False
+        return ns in business_ns or (engine, ns, name) not in SYSTEM_INSTANCES
 
     components = set()
     for (engine, group, resource, instance), (status, items, message) in results.items():
@@ -939,13 +962,17 @@ def merge_inventory(results, workloads, failures):
             partial.add(engine)
             continue
         for ns, name in items:
-            if not business(ns, name):
+            if not business(engine, ns, name):
                 continue
             if instance:
                 instances[engine].add((ns, name))
             else:
                 components.add(ns)
     crs = {engine: values.copy() for engine, values in instances.items()}
+    # 已排除的 PG 父实例仍用于识别其从属工作负载，避免从主备名称再次计入。
+    for (engine, _, _, instance), (status, items, _) in results.items():
+        if engine == "PostgreSQL" and instance and status == "ok":
+            crs[engine].update(items)
     for resource, row in workloads:
         ns = row[0]
         if ns in exclude:
@@ -953,7 +980,7 @@ def merge_inventory(results, workloads, failures):
         match = classify_workload(row, crs)
         if match:
             engine, name = match
-            if business(ns, name):
+            if business(engine, ns, name):
                 instances[engine].add((ns, name))
     if components - {ns for ns, _ in instances["RocketMQ"]}:
         partial.add("RocketMQ")
@@ -974,6 +1001,14 @@ def collect_cluster(target, namespaces, timeout):
             target["resources"] = set(out.splitlines())
     sources = []
     for type_name, crds in MIDDLEWARE_TYPES:
+        if type_name == "PostgreSQL":
+            # 只查询服务端实际公布的实例级 PG 资源，不把备份、用户或数据库对象列入统计。
+            extra = set()
+            for full_name in target.get("resources") or ():
+                resource, _, group = full_name.partition(".")
+                if group and resource in ("postgresclusters", "postgresqlclusters", "pgsqlclusters"):
+                    extra.add((group, resource, True))
+            crds = crds + sorted(extra.difference(crds))
         for group, resource, is_instance in crds:
             sources.append((type_name, group, resource, is_instance))
 
@@ -1100,7 +1135,7 @@ def csv_report(path, rows):
 
 def main():
     print("=" * 72)
-    print("业务中间件数量统计 v1.3.1（多集群汇总，只读）")
+    print("业务中间件数量统计 v1.3.2（多集群汇总，只读）")
     print(f"统计时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 72)
 

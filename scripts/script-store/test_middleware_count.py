@@ -120,6 +120,61 @@ class InventoryTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "600"):
                 mw.load_masters("masters.csv", "root", 22)
 
+    def test_postgres_ownership_and_exclusions(self):
+        def pg(name, kind="", owner="", image="postgres", ns="biz"):
+            return ("statefulsets", (ns, name, kind, owner, "registry:5000/" + image + ":15", "app"))
+
+        def count(workloads, cr=()):
+            results = {("PostgreSQL", "postgresql.cnpg.io", "clusters", True): ("ok", cr, "")}
+            types = mw.merge_inventory(results, workloads, [])
+            return next(row["count"] for row in types if row["name"] == "PostgreSQL")
+
+        for kind in ["PostgresCluster", "PostgreSQLCluster", "PgsqlCluster", "PGCluster"]:
+            with self.subTest(kind=kind):
+                pair = [pg("orders-primary", kind, "orders"), pg("orders-replica", kind, "orders")]
+                self.assertEqual(count(pair), 1)
+                self.assertEqual(count(pair, [("biz", "orders")]), 1)
+                self.assertEqual(count([pg("orders", kind, "orders", "custom-image")]), 1)
+        self.assertEqual(count([pg("orders", image="pgsql")]), 1)
+        self.assertEqual(count([pg("orders", ns="monitoring")]), 0)
+        self.assertEqual(count([pg("pg-exporter", image="postgres")]), 0)
+        self.assertEqual(count([pg("orders-primary"), pg("orders-standby-1")], [("biz", "orders")]), 1)
+        self.assertEqual(count([pg("orders-primary"), pg("orders-standby-1")]), 2)
+        self.assertEqual(count([pg("orders-primary", ns="other")], [("biz", "orders")]), 2)
+        self.assertEqual(count([pg("orders-primary")], [("biz", "orders"), ("biz", "orders-primary")]), 2)
+        with patch.dict(os.environ, {"exclude_instances": "biz/orders"}):
+            self.assertEqual(count([pg("orders-primary")], [("biz", "orders")]), 0)
+
+    def test_pg_business_total(self):
+        items = [("biz-a", f"pg-example-{i}") for i in (10, 13, 14, 15, 4, 7)]
+        items.extend(("biz-b", f"pg-example-{i}-new") for i in (1, 2, 3, 5, 6))
+        items.extend([("biz-c", "pgsql-example"),
+                      ("biz-d", "postgresql-example"),
+                      ("baseline", "baseline-checker-pg"), ("harbor-system", "harbor-database")])
+        results = {("PostgreSQL", "acid.zalan.do", "postgresqls", True): ("ok", items, "")}
+        workloads = [("statefulsets", (ns, name, "postgresql", name, "spilo", "postgres")) for ns, name in items]
+        def count():
+            return next(t["count"] for t in mw.merge_inventory(results, workloads, []) if t["name"] == "PostgreSQL")
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(count(), 13)
+            with patch.dict(os.environ, {"business_namespaces": "baseline"}):
+                self.assertEqual(count(), 14)
+            items.append(("baseline", "another-app"))
+            self.assertEqual(count(), 14)
+
+    def test_postgres_resource_discovery(self):
+        target = {"label": "demo", "ssh": True, "kubeconfig": "", "context": ""}
+        resources = "namespaces\npgsqlclusters.example.test\npostgresclusters.postgres-operator.crunchydata.com\npgbackups.example.test"
+        with patch.object(mw, "check_cluster", return_value=(True, "")), \
+                patch.object(mw, "_run_kubectl", return_value=(0, resources, "")), \
+                patch.object(mw, "workload_rows", return_value=[]), \
+                patch.object(mw, "fetch_cr", return_value=("ok", [], "")) as fetch:
+            mw.collect_cluster(target, [], 5)
+        queries = [call[0][2] for call in fetch.call_args_list]
+        self.assertEqual(queries.count("postgresclusters"), 1)
+        self.assertEqual(queries.count("pgsqlclusters"), 1)
+        self.assertNotIn("pgbackups", queries)
+
     def test_business_mongo(self):
         def workload(ns, name, image="mongo"):
             return ("statefulsets", (ns, name, "", "", image, ""))

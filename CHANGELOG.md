@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+<a id="v2341"></a>
+## [v2.3.41] - 2026-12-30
+
+- 脚本库 → 中间件数量统计 v1.3.2。默认精确排除 PostgreSQL 平台基线检查库，不排除整个 baseline 命名空间。保留已部署但未就绪的业务实例。
+- 主备按实例控制器和父资源归并，补充 pgsql 镜像及 PG 资源识别。保留横表和纵表。
+- 后端兼容 v1.3.1 原文。只需过滤基线库时，也可直接使用旧版脚本的 exclude_instances 文本参数。[操作说明](scripts/script-store/README.md)。
+
 <a id="v2340"></a>
 ## [v2.3.40] - 2026-12-29
 
